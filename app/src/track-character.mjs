@@ -78,12 +78,12 @@ export function trackSlotArtMarkup(track, label = '') {
 }
 
 /**
- * RPG 角色能量槽（静态基准由真实轨道音量 track.gain 驱动，静音归零；
- * 播放时由 audio.levels().tracks[track.id] 驱动真实动态峰值条与发光）。
+ * RPG 角色能量槽（支持直接左右拖拽调节轨道音量、双击复位 100%，播放时同步叠加实时 VU 动态发光）。
  */
 export function characterEnergyMarkup(track) {
   const pct = track.mute ? 0 : Math.round(Math.max(0, Math.min(1, Number(track.gain ?? 0.72))) * 100);
-  return `<div class="char-energy" aria-hidden="true" title="角色能量槽（轨道音量 ${pct}%${track.mute ? ' · 已静音' : ''}）"><i style="width:${pct}%"></i><em class="energy-live" data-track-meter="${track.id || ''}" style="width:0%"></em></div>`;
+  const volPct = track.mute ? 0 : Math.round(Math.max(0, Math.min(1.5, Number(track.gain ?? 0.72))) * 100);
+  return `<div class="char-energy" data-energy-gain="${track.id || ''}" role="slider" aria-label="${track.name || '轨道'} 音量能量槽" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${volPct}" title="左右拖动直接调节轨道音量（${volPct}% · 双击复位 100%${track.mute ? ' · 已静音' : ''}）"><i style="width:${pct}%"></i><em class="energy-live" data-track-meter="${track.id || ''}" style="width:0%"></em></div>`;
 }
 
 /**

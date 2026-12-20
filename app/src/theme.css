@@ -7496,3 +7496,484 @@ input[type="range"]:not(.pro-fader):not(.fader):not(.send-oval):not(.cs-fader)::
 .tpl-top b { font-size: 13px; }
 .tpl-tag { font: 700 9.5px/1 var(--font-mono); padding: 2px 6px; border-radius: 99px; background: color-mix(in srgb, var(--tpl-col) 22%, #111); color: var(--tpl-col); }
 .tpl-card p { margin: 0; font-size: 11px; color: #9aa6ba; line-height: 1.45; }
+
+
+/* ---------- 20. HARMONIA Pro Sampler & EDM Slicer · Universal Draggable Slots · Interactive Gain Strips & Tactile Hardware Details ---------- */
+
+/* 1) 全软件统一「可移动槽位」拖拽握柄与发光落位导轨 */
+.slot-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 10px/1 var(--font-mono);
+  letter-spacing: -1px;
+  color: rgba(180, 194, 214, 0.36);
+  cursor: grab;
+  user-select: none;
+  padding: 0 2px;
+  flex-shrink: 0;
+  transition: color 120ms ease;
+}
+.slot-grip:active { cursor: grabbing; }
+.track-row:hover .track-grip,
+.rack-row:hover .rack-grip,
+.strip:hover .strip-title { color: rgba(245, 194, 92, 0.85); }
+.track-row[draggable="true"],
+.strip[draggable="true"] .strip-title,
+.ins-slot[draggable="true"],
+.pedal.stomp-box[draggable="true"] .stomp-code,
+.ds-actor[draggable="true"] {
+  cursor: grab;
+}
+.is-dragging {
+  opacity: 0.48;
+  transform: scale(0.985);
+  box-shadow: 0 0 0 1px rgba(245, 184, 75, 0.65);
+}
+.drop-before { box-shadow: inset 0 2.5px 0 0 #ffd166, 0 -2px 8px rgba(255, 209, 102, 0.35); }
+.drop-after { box-shadow: inset 0 -2.5px 0 0 #ffd166, 0 2px 8px rgba(255, 209, 102, 0.35); }
+.drop-left { box-shadow: inset 3px 0 0 0 #ffd166, -2px 0 10px rgba(255, 209, 102, 0.35); }
+.drop-right { box-shadow: inset -3px 0 0 0 #ffd166, 2px 0 10px rgba(255, 209, 102, 0.35); }
+
+/* 2) RPG 音轨能量槽：支持直接左右拖拽调节音量（操作质感拉满） */
+.char-energy[data-energy-gain] {
+  cursor: ew-resize;
+  position: relative;
+  transition: filter 120ms ease, box-shadow 120ms ease;
+}
+.char-energy[data-energy-gain]:hover {
+  filter: brightness(1.18);
+  box-shadow: inset 0 0 0 1px rgba(245, 194, 92, 0.55), 0 0 8px rgba(245, 194, 92, 0.2);
+}
+#bpm { cursor: ns-resize; }
+
+/* 3) FL Channel Rack 步进音序器升级：可排序乐器槽 + 乐器正下方横拉增益色条 */
+.rack-row {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 3px 4px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(0, 0, 0, 0.16) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  transition: border-color 110ms ease, background 110ms ease, opacity 120ms ease;
+}
+.rack-row:hover {
+  border-color: rgba(255, 255, 255, 0.13);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.2) 100%);
+}
+.rack-row.is-row-muted { opacity: 0.48; }
+.rack-lane-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 6px 5px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1b202b 0%, #12161e 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+.rack-lane-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.rack-lane-slot .rack-lane-label {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  justify-content: flex-start;
+  gap: 5px;
+}
+.rack-lane-slot .rack-lane-label:hover { color: #fff4d8; }
+.rack-lane-slot .rack-lane-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+}
+.rack-gain-val {
+  font: 700 9.5px/1 var(--font-mono);
+  color: rgba(235, 241, 250, 0.72);
+  min-width: 30px;
+  text-align: right;
+  flex-shrink: 0;
+}
+/* 每个步进乐器下方的水平发光增益条（支持左右拖拽直接调增益） */
+.rack-gain-strip {
+  position: relative;
+  height: 7px;
+  border-radius: 99px;
+  background: #0a0d12;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+  cursor: ew-resize;
+  overflow: visible;
+  touch-action: none;
+}
+.rack-gain-strip:hover {
+  border-color: color-mix(in srgb, var(--step-col, #f5b84b) 75%, #fff);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 8px color-mix(in srgb, var(--step-col, #f5b84b) 35%, transparent);
+}
+.rack-gain-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--step-col, #f5b84b) 55%, #1d222c) 0%, var(--step-col, #f5b84b) 100%);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--step-col, #f5b84b) 45%, transparent);
+  pointer-events: none;
+}
+.rack-gain-thumb {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 1px;
+  background: #fff6dc;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.rack-step {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 2px rgba(0, 0, 0, 0.55);
+  transition: transform 60ms ease, background 80ms ease, box-shadow 80ms ease;
+}
+.rack-step:active { transform: translateY(1px); }
+
+/* 4) Pro Sampler & EDM Glitch Slicer 工作站（无缝停靠底部 Tab） */
+.sampler-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+  padding: 6px 9px;
+  background: linear-gradient(180deg, #12151d 0%, #0d1016 100%);
+  color: #e4eaf4;
+  overflow: auto;
+}
+.smp-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.smp-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.smp-brand b {
+  font: 800 11px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: #5fd4ff;
+  text-shadow: 0 0 10px rgba(95, 212, 255, 0.35);
+}
+.smp-brand span {
+  font-size: 11px;
+  color: #9ba8bd;
+}
+.smp-io-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.smp-sep { width: 1px; height: 16px; background: rgba(255, 255, 255, 0.12); margin: 0 2px; }
+.smp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, #212734 0%, #151923 100%);
+  color: #dce4f2;
+  font: 600 11px/1 var(--font-sans);
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition: border-color 110ms ease, filter 110ms ease, transform 70ms ease;
+}
+.smp-btn:hover { border-color: rgba(245, 184, 75, 0.58); filter: brightness(1.08); }
+.smp-btn:active { transform: translateY(0.5px); }
+.smp-btn.primary {
+  background: linear-gradient(180deg, #245a74 0%, #153b4f 100%);
+  border-color: rgba(95, 212, 255, 0.55);
+  color: #e6f9ff;
+}
+.smp-btn.accent {
+  background: linear-gradient(180deg, #f4ba42 0%, #c47e14 100%);
+  border-color: #ffe8a3;
+  color: #181003;
+  font-weight: 800;
+  box-shadow: 0 0 12px rgba(245, 184, 75, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.smp-btn.subtle {
+  background: rgba(255, 255, 255, 0.045);
+  color: #bfcbe0;
+}
+
+.smp-wave-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #0a0d13;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.72);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.smp-wave-deck.drag-over {
+  border-color: #5fd4ff;
+  box-shadow: inset 0 0 18px rgba(95, 212, 255, 0.25), 0 0 12px rgba(95, 212, 255, 0.35);
+}
+.smp-chop-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.smp-tool-grp { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.smp-chip {
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: #171c26;
+  color: #c2cee0;
+  font: 600 10.5px/1 var(--font-sans);
+  cursor: pointer;
+}
+.smp-chip:hover { border-color: rgba(95, 212, 255, 0.55); color: #eef5ff; }
+.smp-chip.active {
+  background: rgba(95, 212, 255, 0.18);
+  border-color: #5fd4ff;
+  color: #a6ecff;
+}
+.smp-zoom-tag { font: 700 10px/1 var(--font-mono); color: #8c9bb3; min-width: 24px; text-align: center; }
+.smp-canvas-wrap {
+  position: relative;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.smp-wave-canvas {
+  display: block;
+  width: 100%;
+  height: 74px;
+  cursor: crosshair;
+}
+.smp-wave-hint {
+  position: absolute;
+  right: 34px;
+  bottom: 4px;
+  font-size: 9.5px;
+  color: rgba(205, 216, 232, 0.58);
+  pointer-events: none;
+  background: rgba(8, 11, 16, 0.78);
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.smp-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(270px, 1.05fr) minmax(320px, 1.35fr);
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+.smp-pads-panel, .smp-slice-inspector, .smp-edm-engine {
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #161a24 0%, #11141c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.smp-controls-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.smp-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e6;
+}
+.smp-subhead em {
+  font: 700 10px/1 var(--font-mono);
+  font-style: normal;
+  color: #f5b84b;
+}
+.smp-pad-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.smp-pad {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 32px;
+  padding: 2.5px 5px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #212735 0%, #151923 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 2px 5px rgba(0, 0, 0, 0.48);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 70ms ease, border-color 100ms ease, box-shadow 100ms ease;
+}
+.smp-pad:hover { border-color: rgba(95, 212, 255, 0.65); transform: translateY(-1px); }
+.smp-pad:active { transform: translateY(1px); }
+.smp-pad.active {
+  background: linear-gradient(180deg, #322818 0%, #1d170d 100%);
+  border-color: #f5b84b;
+  box-shadow: 0 0 10px rgba(245, 184, 75, 0.3), inset 0 1px 0 rgba(255, 232, 163, 0.35);
+}
+.smp-pad.is-rev { border-left: 2.5px solid #c296ff; }
+.smp-pad.drop-target { outline: 2px solid #5fd4ff; outline-offset: -1px; }
+.smp-pad.empty {
+  opacity: 0.36;
+  cursor: default;
+  background: #10131a;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+  justify-content: center;
+  align-items: center;
+  font-size: 9.5px;
+}
+.smp-pad.empty em { font-style: normal; opacity: 0.7; font-size: 9px; }
+.smp-pad-top { display: flex; justify-content: space-between; align-items: center; font: 700 10px/1 var(--font-mono); }
+.smp-pad-top b { color: #eef4ff; }
+.smp-pad-top span { color: #8c9bb3; font-size: 9px; }
+.smp-pad.active .smp-pad-top b { color: #ffd97d; }
+.smp-pad-meta { font: 700 8.5px/1 var(--font-mono); color: #c296ff; height: 10px; }
+.smp-pad-bar { height: 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.55); overflow: hidden; }
+.smp-pad-bar i { display: block; height: 100%; background: linear-gradient(90deg, #5fd4ff, #f5b84b); }
+
+/* 通用硬件横拉调节条 (.hbar) */
+.smp-bars-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px 8px;
+}
+.hbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: #0d1017;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+  transition: border-color 110ms ease;
+}
+.hbar:hover { border-color: rgba(245, 184, 75, 0.55); }
+.hbar.compact { min-width: 148px; }
+.hbar-lbl { font-size: 10px; color: #8e9bb2; flex-shrink: 0; }
+.hbar-track {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+.hbar-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #5fd4ff 0%, #f5b84b 100%);
+}
+.hbar-val {
+  font: 700 9.5px/1 var(--font-mono);
+  color: #edf2fa;
+  min-width: 34px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.smp-inline-toggles, .smp-bar-segs { display: flex; align-items: center; gap: 4px; }
+.smp-mini-btn {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1a202c;
+  color: #c4d0e3;
+  font: 600 10px/1 var(--font-sans);
+  cursor: pointer;
+}
+.smp-mini-btn.active {
+  background: rgba(245, 184, 75, 0.22);
+  border-color: #f5b84b;
+  color: #ffe299;
+}
+.smp-mini-btn:disabled { opacity: 0.35; cursor: default; }
+.smp-edm-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.smp-style-pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: #141923;
+  color: #b7c4d8;
+  font: 600 10.5px/1 var(--font-sans);
+  cursor: pointer;
+}
+.smp-style-pill:hover { border-color: rgba(95, 212, 255, 0.5); color: #eef6ff; }
+.smp-style-pill.active {
+  background: linear-gradient(180deg, rgba(95, 212, 255, 0.28), rgba(95, 212, 255, 0.12));
+  border-color: #5fd4ff;
+  color: #b5f0ff;
+}
+.smp-edm-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 5) 全界面操作质感与微金属倒角润色 */
+.ltab {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background 110ms ease, color 110ms ease, border-color 110ms ease, transform 70ms ease;
+}
+.ltab:active { transform: translateY(0.5px); }
+.ins-slot {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  transition: transform 80ms ease, border-color 100ms ease, background 100ms ease;
+}
+.ins-slot:hover { border-color: rgba(245, 184, 75, 0.45); }
+.strip:not(.master) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.track-row {
+  transition: border-color 110ms ease, background 110ms ease, box-shadow 110ms ease;
+}

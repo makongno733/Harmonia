@@ -75,6 +75,12 @@ app.whenReady().then(async () => {
     if (rackTab) rackTab.click();
     const afterRack = document.querySelector('.titlebar')?.__sentinel === 'ALIVE_ZERO_REBUILD';
     const rackSteps = document.querySelectorAll('.rack-step').length;
+    const rackGainStrips = document.querySelectorAll('.rack-gain-strip').length;
+    const rackDraggableRows = document.querySelectorAll('.rack-row[draggable="true"]').length;
+
+    const smpTab = document.querySelector('[data-lower-tab="sampler"]');
+    if (smpTab) smpTab.click();
+    const afterSampler = document.querySelector('.titlebar')?.__sentinel === 'ALIVE_ZERO_REBUILD';
 
     const melTab = document.querySelector('[data-lower-tab="melodyne"]');
     if (melTab) melTab.click();
@@ -85,13 +91,17 @@ app.whenReady().then(async () => {
     if (pianoTab) pianoTab.click();
     const afterPiano = document.querySelector('.titlebar')?.__sentinel === 'ALIVE_ZERO_REBUILD';
 
+    const draggableTrackRows = document.querySelectorAll('.track-row[draggable="true"]').length;
+    const interactiveEnergyBars = document.querySelectorAll('.char-energy[data-energy-gain]').length;
+    const hasDecoText = /deco\*?27/i.test(document.body.innerText || '');
+
     const sb = document.querySelector('.statusbar');
     const sbClip = sb ? sb.scrollHeight > sb.clientHeight + 4 : true;
     const slot = document.querySelector('.track-slot-stage');
     const slotClip = slot ? slot.scrollHeight > slot.clientHeight + 4 : true;
     const hOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 2;
 
-    return { afterMute, afterRack, afterMel, afterPiano, rackSteps, melNativeInputs, sbClip, slotClip, hOverflow };
+    return { afterMute, afterRack, afterSampler, afterMel, afterPiano, rackSteps, rackGainStrips, rackDraggableRows, draggableTrackRows, interactiveEnergyBars, hasDecoText, melNativeInputs, sbClip, slotClip, hOverflow };
   })()`);
   console.log('AUDIT_ZERO_REBUILD:', JSON.stringify(zeroRebuild));
 
@@ -198,15 +208,40 @@ app.whenReady().then(async () => {
   })()`);
   await capture(win, '06-command-palette.png');
 
+  // Shot 7: Pro Sampler & EDM Glitch Slicer 工作站（现场加载内置电音碎拍素材 + 切片 + 16 打击垫 + 电音随机引擎）
+  await win.webContents.executeJavaScript(`(() => {
+    document.getElementById('modal-close')?.click();
+  })()`);
+  await wait(220);
+  await win.webContents.executeJavaScript(`(() => {
+    document.querySelector('[data-lower-tab="sampler"]')?.click();
+  })()`);
+  await wait(250);
+  await win.webContents.executeJavaScript(`(() => {
+    document.querySelector('[data-smp-demo="breakbeat"]')?.click();
+  })()`);
+  await wait(450);
+  const samplerStats = await win.webContents.executeJavaScript(`(() => {
+    const pads = document.querySelectorAll('.smp-pad[draggable="true"]').length;
+    const hbars = document.querySelectorAll('#lower-dock-host .hbar').length;
+    const edmPills = document.querySelectorAll('[data-edm-style]').length;
+    return { pads, hbars, edmPills };
+  })()`);
+  console.log('AUDIT_SAMPLER:', JSON.stringify(samplerStats));
+  await capture(win, '07-pro-sampler-edm-slicer.png');
+
   console.log('CONSOLE_ERRORS:', errors.length, errors);
   const failed = [];
   if (errors.length) failed.push('console-errors');
-  if (!zeroRebuild.afterMute || !zeroRebuild.afterRack || !zeroRebuild.afterMel || !zeroRebuild.afterPiano) failed.push('full-dom-rebuild-regression');
+  if (!zeroRebuild.afterMute || !zeroRebuild.afterRack || !zeroRebuild.afterSampler || !zeroRebuild.afterMel || !zeroRebuild.afterPiano) failed.push('full-dom-rebuild-regression');
+  if (zeroRebuild.rackGainStrips < 8 || zeroRebuild.rackDraggableRows < 8 || zeroRebuild.draggableTrackRows < 2 || zeroRebuild.interactiveEnergyBars < 2) failed.push('slots-not-draggable-or-gain-bars-missing');
+  if (zeroRebuild.hasDecoText) failed.push('deco27-string-still-visible');
   if (zeroRebuild.melNativeInputs !== 0) failed.push('melodyne-native-inputs');
   if (zeroRebuild.sbClip) failed.push('statusbar-clipped');
   if (zeroRebuild.hOverflow) failed.push('horizontal-overflow');
   if (!mixerStats.insZeroRebuild || mixerStats.insertSlots < 6 || !mixerStats.hasLufs) failed.push('mixer-pro-features');
   if (pedalStats.stompCount !== 9 || pedalStats.sgDialW < 80 || pedalStats.footH < 60) failed.push('boss-or-goodizer-proportions');
+  if (samplerStats.pads < 2 || samplerStats.hbars < 6 || samplerStats.edmPills !== 6) failed.push('pro-sampler-incomplete');
 
   console.log('FLAGSHIP_QA_RESULT:', failed.length ? `FAIL:${failed.join(',')}` : 'ALL_PASS');
   app.exit(failed.length ? 1 : 0);

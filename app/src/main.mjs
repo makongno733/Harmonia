@@ -13,6 +13,7 @@ import { DEMO_VOCAL_ID } from './demo-vocal.mjs';
 import { trackSlotInstrumentSvg } from './pixel-art.mjs';
 import { DANCER_GROUPS, DANCERS, getDancer, dancerSpriteSvg } from './dancers.mjs';
 import { pedalboardMarkup } from './pedalboard.mjs';
+import { mountSamplerStudio } from './sampler-studio.mjs';
 import {
   AGENT_TOOLS,
   AGENT_SYSTEM_PROMPT,
@@ -282,7 +283,7 @@ function render(){for(const track of project.tracks)if(track.instrument==='drums
   <section class="transport"><div class="transport-group left"><div class="history-controls"><button class="icon-btn" id="undo" title="撤销 · ⌘Z（右键或 ⇧ 点击重做）" aria-label="撤销，右键重做" ${history.undoStack.length||history.redoStack.length?'':'disabled'} data-can-redo="${history.redoStack.length?'1':'0'}" data-can-undo="${history.undoStack.length?'1':'0'}">${icon('undo')}</button></div><div class="transport-controls"><button class="play-btn ${audio.running?'playing':''}" id="play" aria-label="${audio.running?'暂停':'播放'}" title="播放 / 暂停 · 空格">${icon(audio.running?'pause':'play')}</button><div class="rec-cluster"><button class="record-btn ${state.recording||state.recordingAudio?'recording':''} ${state.armed.size?'armed':''}" id="record" aria-label="${state.recording?'结束哼唱录制':'录制哼唱'}" title="${state.recording?'结束录制并转写':(state.armed.size?`录制到 ${state.armed.size} 条预录声部`:'录制单声部哼唱')}"><span class="record-dot"></span>${state.armed.size?`<b class="record-count">${state.armed.size}</b>`:''}</button><button class="rec-opt-btn ${state.recPopoverOpen||state.inputMonitorActive||state.recConfig.punchEnabled?'active':''}" id="rec-options-btn" title="Cakewalk 专业录音设置（预备拍 / 穿插录 / 输入监听 / 延迟补偿）" aria-label="录音设置">${state.recCountInText?`<b>${esc(state.recCountInText)}</b>`:`<span>REC</span><i>▾</i>`}</button>${state.recPopoverOpen?recPopoverMarkup():''}</div><button class="icon-btn" id="scissors" title="在播放头处剪切当前片段（剪刀）" aria-label="剪切钢琴窗">${icon('scissors')}</button><button class="icon-btn ${audio.loop?'active':''}" id="loop" title="循环播放" aria-label="循环播放" aria-pressed="${audio.loop}">${icon('loop')}</button><button class="icon-btn ${state.mixerOpen?'active':''}" id="toggle-mixer" title="专业调音台（6 槽 Insert FX / 对数 dB 推子 / Master LUFS）" aria-label="混音台" aria-pressed="${state.mixerOpen}">${icon('mixer')}</button></div><div class="sep"></div><div class="readout"><div class="timecode mono" id="timecode">001.1.1</div></div></div><div class="transport-group center"><div class="transport-lcd" title="实时立体声主输出电平 · 当前复音数 · 硬件 MIDI 状态"><div class="t-mini-meters"><div class="t-mini-bar"><i id="t-mini-l" style="width:0%"></i></div><div class="t-mini-bar"><i id="t-mini-r" style="width:0%"></i></div></div><span class="t-lcd-stat" id="t-poly-readout">0v</span><span class="t-midi-led ${state.midiInputs.length?'connected':''}" id="t-midi-led" title="${state.midiInputs.length?`已连接 MIDI：${esc(state.midiInputs.join(', '))}`:'外接 MIDI 键盘即插即用'}">MIDI</span></div><div class="sep"></div><div class="transport-field tempo"><span class="tempo-row"><span class="tempo-mark" aria-hidden="true">♩</span><span class="tempo-box" id="tempo-box" title="播放时按拍闪烁"><input id="tempo" aria-label="速度 BPM" type="number" min="30" max="300" value="${project.bpm}"></span></span></div><button class="tap-btn" id="tap-tempo" title="连续点按估算速度 · T" aria-label="点按定速">${icon('tap')}</button><button class="icon-btn metro-btn ${state.metronome.on?'active':''}" id="metronome" title="${state.metronome.on?'节拍器：开（点击关闭声音）':'节拍器：关（点击打开声音）'}" aria-label="节拍器" aria-pressed="${state.metronome.on}">${icon('metronome')}</button><span class="tap-readout ${state.tapBpm?'':'dim'}" id="tap-readout" title="点按得到的速度" aria-live="polite">${state.tapBpm?formatBpm(state.tapBpm):(state.tapCount?state.tapCount+'×':'')}</span><div class="transport-field meter" title="拍号"><span class="meter-value">4/4</span></div></div><div class="transport-group right"><button type="button" class="cmd-k-pill" id="open-cmd-palette" title="全局命令面板 · ⌘K"><span>命令</span><kbd>⌘K</kbd></button><button type="button" class="small-btn" id="open-templates" title="从 5 套旗舰风格工程模板快速开局">模板</button><button class="icon-btn dancer-toggle ${state.dancersOpen?'active':''}" id="toggle-dancers" aria-label="像素伴舞小人" title="显示 / 隐藏像素伴舞小人（东方 · 歌姬 · 神椿 V.W.P）" aria-pressed="${state.dancersOpen}">${icon('music')}</button><button id="help" class="icon-btn help-btn" title="操作与快捷键 · ⌘/" aria-label="操作与快捷键">${icon('help')}</button><div class="export-wrap"><button class="small-btn" id="export-menu" title="导出与导入" aria-label="导出">${icon('export')}</button><div class="export-pop hidden" id="export-pop"><button id="export-midi" title="导出 MIDI">${icon('music')}MIDI</button><button id="export-wav" title="导出 WAV">${icon('export')}WAV</button><button id="export-stems" title="分轨导出">${icon('slice')}</button><button id="export-ustx" title="导出 OpenUtau .ustx 歌声工程">${icon('music')}USTX 歌声</button><button id="export-dialog" title="导出选项">${icon('settings')}</button><button id="collect-assets" title="收集音频素材">${icon('folder')}</button><button id="import-midi" title="导入 MIDI">${icon('import')}MIDI</button><button id="import-ustx" title="导入 OpenUtau .ustx 歌声工程">${icon('import')}USTX</button><button id="import-audio" title="导入旋律音频">${icon('mic')}</button></div></div></div></section>
   <main class="main"><div class="composition"><div class="section-head"><div class="section-title">${icon('grid')}<b>${String(project.tracks.length).padStart(2,'0')}</b></div><div class="section-actions"><label class="bar-count" title="工程小节数">${icon('ruler')}<input id="bars" type="number" value="${project.bars}" min="1" max="256" aria-label="工程小节数"></label></div></div><section class="arrangement" aria-label="线性编排"><aside class="track-heads"><div class="lyric-head" aria-hidden="true">歌词</div><div class="tracks-label">${icon('mixer')}<span>${String(project.tracks.length).padStart(2,'0')}</span><button class="track-add" id="track-add" title="添加乐器或声部" aria-label="添加乐器或声部" aria-haspopup="menu">${icon('plus')}</button></div><div id="track-rows">${trackHeaders()}</div></aside><div class="arrange-scroll" id="arrange-scroll"><div class="arrange-inner" id="arrange-inner" style="width:${project.bars*4*state.timelineBeat}px">${lyricLane()}<div class="time-ruler" id="time-ruler">${Array.from({length:project.bars},(_,i)=>`<span class="bar-label" style="left:${i*4*state.timelineBeat}px;width:${4*state.timelineBeat}px">${i+1}</span>`).join('')}${(project.markers||[]).map(mk=>`<span class="section-marker-flag" style="left:${(mk.bar||0)*4*state.timelineBeat}px;--mk-col:${esc(mk.color||'#d9a252')}" title="段落：${esc(mk.name)}（第 ${(mk.bar||0)+1} 小节）">${esc(mk.name)}</span>`).join('')}</div><div id="track-lanes">${trackLanes()}</div><div id="loop-region" class="loop-region hidden" aria-hidden="true"></div><div class="arrange-playhead" id="arrange-playhead"></div></div></div></section>
   <div class="splitter" id="splitter" role="separator" aria-orientation="horizontal" aria-label="拖动调整编排区与钢琴窗的高度（↑↓ 微调，双击复位）" title="拖动调整高度 · 双击复位" tabindex="0"><i></i></div>
-  <section class="editor"><aside class="inspector">${inspector()}</aside><div class="piano-editor ${isDrum?'is-drum-roll':''}" id="piano-editor" data-family="${tFamily}"><div class="piano-toolbar"><div class="lower-tab-bar" role="tablist" aria-label="底部对接工作区"><button type="button" class="ltab ${state.lowerTab==='piano'?'active':''}" data-lower-tab="piano">钢琴窗</button><button type="button" class="ltab ${state.lowerTab==='melodyne'?'active':''}" data-lower-tab="melodyne" id="toolbar-melodyne" title="Celemony Melodyne 底部无缝修音工作台">Melodyne</button><button type="button" class="ltab ${state.lowerTab==='rack'?'active':''}" data-lower-tab="rack" title="FL Studio 2024 Channel Rack 16 步音序器">步进机</button></div><span class="editor-label role-badge" title="${esc(tMeta.label)} · ${esc(tMeta.hint)}">${characterPixelMotif(tFamily)}<span>${esc(tMeta.label)}</span></span><input class="pattern-name" id="pattern-name" aria-label="Pattern 名称" value="${esc(p.name)}" maxlength="80">${t.patterns.length>1?`<div class="fl-pat-pills" title="FL 快捷切换 Pattern">${t.patterns.slice(0,6).map((pat,i)=>`<button type="button" class="fl-pat-pill ${pat.id===p.id?'active':''}" data-switch-pattern="${pat.id}">${i+1}</button>`).join('')}</div>`:''}<span class="linked-label" title="关联片段数">${icon('loop')}${t.clips.filter(c=>c.patternId===p.id).length}</span><button class="icon-btn pattern-add" id="new-pattern" aria-label="新建 Pattern" title="新建独立 Pattern">${icon('plus')}</button><div class="editor-tools">
+  <section class="editor"><aside class="inspector">${inspector()}</aside><div class="piano-editor ${isDrum?'is-drum-roll':''}" id="piano-editor" data-family="${tFamily}"><div class="piano-toolbar"><div class="lower-tab-bar" role="tablist" aria-label="底部对接工作区"><button type="button" class="ltab ${state.lowerTab==='piano'?'active':''}" data-lower-tab="piano">钢琴窗</button><button type="button" class="ltab ${state.lowerTab==='melodyne'?'active':''}" data-lower-tab="melodyne" id="toolbar-melodyne" title="Celemony Melodyne 底部无缝修音工作台">Melodyne</button><button type="button" class="ltab ${state.lowerTab==='rack'?'active':''}" data-lower-tab="rack" title="FL Studio 2024 Channel Rack 16 步音序器">步进机</button><button type="button" class="ltab ${state.lowerTab==='sampler'?'active':''}" data-lower-tab="sampler" title="Pro Sampler 采样剪裁与电音随机切片机">采样器</button></div><span class="editor-label role-badge" title="${esc(tMeta.label)} · ${esc(tMeta.hint)}">${characterPixelMotif(tFamily)}<span>${esc(tMeta.label)}</span></span><input class="pattern-name" id="pattern-name" aria-label="Pattern 名称" value="${esc(p.name)}" maxlength="80">${t.patterns.length>1?`<div class="fl-pat-pills" title="FL 快捷切换 Pattern">${t.patterns.slice(0,6).map((pat,i)=>`<button type="button" class="fl-pat-pill ${pat.id===p.id?'active':''}" data-switch-pattern="${pat.id}">${i+1}</button>`).join('')}</div>`:''}<span class="linked-label" title="关联片段数">${icon('loop')}${t.clips.filter(c=>c.patternId===p.id).length}</span><button class="icon-btn pattern-add" id="new-pattern" aria-label="新建 Pattern" title="新建独立 Pattern">${icon('plus')}</button><div class="editor-tools">
 <button class="harmony-chip ${state.harmonyOpen?'active':''}" id="harmony-toggle" title="自动和声：按预设给选中的音符叠一层" aria-haspopup="menu" aria-expanded="${state.harmonyOpen}">${icon('layers')}<b>和声</b></button>
 ${state.harmonyOpen?harmonyPanel():''}
 <button class="scale-chip ${state.scaleOpen?'active':''}" id="scale-toggle" title="调号与音阶 · 点击展开（主音 / 调式 / 吸附 / 转换）" aria-haspopup="menu" aria-expanded="${state.scaleOpen}">${['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][project.root]} <b>${esc(scaleInfo(project.scale).short||'')}</b></button>
@@ -335,7 +336,7 @@ function lyricLane(){
   return `<div class="lyric-lane" id="lyric-lane">${phrases.map(phrase=>`<span class="lyric-phrase" data-phrase-start="${phrase.start}" data-phrase-end="${phrase.end}" style="left:${phrase.start*state.timelineBeat}px;width:${Math.max(38,(phrase.end-phrase.start)*state.timelineBeat)}px" title="${esc(phrase.text)}">${esc(phrase.text)}</span>`).join('')}</div>`;
 }
 
-function trackHeaders(){return project.tracks.map(t=>{const label=trackLabel(t),family=trackFamily(t);return `<div class="track-row ${t.id===state.trackId?'active':''} ${t.mute?'is-muted':''} ${state.armed.has(t.id)?'is-armed':''}" data-track="${t.id}" data-family="${family}" data-instrument="${esc(label)}" style="--color:${t.color}"><button class="row-delete" data-delete-track="${t.id}" aria-label="删除声部 ${esc(t.name)}">${icon('trash')}</button><div class="track-slot-inner"><div class="track-line"><span class="track-dot" aria-hidden="true"></span><input class="track-name-edit" data-rename="${t.id}" value="${esc(t.name)}" aria-label="声部名称 ${esc(t.name)}" title="直接改名字，回车确认" maxlength="80" spellcheck="false"><button class="row-arm ${state.armed.has(t.id)?'active':''}" data-arm="${t.id}" title="预录 ${esc(t.name)}：点亮后按顶部录制键一起开始" aria-label="预录 ${esc(t.name)}" aria-pressed="${state.armed.has(t.id)}"><i></i></button><button class="row-swap" data-swap="${t.id}" title="更换乐器" aria-label="更换乐器 ${esc(t.name)}">${icon('workshop')}</button><button class="mute ${t.mute?'active':''}" data-mute="${t.id}" title="静音（M）" aria-label="静音 ${esc(t.name)}" aria-pressed="${t.mute}">M</button><button class="solo ${t.solo?'active':''}" data-solo="${t.id}" title="独奏（S）" aria-label="独奏 ${esc(t.name)}" aria-pressed="${t.solo}">S</button></div>${trackSlotArtMarkup(t,esc(label))}${characterEnergyMarkup(t)}</div></div>`;}).join('');}
+function trackHeaders(){return project.tracks.map(t=>{const label=trackLabel(t),family=trackFamily(t);return `<div class="track-row ${t.id===state.trackId?'active':''} ${t.mute?'is-muted':''} ${state.armed.has(t.id)?'is-armed':''}" draggable="true" data-track="${t.id}" data-family="${family}" data-instrument="${esc(label)}" style="--color:${t.color}"><button class="row-delete" data-delete-track="${t.id}" aria-label="删除声部 ${esc(t.name)}">${icon('trash')}</button><div class="track-slot-inner"><div class="track-line"><span class="slot-grip track-grip" title="按住上下拖动调换音轨槽顺序" aria-hidden="true">⋮⋮</span><span class="track-dot" aria-hidden="true"></span><input class="track-name-edit" data-rename="${t.id}" value="${esc(t.name)}" aria-label="声部名称 ${esc(t.name)}" title="直接改名字，回车确认" maxlength="80" spellcheck="false"><button class="row-arm ${state.armed.has(t.id)?'active':''}" data-arm="${t.id}" title="预录 ${esc(t.name)}：点亮后按顶部录制键一起开始" aria-label="预录 ${esc(t.name)}" aria-pressed="${state.armed.has(t.id)}"><i></i></button><button class="row-swap" data-swap="${t.id}" title="更换乐器" aria-label="更换乐器 ${esc(t.name)}">${icon('workshop')}</button><button class="mute ${t.mute?'active':''}" data-mute="${t.id}" title="静音（M）" aria-label="静音 ${esc(t.name)}" aria-pressed="${t.mute}">M</button><button class="solo ${t.solo?'active':''}" data-solo="${t.id}" title="独奏（S）" aria-label="独奏 ${esc(t.name)}" aria-pressed="${t.solo}">S</button></div>${trackSlotArtMarkup(t,esc(label))}${characterEnergyMarkup(t)}</div></div>`;}).join('');}
 function trackLanes(){return project.tracks.map(t=>{
   const overlay=t.id===state.trackId&&t.automation?.[state.automationParam]?.length?`<div class="lane-automation">${automationCurveSvg(t,state.automationParam,'lane-automation-svg')}</div>`:'';
   return `<div class="track-lane ${t.id===state.trackId?'active':''}" data-lane="${t.id}" style="--color:${t.color}">${t.clips.map(c=>clipHTML(t,c)).join('')}${overlay}</div>`;
@@ -599,7 +600,7 @@ function insertRackHtml(track){
   const pedals=normalizePedals(track.pedals);
   const hasEq=(mix.eq||[]).some(b=>b.enabled!==false&&Math.abs(b.gain||0)>=0.5)&&!mix.bypassEq;
   const hasComp=(mix.compRatio||1)>1.05;
-  const slots=[
+  const baseSlots=[
     {key:'proq',label:'Pro-Q',on:hasEq,tone:'gold'},
     {key:'comp',label:'HC-3',on:hasComp,tone:'blue'},
     {key:'amp',label:'HD-1',on:Boolean(pedals.amp?.on),tone:'orange'},
@@ -607,15 +608,19 @@ function insertRackHtml(track){
     {key:'delay',label:'HDM-2',on:Boolean(pedals.delay?.on),tone:'rose'},
     {key:'goodizer',label:pedals.goodizer?.on?`SG·${pedals.goodizer.mode||'A'}`:'SG-1',on:Boolean(pedals.goodizer?.on),tone:'amber'}
   ];
-  return `<div class="insert-rack" aria-label="${esc(track.name)} 插入效果机架">${slots.map(s=>`<div class="ins-slot ${s.on?'on':''} tone-${s.tone}" data-ins-open="${s.key}" data-ins-track="${track.id}" title="点左灯旁通 · 点名称打开编辑"><button type="button" class="ins-led" data-ins-toggle="${s.key}" data-ins-track="${track.id}" aria-label="开关 ${s.label}"></button><span class="ins-name">${s.label}</span></div>`).join('')}</div>`;
+  const order=Array.isArray(track.fxOrder)?track.fxOrder:[];
+  const slots=order.length
+    ?[...order.map(k=>baseSlots.find(s=>s.key===k)).filter(Boolean),...baseSlots.filter(s=>!order.includes(s.key))]
+    :baseSlots;
+  return `<div class="insert-rack" data-ins-rack="${track.id}" aria-label="${esc(track.name)} 插入效果机架">${slots.map(s=>`<div class="ins-slot ${s.on?'on':''} tone-${s.tone}" draggable="true" data-ins-open="${s.key}" data-ins-track="${track.id}" title="点左灯旁通 · 点名称编辑 · 拖动调整效果槽顺序"><button type="button" class="ins-led" data-ins-toggle="${s.key}" data-ins-track="${track.id}" aria-label="开关 ${s.label}"></button><span class="ins-name">${s.label}</span></div>`).join('')}</div>`;
 }
 function mixerPanel(){
   const strips=project.tracks.map(track=>{
     const mix=normalizeMix(track.mix);
     const faderPos=Math.round(gainToFaderNorm(track.gain)*1000);
     const widthPct=Math.round((mix.stereoWidth??1)*100);
-    return `<div class="strip ${track.id===state.trackId?'active':''}" data-strip="${track.id}" style="--color:${track.color}">
-      <div class="strip-title"><i></i><span>${esc(track.name)}</span></div>
+    return `<div class="strip ${track.id===state.trackId?'active':''}" draggable="true" data-strip="${track.id}" style="--color:${track.color}">
+      <div class="strip-title" title="拖动顶部可调换通道槽左右顺序"><i></i><span>${esc(track.name)}</span></div>
       ${insertRackHtml(track)}
       <div class="strip-pan-row" title="双极恒定功率声像（双击居中 · Shift 微调）">${knobHtml(track,{size:'small'})}</div>
       <div class="strip-core">
@@ -903,6 +908,90 @@ function bindMixer(){
       if(t){chooseClip(t.id,t.clips[0]?.id);}
     }
   };
+  // ★ 混音台 Insert FX 效果槽拖拽排序 + 通道槽左右拖拽排序 ★
+  let dragIns=null;
+  let dragStripId=null;
+  mixer.querySelectorAll('.ins-slot[data-ins-open]').forEach(slotEl=>{
+    slotEl.ondragstart=e=>{
+      e.stopPropagation();
+      dragIns={trackId:slotEl.dataset.insTrack,key:slotEl.dataset.insOpen};
+      slotEl.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain',`ins:${dragIns.key}`);
+    };
+    slotEl.ondragend=()=>{
+      slotEl.classList.remove('is-dragging');
+      mixer.querySelectorAll('.ins-slot.drop-before,.ins-slot.drop-after').forEach(el=>el.classList.remove('drop-before','drop-after'));
+      dragIns=null;
+    };
+    slotEl.ondragover=e=>{
+      if(!dragIns||dragIns.trackId!==slotEl.dataset.insTrack||dragIns.key===slotEl.dataset.insOpen)return;
+      e.preventDefault();e.stopPropagation();
+      const r=slotEl.getBoundingClientRect();
+      const after=e.clientY>r.top+r.height/2;
+      slotEl.classList.toggle('drop-before',!after);
+      slotEl.classList.toggle('drop-after',after);
+    };
+    slotEl.ondragleave=()=>slotEl.classList.remove('drop-before','drop-after');
+    slotEl.ondrop=e=>{
+      if(!dragIns||dragIns.trackId!==slotEl.dataset.insTrack||dragIns.key===slotEl.dataset.insOpen)return;
+      e.preventDefault();e.stopPropagation();
+      const after=slotEl.classList.contains('drop-after');
+      slotEl.classList.remove('drop-before','drop-after');
+      const tr=project.tracks.find(item=>item.id===dragIns.trackId);
+      if(!tr)return;
+      const base=['proq','comp','amp','chorus','delay','goodizer'];
+      const cur=Array.isArray(tr.fxOrder)&&tr.fxOrder.length?[...tr.fxOrder,...base.filter(k=>!tr.fxOrder.includes(k))]:[...base];
+      const fi=cur.indexOf(dragIns.key);if(fi<0)return;
+      cur.splice(fi,1);
+      let ti=cur.indexOf(slotEl.dataset.insOpen);if(ti<0)return;
+      if(after)ti+=1;
+      cur.splice(ti,0,dragIns.key);
+      const before=clone(project);
+      tr.fxOrder=cur;
+      markChanged(before,`调整 ${tr.name} 效果器插槽顺序`);
+      const rackEl=slotEl.closest('.insert-rack');
+      if(rackEl){const wrap=document.createElement('div');wrap.innerHTML=insertRackHtml(tr);rackEl.replaceWith(wrap.firstElementChild);bindMixer();}
+    };
+  });
+  mixer.querySelectorAll('.strip[data-strip]').forEach(stEl=>{
+    const tid=stEl.dataset.strip;
+    stEl.ondragstart=e=>{
+      if(e.target.closest('input,button,select,.ins-slot,[data-pan-dial]')){e.preventDefault();return;}
+      dragStripId=tid;
+      stEl.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain',`strip:${tid}`);
+    };
+    stEl.ondragend=()=>{
+      stEl.classList.remove('is-dragging');
+      mixer.querySelectorAll('.strip.drop-left,.strip.drop-right').forEach(el=>el.classList.remove('drop-left','drop-right'));
+      dragStripId=null;
+    };
+    stEl.ondragover=e=>{
+      if(!dragStripId||dragStripId===tid)return;
+      e.preventDefault();
+      const r=stEl.getBoundingClientRect();
+      const after=e.clientX>r.left+r.width/2;
+      stEl.classList.toggle('drop-left',!after);
+      stEl.classList.toggle('drop-right',after);
+    };
+    stEl.ondragleave=()=>stEl.classList.remove('drop-left','drop-right');
+    stEl.ondrop=e=>{
+      if(!dragStripId||dragStripId===tid)return;
+      e.preventDefault();
+      const after=stEl.classList.contains('drop-right');
+      stEl.classList.remove('drop-left','drop-right');
+      const fi=project.tracks.findIndex(x=>x.id===dragStripId);
+      if(fi<0)return;
+      mutate('调换混音台通道顺序',()=>{
+        const [moved]=project.tracks.splice(fi,1);
+        let ti=project.tracks.findIndex(x=>x.id===tid);
+        if(after)ti+=1;
+        project.tracks.splice(Math.max(0,ti),0,moved);
+      });
+    };
+  });
 }
 function dancerStageMarkup(){
   const active=state.dancerIds.map(getDancer);
@@ -915,7 +1004,7 @@ function dancerStageMarkup(){
   </div>`:'';
   return `<div class="dancer-dock ${audio.running?'is-dancing':''}" id="dancer-stage" aria-label="像素伴舞小人">
     <div class="ds-inline-floor" id="ds-floor">
-      ${active.map((d,idx)=>`<button type="button" class="ds-actor" data-dancer-id="${d.id}" data-dancer-idx="${idx}" style="--dc:${d.color}" title="${esc(d.fullName||d.name)} · 点击互动跳跃">
+      ${active.map((d,idx)=>`<button type="button" class="ds-actor" draggable="true" data-dancer-id="${d.id}" data-dancer-idx="${idx}" style="--dc:${d.color}" title="${esc(d.fullName||d.name)} · 点击互动跳跃 · 拖拽调换站位">
         <span class="ds-sprite">${dancerSpriteSvg(d,state.dancerFrame)}</span>
       </button>`).join('')}
     </div>
@@ -973,8 +1062,30 @@ function bindDancers(){
     try{localStorage.setItem('kithara.dancers.v1',JSON.stringify(state.dancerIds));}catch{}
     render();
   });
-  stage.querySelectorAll('.ds-actor').forEach(el=>el.onclick=()=>{
-    el.classList.remove('hop');void el.offsetWidth;el.classList.add('hop');
+  let dragDancerId=null;
+  stage.querySelectorAll('.ds-actor').forEach(el=>{
+    const did=el.dataset.dancerId;
+    el.onclick=()=>{
+      el.classList.remove('hop');void el.offsetWidth;el.classList.add('hop');
+    };
+    el.ondragstart=e=>{dragDancerId=did;el.classList.add('is-dragging');e.dataTransfer.effectAllowed='move';};
+    el.ondragend=()=>{el.classList.remove('is-dragging');stage.querySelectorAll('.ds-actor.drop-left,.ds-actor.drop-right').forEach(x=>x.classList.remove('drop-left','drop-right'));dragDancerId=null;};
+    el.ondragover=e=>{if(!dragDancerId||dragDancerId===did)return;e.preventDefault();const r=el.getBoundingClientRect();const after=e.clientX>r.left+r.width/2;el.classList.toggle('drop-left',!after);el.classList.toggle('drop-right',after);};
+    el.ondragleave=()=>el.classList.remove('drop-left','drop-right');
+    el.ondrop=e=>{
+      if(!dragDancerId||dragDancerId===did)return;
+      e.preventDefault();
+      const after=el.classList.contains('drop-right');
+      el.classList.remove('drop-left','drop-right');
+      const arr=[...state.dancerIds];
+      const fi=arr.indexOf(dragDancerId);if(fi<0)return;
+      arr.splice(fi,1);
+      let ti=arr.indexOf(did);if(after)ti+=1;
+      arr.splice(Math.max(0,ti),0,dragDancerId);
+      state.dancerIds=arr;
+      try{localStorage.setItem('kithara.dancers.v1',JSON.stringify(state.dancerIds));}catch{}
+      render();
+    };
   });
 }
 
@@ -1088,7 +1199,7 @@ function audioFields(track){
   ${takesHtml}
   ${clip?`<div class="inspector-pair"><div class="field"><label>偏移<span>s</span></label><input id="clip-offset" type="number" min="0" step="0.05" value="${+(clip.sourceOffset||0).toFixed(2)}" aria-label="片段源偏移"></div><div class="field"><label>淡入<span>s</span></label><input id="clip-fade-in" type="number" min="0" step="0.05" value="${+(clip.fadeIn||0).toFixed(2)}" aria-label="淡入"></div></div>
   <div class="field"><label>淡出<span>s</span></label><input id="clip-fade-out" type="number" min="0" step="0.05" value="${+(clip.fadeOut||0).toFixed(2)}" aria-label="淡出"></div>
-  <div class="cw-rec-btns"><button class="small-btn" id="split-audio-clip">${icon('plus')}切片</button><button class="small-btn" id="trim-audio-clip">${icon('arrow')}裁剪</button></div>`:'<div class="vocal-hint">点击「录音」支持预备拍、穿插录与多 Take 分层。</div>'}`;
+  <div class="cw-rec-btns"><button class="small-btn" id="split-audio-clip">${icon('plus')}切片</button><button class="small-btn" id="trim-audio-clip">${icon('arrow')}裁剪</button><button class="small-btn" id="send-audio-to-sampler" title="将此音频片段一键送入底部 Pro 采样切片机做电音剪裁与随机重排">${icon('spark')}送入采样器</button></div>`:'<div class="vocal-hint">点击「录音」支持预备拍、穿插录与多 Take 分层。</div>'}`;
 }
 function singerPresetField(track, id){
   const list=Object.values(VOCAL_STYLE_PRESETS);
@@ -3807,10 +3918,19 @@ function bindUI(){
         lowerDockCleanup=mountStepSequencer({
           container:host,track:tr,pattern:pat,project,audio,mutate,clone,markChanged,toast
         });
+      }else if(tab==='sampler'){
+        lowerDockCleanup=mountSamplerStudio({
+          container:host,track:tr,project,audio,sampleBuffers,ensureSampleBuffer,
+          openSampleBrowser:showSampleBrowser,mutate,clone,markChanged,chooseClip,toast
+        });
       }
     }
   };
   document.querySelectorAll('[data-lower-tab]').forEach(btn=>btn.onclick=()=>syncLowerDock(btn.dataset.lowerTab));
+  if($('send-audio-to-sampler'))$('send-audio-to-sampler').onclick=()=>{
+    syncLowerDock('sampler');
+    setTimeout(()=>document.getElementById('smp-grab-audio')?.click(),40);
+  };
   if(state.lowerTab!=='piano')syncLowerDock(state.lowerTab);
   if($('open-melodyne'))$('open-melodyne').onclick=launchMelodyne;
   if($('open-cmd-palette'))$('open-cmd-palette').onclick=()=>triggerCommandPalette();
@@ -3940,8 +4060,124 @@ $('track-rows').onclick=e=>{
     return;
   }
   const row=e.target.closest('[data-track]');
-  if(row){const t=project.tracks.find(item=>item.id===row.dataset.track);chooseClip(t.id,t.clips[0]?.id||null);render();}
+  if(row&&!e.target.closest('.char-energy')){const t=project.tracks.find(item=>item.id===row.dataset.track);chooseClip(t.id,t.clips[0]?.id||null);render();}
 };
+// ★ 左侧 RPG 音轨槽：1) 上下拖拽调换音轨顺序；2) 底部 RPG 能量槽直接左右拖拽调节实时音量（零全页重绘）★
+{
+  let dragTrackId=null;
+  $('track-rows').querySelectorAll('.track-row[data-track]').forEach(rowEl=>{
+    const tid=rowEl.dataset.track;
+    rowEl.ondragstart=e=>{
+      if(e.target.closest('input,button,.char-energy')){e.preventDefault();return;}
+      dragTrackId=tid;
+      rowEl.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain',tid);
+    };
+    rowEl.ondragend=()=>{
+      rowEl.classList.remove('is-dragging');
+      $('track-rows').querySelectorAll('.track-row.drop-before,.track-row.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));
+      dragTrackId=null;
+    };
+    rowEl.ondragover=e=>{
+      if(!dragTrackId||dragTrackId===tid)return;
+      e.preventDefault();
+      const r=rowEl.getBoundingClientRect();
+      const after=e.clientY>r.top+r.height/2;
+      rowEl.classList.toggle('drop-before',!after);
+      rowEl.classList.toggle('drop-after',after);
+    };
+    rowEl.ondragleave=()=>rowEl.classList.remove('drop-before','drop-after');
+    rowEl.ondrop=e=>{
+      if(!dragTrackId||dragTrackId===tid)return;
+      e.preventDefault();
+      const after=rowEl.classList.contains('drop-after');
+      rowEl.classList.remove('drop-before','drop-after');
+      const fi=project.tracks.findIndex(x=>x.id===dragTrackId);
+      if(fi<0)return;
+      mutate('调整音轨槽顺序',()=>{
+        const [moved]=project.tracks.splice(fi,1);
+        let ti=project.tracks.findIndex(x=>x.id===tid);
+        if(after)ti+=1;
+        project.tracks.splice(Math.max(0,ti),0,moved);
+      });
+    };
+  });
+  $('track-rows').querySelectorAll('.char-energy[data-energy-gain]').forEach(bar=>{
+    const tid=bar.dataset.energyGain;
+    bar.onmousedown=e=>e.stopPropagation();
+    const applyGainLive=(t,val)=>{
+      const g=clamp(val,0,1.5);
+      t.gain=+g.toFixed(3);
+      if(t.mute&&g>0.01){t.mute=false;document.querySelectorAll(`[data-mute="${t.id}"]`).forEach(b=>b.classList.remove('active'));}
+      audio.updateTrackLive(t);
+      const fill=bar.querySelector('i');
+      if(fill)fill.style.width=`${Math.round(clamp(g,0,1)*100)}%`;
+      const volPct=Math.round(g*100);
+      bar.setAttribute('aria-valuenow',String(volPct));
+      const lv=bar.closest('.track-row')?.querySelector('.track-slot-lv');
+      if(lv)lv.textContent=`LV.${String(volPct).padStart(2,'0')}`;
+      syncTrackGainUI(t);
+    };
+    bar.onpointerdown=e=>{
+      if(e.button!==0)return;
+      e.preventDefault();e.stopPropagation();
+      const t=project.tracks.find(x=>x.id===tid);if(!t)return;
+      const before=clone(project);
+      bar.setPointerCapture?.(e.pointerId);
+      const rect=bar.getBoundingClientRect();
+      const setFromX=cx=>{
+        const ratio=clamp((cx-rect.left)/Math.max(1,rect.width),0,1);
+        const next=ratio;
+        applyGainLive(t,next);
+      };
+      setFromX(e.clientX);
+      const onMove=ev=>setFromX(ev.clientX);
+      const onUp=()=>{
+        window.removeEventListener('pointermove',onMove);
+        window.removeEventListener('pointerup',onUp);
+        markChanged(before,`调节 ${t.name} 音量`);
+      };
+      window.addEventListener('pointermove',onMove);
+      window.addEventListener('pointerup',onUp);
+    };
+    bar.ondblclick=e=>{
+      e.preventDefault();e.stopPropagation();
+      const t=project.tracks.find(x=>x.id===tid);if(!t)return;
+      const before=clone(project);
+      applyGainLive(t,1.0);
+      markChanged(before,`复位 ${t.name} 音量 0.0 dB`);
+    };
+  });
+}
+// ★ 顶部 BPM 槽支持上下垂直拖动调速（FL Studio / Ableton 级手感）★
+if($('bpm')){
+  const bpmEl=$('bpm');
+  bpmEl.title='点击输入速度 · 按住上下拖动连续调速 · 滚轮微调';
+  bpmEl.onpointerdown=e=>{
+    if(e.button!==0)return;
+    const startY=e.clientY, startBpm=project.bpm||120;
+    let dragged=false, before=null;
+    const onMove=ev=>{
+      const dy=startY-ev.clientY;
+      if(!dragged&&Math.abs(dy)<4)return;
+      if(!dragged){dragged=true;before=clone(project);bpmEl.blur();}
+      const step=ev.shiftKey?0.5:1;
+      const next=Math.round(clamp(startBpm+dy*0.4*step,40,240));
+      if(next!==project.bpm){
+        project.bpm=next;bpmEl.value=String(next);
+        audio.setProject(project);
+      }
+    };
+    const onUp=()=>{
+      window.removeEventListener('pointermove',onMove);
+      window.removeEventListener('pointerup',onUp);
+      if(dragged&&before)markChanged(before,`调整速度 ${project.bpm} BPM`);
+    };
+    window.addEventListener('pointermove',onMove);
+    window.addEventListener('pointerup',onUp);
+  };
+}
 // 编排区就地改名与 ⌘K 全局命令面板：只绑定一次，避免每次 render 重复注册监听泄漏
 if(!window.__harmoniaRenameBound){
   window.__harmoniaRenameBound=true;
@@ -4831,7 +5067,7 @@ function aiPanel(){
         </div>`;
       }).join(''):`<div class="ai-empty-guide">
         <b>Super Music Agent 2.0 · 36 项全栈 DAW 能力</b>
-        <p>拥有「眼睛」读乐谱、「耳朵」听频谱/LUFS，支持大模型写灵魂动机 + 本地乐理 2.0 展开、AI 歌声填词/DECO*27/Melodyne 调校、Pro-Q/Soundgoodizer/BOSS 混音与六维 0–100 严苛自检闭环。</p>
+        <p>拥有「眼睛」读乐谱、「耳朵」听频谱/LUFS，支持大模型写灵魂动机 + 本地乐理 2.0 展开、AI 歌声填词/疾走电音/Melodyne 调校、Pro-Q/Soundgoodizer/BOSS 混音与六维 0–100 严苛自检闭环。</p>
       </div>`}
       ${state.aiBusy?`<div class="ai-loading-card" role="status" aria-live="polite">
         <div class="ai-loading-row"><span class="spinner"></span><b class="ai-loading-label">${esc(state.aiStatusText||'正在流式推理…')}</b><em class="ai-loading-pct">${Math.round(state.aiProgress)}%</em></div>
@@ -4852,7 +5088,7 @@ function aiPanel(){
     ${state.aiError?`<div class="ai-error" role="alert">${esc(state.aiError)}</div>`:''}
     <div class="suggestions">
       <button type="button" data-prompt="创作一首东方 Project 弹幕风燃曲（164 BPM 小调）：立蓝图，用 ZUN号 写一段高昂有记忆点的英雄主旋律动机并展开，配 16 分钢琴巴洛克琶音、疾走贝斯与东方鼓组，挂 Pro-Q 和 Soundgoodizer 做完频谱质检后播放试听。">东方 ZUN 燃曲</button>
-      <button type="button" data-prompt="创作一首 DECO*27 风格的术力口疾走摇滚（156 BPM），新建 AI 主唱轨并填日文歌词，配失真吉他强力和弦、拨片贝斯与高速摇滚鼓，开启 DECO*27 调音与人声通透混音链。">DECO*27 术力口</button>
+      <button type="button" data-prompt="创作一首术力口疾走电音摇滚（156 BPM），新建 AI 主唱轨并填日文歌词，配失真吉他强力和弦、拨片贝斯与高速摇滚鼓，开启疾走电音调音与人声通透混音链。">术力口疾走摇滚</button>
       <button type="button" data-prompt="运行真实听觉频谱分析与六维质检，指出当前工程的频段冲突、响度与旋律短板，并直接用 Pro-Q / Soundgoodizer / BOSS 单块和声像调整把综合分修到 85 分以上。">听觉质检 + 精修</button>
     </div>
     <div class="ai-composer">
@@ -4978,7 +5214,7 @@ async function runAgentTurn(userText){
     const resolvedSkills=resolveActiveSkills(prompt,state.aiMode,state.aiPinnedSkills);
     const activeSkillNames=resolvedSkills.skills.map(s=>s.short);
     const fullAccessHint=isFull
-      ? `\n[Full Access: ON] 你已获得当前 Harmonia 工程的全部 ${AGENT_TOOLS.length} 项全栈 DAW 工具直通权限（读乐谱、听频谱、写动机、建歌声填词/DECO*27/Melodyne、Pro-Q、Soundgoodizer、BOSS、自动混音与自动化），删除/重建无需二次确认且已自动快照备份，请放手连续做出旗舰级成品。`
+      ? `\n[Full Access: ON] 你已获得当前 Harmonia 工程的全部 ${AGENT_TOOLS.length} 项全栈 DAW 工具直通权限（读乐谱、听频谱、写动机、建歌声填词/疾走电音/Melodyne、Pro-Q、Soundgoodizer、BOSS、自动混音与自动化），删除/重建无需二次确认且已自动快照备份，请放手连续做出旗舰级成品。`
       : '';
     const continuousHint=(isFull||state.aiContinuous||state.aiMode==='auto')
       ? '\n[多角色制作闭环已开启] 请按「立蓝图(set_song_blueprint) → 写核心灵魂动机(write_motif_notes) → 展开多轨编配与副旋律 → 旗舰混音(Pro-Q/Soundgoodizer/BOSS) → 听觉频谱与六维质检(analyze_mix_audio + audit_musical_quality)」连续调用工具，绝不只输出文字计划。'
@@ -5911,6 +6147,51 @@ function bindPedals(dialog,track){
       openPedals();
     };
   });
+  // ★ BOSS 单块效果器槽拖拽排序（支持跨行自由拖动调整串联顺序并即时更新跳线与信号流）★
+  let dragPedalId=null;
+  dialog.querySelectorAll('.pedal.stomp-box[data-pedal-slot]').forEach(box=>{
+    const pid=box.dataset.pedalSlot;
+    box.ondragstart=e=>{
+      if(e.target.closest('input,select,button,.knob')){e.preventDefault();return;}
+      dragPedalId=pid;
+      box.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain',pid);
+    };
+    box.ondragend=()=>{
+      box.classList.remove('is-dragging');
+      dialog.querySelectorAll('.pedal.stomp-box.drop-left,.pedal.stomp-box.drop-right').forEach(el=>el.classList.remove('drop-left','drop-right'));
+      dragPedalId=null;
+    };
+    box.ondragover=e=>{
+      if(!dragPedalId||dragPedalId===pid)return;
+      e.preventDefault();
+      const r=box.getBoundingClientRect();
+      const after=e.clientX>r.left+r.width/2;
+      box.classList.toggle('drop-left',!after);
+      box.classList.toggle('drop-right',after);
+    };
+    box.ondragleave=()=>box.classList.remove('drop-left','drop-right');
+    box.ondrop=e=>{
+      if(!dragPedalId||dragPedalId===pid)return;
+      e.preventDefault();
+      const after=box.classList.contains('drop-right');
+      box.classList.remove('drop-left','drop-right');
+      const def=['gate','comp','amp','chorus','phaser','tremolo','delay','eq','reverb'];
+      const cur=Array.isArray(track.pedals?.order)&&track.pedals.order.length
+        ?[...track.pedals.order,...def.filter(k=>!track.pedals.order.includes(k))]
+        :[...def];
+      const fi=cur.indexOf(dragPedalId);if(fi<0)return;
+      cur.splice(fi,1);
+      let ti=cur.indexOf(pid);if(ti<0)return;
+      if(after)ti+=1;
+      cur.splice(ti,0,dragPedalId);
+      mutate('调整单块效果器串联顺序',()=>{
+        track.pedals={...(track.pedals||{}),order:cur};
+      });
+      openPedals();
+    };
+  });
   dialog.querySelectorAll('[data-pedal-preset]').forEach(button=>{
     button.onclick=()=>{
       mutate('载入音色预设',()=>{applyPreset(track,button.dataset.pedalPreset);});
@@ -6001,13 +6282,14 @@ function triggerCommandPalette(){
     {category:'视图',label:'切换底部工作区：钢琴窗 (Piano Roll)',shortcut:'1',keywords:'piano roll midi',run:()=>{state.lowerTab='piano';render();}},
     {category:'视图',label:'切换底部工作区：Celemony Melodyne 歌声修音',shortcut:'2',keywords:'melodyne vocal pitch',run:()=>{state.lowerTab='melodyne';render();}},
     {category:'视图',label:'切换底部工作区：FL Studio Channel Rack 步进音序器',shortcut:'3',keywords:'fl step sequencer drum rack',run:()=>{state.lowerTab='rack';render();}},
+    {category:'视图',label:'切换底部工作区：Pro Sampler 采样剪裁与电音切片机',shortcut:'4',keywords:'sampler slicer chop edm glitch',run:()=>{state.lowerTab='sampler';render();}},
     {category:'混音',label:'打开 / 关闭广播级 Pro 调音台（6 槽 Insert + LUFS）',keywords:'mixer console fader lufs',run:()=>{state.mixerOpen=!state.mixerOpen;render();}},
     {category:'效果器',label:'打开 BOSS 单块 × FabFilter Pro-Q × FL Soundgoodizer 工作台',keywords:'pedalboard boss proq soundgoodizer fx',run:()=>openPedals()},
     {category:'乐器',label:'打开 Kontakt 旗舰音源库（含东方 ZUN 号 + 试听琴键）',keywords:'kontakt instrument zunpet brass',run:()=>showInstruments({add:false})},
     {category:'AI Agent',label:'打开 Super Music Agent 2.0 创作助手',shortcut:'⇧⌘A',keywords:'ai agent deepseek mcp',run:()=>{state.aiOpen=true;render();}},
     {category:'AI Agent',label:'一键广播级智能混音（增益分层 + 声像 + Pro-Q 去泥浊）',keywords:'auto mix ai',run:()=>executeAgentTool('auto_mix_project',{},agentContext()).then(r=>{if(r?.ok)toast(r.summary);})},
     {category:'AI Agent',label:'运行六维 0-100 严苛乐评与声学频谱质检',keywords:'audit quality lufs spectrum',run:async()=>{const r=await executeAgentTool('audit_musical_quality',{},agentContext());toast(`${r.summary} · ${r.data?.issues?.[0]||'全部维度达标！'}`);}},
-    {category:'模板',label:'从 5 套旗舰风格工程模板新建作品…',keywords:'template touhou deco27 citypop ballad',run:()=>openTemplateGallery()},
+    {category:'模板',label:'从 5 套旗舰风格工程模板新建作品…',keywords:'template touhou vocaloid jrock citypop ballad',run:()=>openTemplateGallery()},
     {category:'歌声',label:'导入 OpenUtau (.ustx) 歌声工程',keywords:'openutau ustx import vocal',run:()=>doImportUstx()},
     {category:'歌声',label:'导出当前歌声轨为 OpenUtau (.ustx)',keywords:'openutau ustx export vocal',run:()=>doExportUstx()},
     {category:'设置',label:'偏好设置：AI 模型 / Live MCP 配置',shortcut:'⌘,',keywords:'settings api key mcp deepseek',run:()=>showSettings()},

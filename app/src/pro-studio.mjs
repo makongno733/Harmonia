@@ -23,13 +23,13 @@ export const PROJECT_TEMPLATES = Object.freeze([
     desc: '震撼 ZUN 号主奏 + 16 分巴洛克钢琴琶音 + 疾走贝斯 + 东方双踩鼓组'
   },
   {
-    id: 'deco27-vocal',
-    name: 'DECO*27 术力口疾走摇滚',
+    id: 'jrock-vocal',
+    name: '术力口疾走电音摇滚',
     en: 'Vocaloid Rock',
     bpm: 156,
     tag: 'AI 主唱 · 156 BPM',
     accent: '#f282a8',
-    desc: '预置 AI 歌声主唱轨（DECO*27 预设）+ 失真吉他强力和弦 + 摇滚鼓'
+    desc: '预置 AI 歌声主唱轨（疾走电音预设）+ 失真吉他强力和弦 + 摇滚鼓'
   },
   {
     id: 'acg-ballad',
@@ -78,10 +78,10 @@ export async function buildTemplateProject(templateId) {
     }, ctx);
     return project;
   }
-  if (templateId === 'deco27-vocal') {
+  if (templateId === 'jrock-vocal') {
     await executeAgentTool('compose_full_song', {
-      title: '星光疾走 · DECO*27 术力口模板',
-      style: 'deco27',
+      title: '星光疾走 · 术力口电音模板',
+      style: 'vocaloid',
       bpm: 156,
       root: 0,
       scale: 'major',
@@ -89,9 +89,9 @@ export async function buildTemplateProject(templateId) {
       instruments: ['distortion-guitar', 'grand-piano', 'picked-bass', 'standard-kit']
     }, ctx);
     await executeAgentTool('create_vocal_track', {
-      name: 'AI 主唱 · DECO*27',
+      name: 'AI 主唱 · 疾走电音',
       language: 'ja',
-      preset: 'deco27',
+      preset: 'hyperpop',
       startBar: 4,
       bars: 8,
       motif: 'E4:0.5|き F#4:0.5|み G4:0.5|の A4:0.5|こ B4:1.0|え A4:0.5|が G4:0.5|そ / A4:1.0|ら G4:0.5|に E4:0.5|ひ D4:1.0|び E4:1.0|く'

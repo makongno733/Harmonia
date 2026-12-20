@@ -115,3 +115,62 @@ test('统计工程里用到的采样', () => {
   };
   assert.deepEqual(samplerSampleIds(project).sort(), ['aaa', 'bbb', 'ccc']);
 });
+
+
+import {
+  snapZeroCrossing, equalSlices, splitSliceAt, trimSlicesToRange,
+  EDM_CHOP_STYLES, generateEdmChopPattern
+} from '../src/sampler.mjs';
+
+test('Pro Sampler：零交叉吸附、等分/刀片分割、选区裁切与单片独立参数', () => {
+  const sr = 22050;
+  const wave = new Float32Array(sr);
+  for (let i = 0; i < sr; i++) wave[i] = Math.sin((2 * Math.PI * 220 * i) / sr);
+  const snapped = snapZeroCrossing(wave, sr, 0.251);
+  assert.ok(Math.abs(snapped - 0.251) <= 0.009);
+
+  const eq8 = equalSlices(4.0, 8, { trimStart: 0.5, trimEnd: 3.5 });
+  assert.equal(eq8.length, 8);
+  assert.ok(Math.abs(eq8[0].start - 0.5) < 1e-5);
+  assert.ok(Math.abs(eq8.at(-1).end - 3.5) < 1e-5);
+
+  const split = splitSliceAt(eq8, 1.0, 4.0);
+  assert.equal(split.length, 9);
+
+  const trimmed = trimSlicesToRange(split, 1.0, 2.5, 4.0);
+  assert.ok(trimmed.every((s) => s.start >= 1.0 - 1e-6 && s.end <= 2.5 + 1e-6));
+
+  // 单片独立音高/增益/声像/倒放 + 滤波器正确传递给播放引擎
+  const samples = new Map([['k', { buffer: { duration: 4 }, duration: 4 }]]);
+  const track = {
+    kind: 'sampler',
+    sampler: {
+      mode: 'slice',
+      sampleId: 'k',
+      baseNote: 60,
+      tune: 2,
+      filterCutoff: 3200,
+      filterQ: 2.5,
+      slices: [{ id: 's0', start: 0.5, end: 1.0, gain: 1.25, pitch: 5, pan: -0.4, reverse: true, choke: 'cut' }]
+    }
+  };
+  const hit = resolveSamplerHit(track, 60, samples);
+  assert.ok(Math.abs(hit.rate - 2 ** (7 / 12)) < 1e-9);
+  assert.equal(hit.gain, 1.25);
+  assert.equal(hit.pan, -0.4);
+  assert.equal(hit.reverse, true);
+  assert.equal(hit.filterCutoff, 3200);
+  assert.equal(hit.choke, 'cut');
+});
+
+test('Pro Sampler：6 种电音随机切片/Glitch 重排生成器可复现且在合法小节范围内', () => {
+  const slices = equalSlices(4.0, 8);
+  assert.equal(EDM_CHOP_STYLES.length, 6);
+  for (const st of EDM_CHOP_STYLES) {
+    const a = generateEdmChopPattern(slices, { baseNote: 60, style: st.id, bars: 2, seed: 77, glitchAmount: 0.45 });
+    const b = generateEdmChopPattern(slices, { baseNote: 60, style: st.id, bars: 2, seed: 77, glitchAmount: 0.45 });
+    assert.deepEqual(a, b, `style ${st.id} should be deterministic by seed`);
+    assert.ok(a.length >= 10, `style ${st.id} should generate rich EDM chops`);
+    assert.ok(a.every((n) => n.start >= 0 && n.start + n.duration <= 8.01 && n.pitch >= 60 && n.pitch < 68));
+  }
+});

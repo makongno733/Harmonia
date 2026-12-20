@@ -2,7 +2,7 @@
 
 > **An AI-native, pixel-art pro digital audio workstation.**
 >
-> **HARMONIA · 和律 `v2.0.0` 旗舰版**是一款将专业音乐制作工作流与原创像素硬件美学融为一体的跨平台桌面 DAW（支持 macOS Apple Silicon 与 Windows x64）：深度融合 **Super Music Agent 2.0（36 项全栈 DAW 工具 + 眼睛读乐谱 + 耳朵听混音 + 12 套大师 Skill + 真 SSE 流式 + 双向实时 MCP 桥接）**、**FL Studio 极速编曲交互与 16 步步进音序器**、**Cubase 紧凑高密度通道条与 6 槽 Insert FX 调音台（含 Sticky Master LUFS / 立体声相位表）**、**Cakewalk 专业录音与多 Take 分层**、**底部无缝对接 Celemony Melodyne 歌声修音工作台**、**真 BOSS 压铸单块 + FabFilter Pro-Q 60fps 实时 FFT 曲线 EQ + FL Soundgoodizer 居中巨型金旋钮**、**Kontakt 音源机架（含东方 ZUN 号与 2 八度试听琴键）**、**OpenUtau `.ustx` 双向互导 & DiffSinger 常驻 AI 歌声引擎**，以及 **13 位随节拍律动的像素伴舞小人**。
+> **HARMONIA · 和律 `v2.0.0` 旗舰版**是一款将专业音乐制作工作流与原创像素硬件美学融为一体的跨平台桌面 DAW（支持 macOS Apple Silicon 与 Windows x64）：深度融合 **Super Music Agent 2.0（36 项全栈 DAW 工具 + 眼睛读乐谱 + 耳朵听混音 + 12 套大师 Skill + 真 SSE 流式 + 双向实时 MCP 桥接）**、**FL Studio 极速编曲交互与可拖拽/横拉增益 16 步步进音序器**、**Pro Sampler & EDM Glitch 采样剪裁切片机**、**Cubase 紧凑高密度通道条与 6 槽可拖动 Insert FX 调音台（含 Sticky Master LUFS / 立体声相位表）**、**Cakewalk 专业录音与多 Take 分层**、**底部无缝对接 Celemony Melodyne 歌声修音工作台**、**真 BOSS 可拖动串联压铸单块 + FabFilter Pro-Q 60fps 实时 FFT 曲线 EQ + FL Soundgoodizer 居中巨型金旋钮**、**Kontakt 音源机架（含东方 ZUN 号与 2 八度试听琴键）**、**OpenUtau `.ustx` 双向互导 & DiffSinger 常驻 AI 歌声引擎**，以及 **13 位可自由排位随节拍律动的像素伴舞小人**。
 
 ---
 
@@ -26,6 +26,9 @@
 ### 6. `⌘K` / `Ctrl+K` 全局命令面板 + 5 套专业工程模板 + Web MIDI 硬件键盘支持
 ![全局命令面板](evidence/ui-v2.0.0/06-command-palette.png)
 
+### 7. Pro Sampler & EDM Glitch Slicer 采样剪裁与电音随机切片工作站
+![Pro Sampler 与电音切片机](evidence/ui-v2.0.0/07-pro-sampler-edm-slicer.png)
+
 ---
 
 ## `v2.0.0` 旗舰核心特性
@@ -33,8 +36,8 @@
 ### 🤖 Super Music Agent 2.0（真正会听、会看、会写动机、会混音的 AI 制作人）
 - **36 项全栈 DAW 工具**：不再只是写几轨音符——完整覆盖轨道/音色/乐理/效果链/混音/母带/Pro-Q 8 段参量均衡/BOSS 单块/Soundgoodizer/Melodyne 颤音弯音/自动化曲线/段落 Marker 标记/歌声填词与调音。
 - **「眼睛」读乐谱（`read_notes`）+「耳朵」听混音（`analyze_mix_audio`）**：Agent 可实时读取任意音轨的紧凑音高记谱（`C4:0:0.5:96`），并通过离线真实 PCM 渲染测算 **LUFS 响度、True Peak 峰值、立体声相位相关性、频段能量平衡与掩蔽问题**。
-- **灵魂动机驱动作曲（Music Theory 2.0）**：支持大模型写出核心 2–4 小节音乐动机（`write_motif`），再由本地乐理引擎按 `A-A'-B-A''` 与声部对位规则进行和声展开，并支持 **16 套风格和声进行**（东方 ZUN、DECO\*27、CityPop、泽野史诗、吉卜力、EDM/Trap 等）、**10 种和弦织体**、**8 种贝斯走法**与 **12+ 套鼓组风格**。
-- **12 套大师 Skill + 自定义 Skill + 创作偏好记忆**：内置 `东方/ZUN`、`DECO*27`、`日系/ACG`、`CityPop`、`爵士/LoFi`、`史诗配乐`、`吉卜力`、`摇滚/电音`、`人声调校`、`混音母带`、`严苛质检`、`编曲 SOP`，支持在面板内一键新建自定义 Skill。
+- **灵魂动机驱动作曲（Music Theory 2.0）**：支持大模型写出核心 2–4 小节音乐动机（`write_motif`），再由本地乐理引擎按 `A-A'-B-A''` 与声部对位规则进行和声展开，并支持 **16 套风格和声进行**（东方 ZUN、术力口疾走摇滚、CityPop、泽野史诗、吉卜力、EDM/Trap 等）、**10 种和弦织体**、**8 种贝斯走法**与 **12+ 套鼓组风格**。
+- **12 套大师 Skill + 自定义 Skill + 创作偏好记忆**：内置 `东方/ZUN`、`术力口`、`日系/ACG`、`CityPop`、`爵士/LoFi`、`史诗配乐`、`吉卜力`、`摇滚/电音`、`人声调校`、`混音母带`、`严苛质检`、`编曲 SOP`，支持在面板内一键新建自定义 Skill。
 - **真 SSE 流式输出 + DeepSeek R1 思考链 + 严苛 0–100 六维闭环**：支持实时逐字流式吐字与可折叠 `🧠 深度思考过程`；开启多轮闭环后自动进行 **和声 / 旋律动机 / 织体 / 混音动态 / 编曲结构 / 人声对齐** 六维评分（未达 85 分自动修复），彻底移除低配本地模板劫持（默认直连用户配置的云端 / 本地模型）。
 - **双向实时 MCP Server v2.1.0**：Harmonia 运行时在本地回环建立带 Token 鉴权的 Live Bridge，外部 Claude / Cursor / Antigravity 等 MCP 客户端（`cd app && npm run mcp`）可直接操控正在打开的 Harmonia 工程、实时试听与编辑。
 
@@ -45,10 +48,12 @@
 - **零整页重建性能架构**：轨道静音/独奏、Insert 旁通、底部 `钢琴窗 | Melodyne | 步进机` 切换、推子释放与步进机点击均原地局部更新 DOM，彻底消除闪烁与事件监听器泄漏。
 
 ### 🎤 底部无缝对接 Celemony Melodyne + FL Channel Rack + 专业工作流
-- **无缝多标签下区停靠坞（Lower Zone Dock）**：底部一键切换 `钢琴窗 | Melodyne | 步进机`，无需弹窗即可原位编辑。
-- **升级版 Celemony Melodyne 修音台**：真实波形有机音高泡泡（支持读取已渲染歌声包络）、6 大修音工具（含 **`4 刀片切分`** 与 **`5 音高画笔`** 自由手绘弯音曲线）、可拖拽标尺播放头与零原生表单控件的定制宏观修正栏。
-- **FL Studio 2024 风格 16 步步进音序器**：支持 8 部件鼓组 / 调式旋律步进录入、`M1–M8` 快速切小节、7 套一键律动模板（东方疾走、DECO\*27、EDM 四拍、CityPop、Lo-Fi、Trap 808、Jazz Swing）。
-- **OpenUtau `.ustx` 双向互导 & DiffSinger 后台预测渲染**：直接导入/导出标准 OpenUtau `.ustx` 工程；编辑歌声后 380ms 自动防抖后台预渲染，按下空格即刻响起清澈人声；兼容 **DECO\*27 / SynthV AI 调音预设** 与跨语种字形路由。
+- **无缝多标签下区停靠坞（Lower Zone Dock）**：底部一键切换 `钢琴窗 | Melodyne | 步进机 | 采样器`，无需弹窗即可原位编辑。
+- **Pro Sampler & EDM Glitch Slicer 采样工作站**：拖拽导入下载的 `WAV/MP3/FLAC/M4A/OGG` 或一键抓取工程音频轨，提供可视 `IN/OUT` 裁切幕帘、淡入淡出斜线、零交叉吸附、峰值归一化、全/单片倒放、瞬态/等分/节拍/双击刀片切分、16 枚可拖拽互换打击垫、单片横拉增益/音高/声像/滤波条，以及 **6 大电音随机切片/Glitch 故障重排引擎**（Future Bass / Breakbeat / Glitch / Vocal Chop / Trap 1/32 / 电音混沌）。
+- **FL Studio 2024 风格 16 步步进音序器**：支持 8 部件鼓组 / 调式旋律拖刷步进录入、**乐器行槽上下拖拽排序**、**每个乐器正下方发光色条直接左右拖拽调节实时增益**、`M1–M8` 快速切小节与 7 套一键律动模板（东方疾走、疾走摇滚、EDM 四拍、CityPop、Lo-Fi、Trap 808、Jazz Swing）。
+- **全软件「可移动槽位」与直觉交互**：左侧 RPG 音轨槽上下拖动排序 + 底部 RPG 能量条左右拖动调音量、混音台通道槽左右拖动排序 + 6 槽 Insert FX 上下拖动排序、BOSS 单块跨行拖动调整串联顺序、采样 16 垫互换、像素伴舞小人自由排位、顶部 BPM 垂直拖动调速。
+- **OpenUtau `.ustx` 双向互导 & DiffSinger 后台预测渲染**：直接导入/导出标准 OpenUtau `.ustx` 工程；编辑歌声后 380ms 自动防抖后台预渲染，按下空格即刻响起清澈人声；内置 **SynthV AI / 疾走电音 / 摇滚张力 / 抒情气声** 全自动调音预设与跨语种字形路由。
+- **随安装包内置示范曲**：安装包 `demos/` 目录内置商业级 13 轨重制示范曲《Alice Maestra · 紅蓮の魔導交響曲（ZUN号力量金属 × 重音Teto）》完整 `.teamo` 工程与 192kbps 母带 `.mp3` 试听。
 - **专业效率全家桶**：`⌘K / Ctrl+K` 全局命令面板、5 套一键开箱专业工程模板、Web MIDI 硬件键盘即插即用、Cakewalk 专业预备拍 / 穿插录音 / 多 Take 分层，以及 Kontakt 机架内置 **2 八度可演奏试听琴键**（搭配东方 ZUN 号与爵士 The Lick 试听）。
 
 ### 🎸 BOSS 实体压铸单块 + FabFilter Pro-Q 实时 FFT + FL Soundgoodizer
@@ -77,7 +82,7 @@ npm start
 
 ```bash
 cd app
-npm test                    # 250 项核心单元测试（含 Agent 2.0 36 工具、乐理 2.0、Melodyne、USTX、5 套模板、Master LUFS）
+npm test                    # 252 项核心单元测试（含 Pro Sampler/EDM Slicer、Agent 2.0 36 工具、乐理 2.0、Melodyne、USTX、Master LUFS）
 npm run mcp                 # 启动内置零依赖 MCP Server v2.1.0（自动对接正在运行的 Harmonia 实时桥接）
 npm run check:ui-v120       # 11 项真实 Electron 窗口 UI / 专业推子 / 响应式 / Win32 分支验收
 npm run check:pedals        # 效果器链真实 DSP 音频渲染验证

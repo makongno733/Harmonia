@@ -392,14 +392,14 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'generate_drums',
-      description: '本地引擎生成12+风格鼓组（含touhou/edm/deco27/jazz/citypop/trap/cinematic/rock/jpop/lofi/ballad-soft）',
+      description: '本地引擎生成12+风格鼓组（含touhou/edm/vocaloid/jazz/citypop/trap/cinematic/rock/jpop/lofi/ballad-soft）',
       parameters: {
         type: 'object',
         properties: {
           trackId: { type: 'string' },
           startBar: { type: 'integer' },
           bars: { type: 'integer' },
-          style: { type: 'string', enum: ['ballad-soft', 'pop', 'lofi', 'rock', 'jpop', 'touhou', 'edm', 'deco27', 'jazz', 'citypop', 'trap', 'cinematic'] },
+          style: { type: 'string', enum: ['ballad-soft', 'pop', 'lofi', 'rock', 'jpop', 'touhou', 'edm', 'vocaloid', 'jazz', 'citypop', 'trap', 'cinematic'] },
           velocity: { type: 'number' },
           replace: { type: 'boolean' }
         }
@@ -436,7 +436,7 @@ export const AGENT_TOOLS = [
         type: 'object',
         properties: {
           title: { type: 'string' },
-          style: { type: 'string', enum: ['jpop-ballad', 'royal-road', 'lofi', 'pop', 'cinematic', 'rock', 'canon', 'touhou', 'deco27', 'citypop', 'edm', 'trap', 'epic-sawano', 'ghibli', 'jazz'] },
+          style: { type: 'string', enum: ['jpop-ballad', 'royal-road', 'lofi', 'pop', 'cinematic', 'rock', 'canon', 'touhou', 'vocaloid', 'citypop', 'edm', 'trap', 'epic-sawano', 'ghibli', 'jazz'] },
           bpm: { type: 'integer' },
           root: { type: 'integer' },
           scale: { type: 'string', enum: ['major', 'minor', 'harmonic-minor', 'dorian', 'phrygian', 'lydian'] },
@@ -452,13 +452,13 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'create_vocal_track',
-      description: '新建AI歌声主唱轨（带旋律、任意语种歌词与SynthV/DECO*27自动调音预设）',
+      description: '新建AI歌声主唱轨（带旋律、任意语种歌词与SynthV/疾走电音自动调音预设）',
       parameters: {
         type: 'object',
         properties: {
           name: { type: 'string' },
           language: { type: 'string', enum: ['ja', 'zh', 'en'] },
-          preset: { type: 'string', enum: ['synthv-ai', 'deco27', 'clear-lead', 'ballad', 'rock', 'source'] },
+          preset: { type: 'string', enum: ['synthv-ai', 'hyperpop', 'clear-lead', 'ballad', 'rock', 'source'] },
           motif: { type: 'string', description: '带歌词的紧凑旋律串，如 "E4:0.5|き F#4:0.5|み G4:1|の"' },
           lyrics: { type: 'string', description: '若无motif时按音节分配的歌词文本' },
           startBar: { type: 'integer' },
@@ -488,12 +488,12 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'configure_vocal_tuning',
-      description: '配置SynthV/DECO*27自动调音预设、颤音/气声/张力与Melodyne宏观修音',
+      description: '配置SynthV/疾走电音自动调音预设、颤音/气声/张力与Melodyne宏观修音',
       parameters: {
         type: 'object',
         properties: {
           trackId: { type: 'string' },
-          preset: { type: 'string', enum: ['synthv-ai', 'deco27', 'clear-lead', 'ballad', 'rock', 'source'] },
+          preset: { type: 'string', enum: ['synthv-ai', 'hyperpop', 'clear-lead', 'ballad', 'rock', 'source'] },
           autoScoop: { type: 'boolean' },
           vibratoDepth: { type: 'number' },
           breathiness: { type: 'number' },
@@ -688,8 +688,8 @@ export function selectToolsForPrompt(prompt = '', mode = 'chat') {
   const pick = new Set();
 
   const isSimpleFx = /效果|混响|延迟|失真|压缩|合唱|均衡|音色|混音|声像|reverb|delay|eq|comp|amp|chorus|mix|soundgoodizer|pro-q|boss|母带|lufs/.test(q);
-  const isCompose = mode === 'auto' || /创作|写一首|整首|纯音乐|抒情|compose|song|编一首|东方|zun|日系|摇滚|爵士|电子|史诗|吉卜力|citypop|yoasobi|deco/.test(q);
-  const isVocal = /歌声|主唱|填词|歌词|唱歌|人声|melodyne|synthv|teto|重音|chiaki|deco|术力口|调音|修音|颤音|气声/.test(q);
+  const isCompose = mode === 'auto' || /创作|写一首|整首|纯音乐|抒情|compose|song|编一首|东方|zun|日系|摇滚|爵士|电子|史诗|吉卜力|citypop|yoasobi|术力口/.test(q);
+  const isVocal = /歌声|主唱|填词|歌词|唱歌|人声|melodyne|synthv|teto|重音|chiaki|术力口|调音|修音|颤音|气声/.test(q);
   const isNotes = /和弦|旋律|贝斯|鼓|节奏|伴奏|动机|副旋律|chord|melody|bass|drum|音轨|添加|新建|加一条|第\s*\d+\s*小节/.test(q);
   const isEdit = /移调|力度|时值|音量|静音|独奏|删除|改名|bpm|速度|调性|分析|修改|改一下|自动化|渐强|淡出|transpose|mute|solo|delete/.test(q);
   const isAudit = /检查|质检|评价|打分|改进|优化|哪里不好|审听|polish|audit|review/.test(q);
@@ -1078,7 +1078,7 @@ export function auditProjectForAgent(project, prompt = '') {
   if (/东方|zun|神主/i.test(prompt) && !tracks.some((t) => (t.voice?.instrumentId || '') === 'zun-trumpet')) {
     issues.push('用户要求东方/ZUN风，但尚未加入 ZUN号 (instrumentId:"zun-trumpet") 主奏轨');
   }
-  if (/唱歌|主唱|歌声|填词|人声|deco|术力口/i.test(prompt) && !tracks.some((t) => t.kind === 'vocal' || t.type === 'vocal' || t.instrument === 'vocal')) {
+  if (/唱歌|主唱|歌声|填词|人声|术力口/i.test(prompt) && !tracks.some((t) => t.kind === 'vocal' || t.type === 'vocal' || t.instrument === 'vocal')) {
     issues.push('用户提到人声/歌声/填词，但工程中尚未创建歌声轨，可调用 create_vocal_track 补齐');
   }
 
@@ -2026,7 +2026,7 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
   if (name === 'compose_full_song') {
     const style = args.style || 'jpop-ballad';
     const defaultBpmMap = {
-      'jpop-ballad': 76, lofi: 84, touhou: 164, deco27: 158, citypop: 118, edm: 128,
+      'jpop-ballad': 76, lofi: 84, touhou: 164, vocaloid: 158, citypop: 118, edm: 128,
       trap: 140, 'epic-sawano': 128, ghibli: 92, jazz: 116, rock: 138
     };
     const bpm = Math.round(clamp(args.bpm ?? (defaultBpmMap[style] || 112), 50, 200));
@@ -2038,7 +2038,7 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
 
     const defaultInsts = style === 'touhou'
       ? ['zun-trumpet', 'grand-piano', 'fingered-bass', 'standard-kit']
-      : style === 'deco27'
+      : style === 'vocaloid'
         ? ['distortion-guitar', 'grand-piano', 'picked-bass', 'standard-kit']
         : style === 'citypop'
           ? ['electric-piano', 'clean-guitar', 'fingered-bass', 'standard-kit']
@@ -2107,20 +2107,20 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
 
       const chordPatFor = (isChorus) => {
         if (style === 'touhou') return 'touhou-arp';
-        if (style === 'deco27' || style === 'rock') return isChorus ? 'power-chords' : 'guitar-strum';
+        if (style === 'vocaloid' || style === 'rock') return isChorus ? 'power-chords' : 'guitar-strum';
         if (style === 'citypop') return 'syncopated-jpop';
         if (style === 'edm' || style === 'trap') return 'edm-stabs';
         if (style === 'epic-sawano' || style === 'cinematic') return 'orchestral';
         return isChorus ? 'ballad' : 'arpeggio';
       };
       const bassPatFor = (isChorus) => {
-        if (style === 'touhou' || style === 'deco27') return 'touhou-gallop';
+        if (style === 'touhou' || style === 'vocaloid') return 'touhou-gallop';
         if (style === 'jazz') return 'walking';
         if (style === 'citypop') return 'slap-funk';
         if (style === 'edm' || style === 'trap') return 'sub-808';
         return isChorus ? 'pop' : 'ballad';
       };
-      const drumStyleFor = () => (['touhou', 'deco27', 'citypop', 'edm', 'trap', 'jazz', 'rock', 'lofi', 'cinematic'].includes(style) ? style : style === 'epic-sawano' ? 'cinematic' : 'ballad-soft');
+      const drumStyleFor = () => (['touhou', 'vocaloid', 'citypop', 'edm', 'trap', 'jazz', 'rock', 'lofi', 'cinematic'].includes(style) ? style : style === 'epic-sawano' ? 'cinematic' : 'ballad-soft');
 
       for (let idx = 0; idx < plan.sections.length; idx++) {
         const sec = plan.sections[idx];
@@ -2234,12 +2234,12 @@ export function parseLocalIntent(text) {
   if (/播放|试听|play/i.test(q)) return { tool: 'play_preview', args: { action: 'play', startBar: 0 }, label: '开始播放试听' };
   if (/一键混音|自动混音|auto\s*mix/i.test(q)) return { tool: 'auto_mix_project', args: {}, label: '全工程一键智能混音' };
 
-  if (/创作|写一首|生成一首|compose|纯音乐|抒情|日系|东方|zun|deco|citypop|电音/i.test(q)) {
+  if (/创作|写一首|生成一首|compose|纯音乐|抒情|日系|东方|zun|术力口|citypop|电音/i.test(q)) {
     const minsMatch = q.match(/([一二两三四五\d]+)\s*分钟/);
     const cnNum = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5 };
     const mins = minsMatch ? (cnNum[minsMatch[1]] || Number(minsMatch[1]) || 3) : 2;
     const style = /东方|touhou|zun|神主/i.test(q) ? 'touhou'
-      : /deco|术力口/i.test(q) ? 'deco27'
+      : /术力口|vocaloid|疾走摇滚/i.test(q) ? 'vocaloid'
       : /city\s*pop|yoasobi/i.test(q) ? 'citypop'
       : /电音|edm|舞曲/i.test(q) ? 'edm'
       : /摇滚|rock/i.test(q) ? 'rock'

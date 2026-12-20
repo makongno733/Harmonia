@@ -32,17 +32,17 @@ export const AI_SKILLS = [
 - 效果链：ZUN号挂大厅混响 (reverbModel:"hall", reverbSend:0.32) + Soundgoodizer 模式 C (amount:0.42) + Pro-Q "air" 提亮；钢琴去低频浑浊 (deMud)。`
   },
   {
-    id: 'vocaloid-deco27',
-    name: '术力口 / DECO*27 疾走摇滚',
-    short: 'DECO*27',
+    id: 'vocaloid-jrock',
+    name: '术力口疾走电音摇滚',
+    short: '术力口',
     category: 'style',
-    desc: '140–175 BPM 疾走摇滚、失真吉他强力和弦、AI 歌声轨填词 + DECO*27 调音预设与人声通透链',
-    match: /deco|术力口|vocaloid|初音|miku|teto|重音|洛天依|言和|chiaki|歌声|主唱|填词|唱歌|人声|翻调/i,
-    prompt: `[Skill:术力口 / DECO*27 疾走流行摇滚 DNA]
+    desc: '140–175 BPM 疾走摇滚、失真吉他强力和弦、AI 歌声轨填词 + 疾走电音调音预设与人声通透链',
+    match: /术力口|vocaloid|初音|miku|teto|重音|洛天依|言和|chiaki|歌声|主唱|填词|唱歌|人声|翻调|疾走摇滚/i,
+    prompt: `[Skill:术力口疾走流行摇滚 DNA]
 核心配方：
 - 速度与进行：BPM 142~172，王道/小调疾走 "vi-IV-V-I-vi-IV-V-iii"。
-- 人声主角：调用 create_vocal_track 创建主唱轨并写入自然日语/中文歌词，调用 configure_vocal_tuning(preset:"deco27", autoScoop:true, breathiness:0.22)。
-- 乐队骨架：失真吉他 (distortion-guitar, pattern:"power-chords", pan:±0.38 双轨)、拨片贝斯 (picked-bass, pattern:"touhou-gallop")、高速鼓组 (style:"deco27")、点缀方波/锯齿合成副旋律。
+- 人声主角：调用 create_vocal_track 创建主唱轨并写入自然日语/中文歌词，调用 configure_vocal_tuning(preset:"hyperpop", autoScoop:true, breathiness:0.22)。
+- 乐队骨架：失真吉他 (distortion-guitar, pattern:"power-chords", pan:±0.38 双轨)、拨片贝斯 (picked-bass, pattern:"touhou-gallop")、高速鼓组 (style:"vocaloid")、点缀方波/锯齿合成副旋律。
 - 人声混音：主唱轨挂 Pro-Q "vocal" + Soundgoodizer 模式 B (amount:0.38) + 板式混响 (plate, send:0.24)；伴奏吉他中频微凹为歌声让位。`
   },
   {
@@ -122,11 +122,11 @@ export const AI_SKILLS = [
     name: 'SynthV / Melodyne 人声制作人',
     short: '人声调校',
     category: 'specialist',
-    desc: '全自动人声填词、SynthV AI / DECO*27 预设、Melodyne 音准/颤音/气声精修与人声混音链',
+    desc: '全自动人声填词、SynthV AI / 疾走电音预设、Melodyne 音准/颤音/气声精修与人声混音链',
     match: /melodyne|synthv|调音|修音|颤音|滑音|换气|气声|咬字|人声太干|人声混音/i,
     prompt: `[Skill:SynthV / Melodyne 人声制作人]
 1. 先 read_notes 读取歌声轨音符与歌词，检查音域是否舒适（建议 G3–G5）。
-2. 调用 configure_vocal_tuning 选择最匹配预设（deco27 / synthv-ai / clear-lead / ballad / rock）并开启自然音前短滑音与适当气声/颤音。
+2. 调用 configure_vocal_tuning 选择最匹配预设（hyperpop / synthv-ai / clear-lead / ballad / rock）并开启自然音前短滑音与适当气声/颤音。
 3. 人声处理链：configure_proq_eq(preset:"vocal") 切低频泥浊并提 3.5kHz 临场与 10kHz 空气感 + configure_soundgoodizer(mode:"B", amount:0.35) + configure_effects(reverbModel:"plate", reverbSend:0.24, delayOn:true, delayMix:0.12)。`
   },
   {

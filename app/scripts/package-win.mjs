@@ -88,12 +88,22 @@ await fs.rm(appDir, { recursive: true, force: true });
 await fs.rename(path.resolve(rawPaths[0]), appDir);
 console.log('免安装目录：', appDir);
 
-// 用户说明随便携目录与安装包分发；源文件在 docs/ 下。
+// 用户说明与示范曲重制版 MP3 / 工程随便携目录与安装包一并分发。
 const readmeSource = path.resolve('..', 'docs', 'HARMONIA-Windows-使用说明.md');
 if (await exists(readmeSource)) {
   await fs.copyFile(readmeSource, path.join(appDir, 'WINDOWS-README.md'));
   await fs.copyFile(readmeSource, path.join(outDir, 'Windows-使用说明.md'));
   console.log('使用说明：', readmeSource);
+}
+const srcDemosWin = path.join(root, 'assets', 'demos');
+if (await exists(srcDemosWin)) {
+  const demoFiles = await fs.readdir(srcDemosWin);
+  if (demoFiles.length) {
+    const dstDemosWin = path.join(appDir, 'demos');
+    await fs.mkdir(dstDemosWin, { recursive: true });
+    for (const f of demoFiles) await fs.copyFile(path.join(srcDemosWin, f), path.join(dstDemosWin, f));
+    console.log('内置示范曲与 MP3：', dstDemosWin);
+  }
 }
 
 // 4) 便携 ZIP（解压后进入同名目录，直接双击 Harmonia.exe）。

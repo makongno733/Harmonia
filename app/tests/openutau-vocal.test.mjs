@@ -119,23 +119,23 @@ test('OpenUtau TD-PSOLA locks onto true sample F0 (no tritone/+18st ghost scream
   }
 });
 
-test('DECO*27 and SynthV AI presets apply automatic short pre-note scoop-in and phrase-end fall-off', () => {
-  assert.ok(VOCAL_STYLE_PRESETS.deco27);
+test('Hyperpop and SynthV AI presets apply automatic short pre-note scoop-in and phrase-end fall-off', () => {
+  assert.ok(VOCAL_STYLE_PRESETS.hyperpop);
   assert.ok(VOCAL_STYLE_PRESETS['synthv-ai']);
-  const deco = presetStyleFor('deco27');
-  assert.equal(deco.autoScoop, true);
-  assert.ok(deco.scoopSemis < -0.5);
-  assert.ok(deco.overshoot > 0.2);
+  const hyper = presetStyleFor('hyperpop');
+  assert.equal(hyper.autoScoop, true);
+  assert.ok(hyper.scoopSemis < -0.5);
+  assert.ok(hyper.overshoot > 0.2);
 
   const notes = [
     { start: 0.0, duration: 0.5, pitch: 64, lyric: 'き' },
     { start: 0.5, duration: 0.8, pitch: 71, lyric: 'み' }
   ];
-  const plans = planPitchCurve(notes, deco);
+  const plans = planPitchCurve(notes, hyper);
   // Phrase-start scoop-in dips below 0 at note attack and settles to 0
   const onsetDip = pitchOffsetAt(plans[0], 0.005);
   const steady = pitchOffsetAt(plans[0], 0.25);
-  assert.ok(onsetDip < -0.4, `expected DECO*27 scoop-in dip, got ${onsetDip}`);
+  assert.ok(onsetDip < -0.4, `expected hyperpop scoop-in dip, got ${onsetDip}`);
   assert.ok(Math.abs(steady) < 0.12, `expected settled steady pitch, got ${steady}`);
   // Upward leap (E4->B4) has crisp overshoot and phrase-end note drops slightly at tail
   assert.ok(plans[1].overshoot > 0.2);

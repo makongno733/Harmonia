@@ -550,7 +550,7 @@
         "language": "ja",
         "engine": "diffsinger",
         "style": {
-          "preset": "deco27",
+          "preset": "hyperpop",
           "portamento": 0.032,
           "vibratoRate": 6.1,
           "vibratoDepth": 0.17,

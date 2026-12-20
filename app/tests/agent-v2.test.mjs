@@ -36,8 +36,8 @@ test('Music Theory 2.0 compact notation roundtrip, motif development, and 12+ dr
   const developed = developMotifNotes({ motifNotes: motif, root: 9, scale: 'minor', style: 'touhou', startBar: 0, bars: 8 });
   assert.ok(developed.length >= 20);
 
-  // 全部扩展鼓型（含修复后的 edm、touhou、deco27、jazz、citypop、trap、cinematic）均生成独特打击乐音符
-  for (const style of ['touhou', 'edm', 'deco27', 'jazz', 'citypop', 'trap', 'cinematic']) {
+  // 全部扩展鼓型（含修复后的 edm、touhou、vocaloid、jazz、citypop、trap、cinematic）均生成独特打击乐音符
+  for (const style of ['touhou', 'edm', 'vocaloid', 'jazz', 'citypop', 'trap', 'cinematic']) {
     const drums = generateDrumNotes({ bars: 4, style });
     assert.ok(drums.length >= 30, `drum style ${style} should generate rich notes`);
   }
@@ -86,10 +86,10 @@ test('Super Music Agent 2.0 exposes 36 tools including eyes, ears, motif, vocal,
   assert.equal(readRes.ok, true);
   assert.ok(readRes.data.score.includes('B1:') && readRes.data.score.includes('E5'));
 
-  // 4. 创建 AI 歌声轨 + 填词 + DECO*27 调音
-  const vRes = await executeAgentTool('create_vocal_track', { name: 'AI主唱', language: 'ja', preset: 'deco27', motif: 'E4:0.5|き F#4:0.5|み G4:1|の A4:2|こえ' }, ctx);
+  // 4. 创建 AI 歌声轨 + 填词 + 疾走电音调音
+  const vRes = await executeAgentTool('create_vocal_track', { name: 'AI主唱', language: 'ja', preset: 'hyperpop', motif: 'E4:0.5|き F#4:0.5|み G4:1|の A4:2|こえ' }, ctx);
   assert.equal(vRes.ok, true);
-  const tuneRes = await executeAgentTool('configure_vocal_tuning', { trackId: vRes.data.trackId, preset: 'deco27', autoScoop: true, melodynePitchCenter: 0.9, snapToScale: true }, ctx);
+  const tuneRes = await executeAgentTool('configure_vocal_tuning', { trackId: vRes.data.trackId, preset: 'hyperpop', autoScoop: true, melodynePitchCenter: 0.9, snapToScale: true }, ctx);
   assert.equal(tuneRes.ok, true);
 
   // 5. Pro-Q + Soundgoodizer + 自动混音 + 自动化曲线
@@ -122,9 +122,9 @@ test('Super Music Agent 2.0 exposes 36 tools including eyes, ears, motif, vocal,
   assert.ok(auditRes.data.score >= 0 && auditRes.data.score <= 100);
   assert.ok(auditRes.data.breakdown && typeof auditRes.data.breakdown.melody === 'number');
 
-  // Skill 自动路由覆盖 DECO*27 & 严苛质检
-  const decoSkill = resolveActiveSkills('写一首 DECO*27 术力口摇滚并做严苛质检', 'auto', []);
-  assert.ok(decoSkill.skills.some((s) => s.id === 'vocaloid-deco27'));
+  // Skill 自动路由覆盖术力口摇滚 & 严苛质检
+  const jrockSkill = resolveActiveSkills('写一首术力口疾走摇滚并做严苛质检', 'auto', []);
+  assert.ok(jrockSkill.skills.some((s) => s.id === 'vocaloid-jrock'));
 
   validateProject(project);
 });

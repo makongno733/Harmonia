@@ -1,6 +1,6 @@
 // HARMONIA 音乐理论与本地算法编曲引擎 2.0
 // 支持紧凑乐谱记法双向转换、动机驱动旋律发展（A-A'-B-A''）、15+ 风格和弦进行与织体、
-// 12+ 风格鼓组（含东方疾走/EDM/DECO*27/Jazz/CityPop/Trap/史诗）、贝斯技法与动态段落弧线。
+// 12+ 风格鼓组（含东方疾走/EDM/术力口摇滚/Jazz/CityPop/Trap/史诗）、贝斯技法与动态段落弧线。
 
 import { uid } from './model.mjs';
 
@@ -33,7 +33,7 @@ export const STYLE_PROGRESSIONS = Object.freeze({
   rock: ['I', 'bVII', 'IV', 'I'],
   jazz: ['iim7', 'V9', 'Imaj7', 'VI7'],
   touhou: ['i', 'bVI', 'bVII', 'i', 'bIII', 'bVII', 'bVI', 'V7'],
-  deco27: ['vi', 'IV', 'V', 'I', 'vi', 'IV', 'V', 'iii'],
+  vocaloid: ['vi', 'IV', 'V', 'I', 'vi', 'IV', 'V', 'iii'],
   citypop: ['IVmaj7', 'III7', 'vim7', 'Imaj7', 'iim7', 'V9', 'Imaj7', 'VI7'],
   edm: ['i', 'bVI', 'bIII', 'bVII'],
   trap: ['i', 'bVI', 'i', 'V7'],
@@ -587,7 +587,7 @@ export function generateMelodyNotes({
     startBar,
     bars,
     velocity,
-    climaxBoost: style === 'touhou' || style === 'deco27' ? 1 : 0
+    climaxBoost: style === 'touhou' || style === 'vocaloid' ? 1 : 0
   });
 }
 
@@ -714,7 +714,7 @@ export function generateBassNotes({
   return notes;
 }
 
-/** 生成 GM 打击乐鼓组（支持 12+ 真实风格：ballad-soft / lofi / pop / jpop / rock / touhou / edm / deco27 / jazz / citypop / trap / cinematic）。 */
+/** 生成 GM 打击乐鼓组（支持 12+ 真实风格：ballad-soft / lofi / pop / jpop / rock / touhou / edm / vocaloid / jazz / citypop / trap / cinematic）。 */
 export function generateDrumNotes({
   startBar = 0,
   bars = 8,
@@ -764,8 +764,8 @@ export function generateDrumNotes({
           add(barBeat + 2.0 + r * 0.25, 38, velocity * (0.55 + r * 0.055), 0.18);
         }
       }
-    } else if (st === 'deco27' || st === 'vocaloid') {
-      // 术力口 DECO*27 疾走流行摇滚鼓：强力底鼓切分 + 脆军鼓 + Ghost 幽灵军鼓 + 亮擦片
+    } else if (st === 'vocaloid' || st === 'hyperpop') {
+      // 术力口疾走流行摇滚鼓：强力底鼓切分 + 脆军鼓 + Ghost 幽灵军鼓 + 亮擦片
       for (const k of [0, 0.75, 1.5, 2.0, 2.75]) add(barBeat + k, 36, velocity * 0.95);
       add(barBeat + 1, 38, velocity * 0.96);
       add(barBeat + 3, 38, velocity * 0.98);
@@ -884,8 +884,8 @@ export function planSongStructure({ bpm = 76, durationSeconds = 180, style = 'jp
   const progMain = STYLE_PROGRESSIONS[style] || STYLE_PROGRESSIONS['jpop-ballad'];
   const progChorus = style === 'touhou'
     ? STYLE_PROGRESSIONS.touhou
-    : style === 'deco27'
-      ? STYLE_PROGRESSIONS.deco27
+    : style === 'vocaloid'
+      ? STYLE_PROGRESSIONS.vocaloid
       : style === 'citypop'
         ? STYLE_PROGRESSIONS.citypop
         : style === 'edm' || style === 'trap'

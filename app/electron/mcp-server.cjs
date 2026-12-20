@@ -141,13 +141,13 @@ const MCP_TOOLS = [
   },
   {
     name: 'harmonia_compose_song',
-    description: '生成完整可编辑的多轨 .teamo MIDI 工程（支持 15+ 曲风含 touhou/deco27/citypop/edm/epic-sawano；不传 outputPath 时直接写入运行中的桌面窗口）',
+    description: '生成完整可编辑的多轨 .teamo MIDI 工程（支持 15+ 曲风含 touhou/vocaloid/citypop/edm/epic-sawano；不传 outputPath 时直接写入运行中的桌面窗口）',
     inputSchema: {
       type: 'object',
       properties: {
         outputPath: { type: 'string', description: '可选：输出 .teamo 文件的绝对路径；留空时直连桌面端实时写入' },
         title: { type: 'string' },
-        style: { type: 'string', enum: ['jpop-ballad', 'royal-road', 'lofi', 'pop', 'cinematic', 'rock', 'canon', 'touhou', 'deco27', 'citypop', 'edm', 'trap', 'epic-sawano', 'ghibli', 'jazz'] },
+        style: { type: 'string', enum: ['jpop-ballad', 'royal-road', 'lofi', 'pop', 'cinematic', 'rock', 'canon', 'touhou', 'vocaloid', 'citypop', 'edm', 'trap', 'epic-sawano', 'ghibli', 'jazz'] },
         bpm: { type: 'number' },
         root: { type: 'integer', description: '0=C, 2=D, 4=E, ... 11=B' },
         scale: { type: 'string', enum: ['major', 'minor', 'harmonic-minor', 'dorian', 'phrygian', 'lydian'] },

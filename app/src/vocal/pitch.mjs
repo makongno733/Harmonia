@@ -1,4 +1,4 @@
-// 歌声的音高轨迹与 SynthV AI / DECO*27 风格自动调教引擎：
+// 歌声的音高轨迹与 SynthV AI / 疾走电音风格自动调教引擎：
 // 支持连音滑音（portamento）、起音短滑音（しゃくり / scoop-in）、尾音自然下坠（fall-off）、
 // 颤音（vibrato）、自动呼气（autoBreath）与自动张口度（autoOpen）。
 
@@ -51,10 +51,10 @@ export const VOCAL_STYLE_PRESETS = Object.freeze({
     fallSemis: -0.45,
     tensionBoost: 1.4
   }),
-  deco27: Object.freeze({
-    preset: 'deco27',
-    label: 'DECO*27 · 疾走电音流行',
-    hint: '标志性利落起音上滑、清脆咬字、高张力明亮流行主唱',
+  hyperpop: Object.freeze({
+    preset: 'hyperpop',
+    label: '疾走电音 · 透明清脆',
+    hint: '利落起音上滑、清脆咬字、高张力明亮流行主唱',
     portamento: 0.032,
     vibratoRate: 6.1,
     vibratoDepth: 0.17,
@@ -190,7 +190,7 @@ export function planPitchCurve(notes, style) {
     const glide = previous && connected ? settings.portamento : 0;
     const fromPitch = glide > 0 ? previous.pitch : note.pitch;
 
-    // SynthV AI / DECO*27 起音短滑音（しゃくり）：在乐句首音或上行大跳（>= 3 半音）前加一段利落的短上滑
+    // SynthV AI / 疾走电音起音短滑音（しゃくり）：在乐句首音或上行大跳（>= 3 半音）前加一段利落的短上滑
     const upwardLeap = previous ? note.pitch - previous.pitch : 0;
     const isPhraseStart = gap > 0.22;
     let scoopSemis = 0;
@@ -248,7 +248,7 @@ export function pitchOffsetAt(voice, timeSeconds) {
     offset += (voice.fromPitch - voice.pitch) * (1 - ease);
   }
 
-  // 起音短滑音（しゃくり）+ DECO*27 标志性微过冲
+  // 起音短滑音（しゃくり）+ 疾走流行微过冲
   if (voice.scoopSec > 0 && voice.scoopSemis && local >= 0 && local < voice.scoopSec * 1.8) {
     if (local < voice.scoopSec) {
       const t = clamp(local / voice.scoopSec, 0, 1);
@@ -338,7 +338,7 @@ export function applyAutoVocalExpression(notes, style) {
     // 3) 自动开阔度：音越高、力度越强，声道张口越开阔明亮；低音轻声柔和收敛
     if (settings.autoOpen && !Number.isFinite(note.open)) {
       const pitchNorm = clamp((pitch - 50) / 26, 0, 1);
-      const brightBias = (settings.preset === 'deco27' || settings.preset === 'rock') ? 0.08 : 0;
+      const brightBias = (settings.preset === 'hyperpop' || settings.preset === 'rock') ? 0.08 : 0;
       const openVal = 0.50 + brightBias + pitchNorm * 0.32 + vel * 0.18;
       out.open = Number(clamp(openVal, 0.45, 1.0).toFixed(2));
     }

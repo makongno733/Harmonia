@@ -70,6 +70,16 @@ for (const out of paths) {
   ]) {
     for (const file of files) await fs.copyFile(path.join(directory, file), path.join(helperDir, file));
   }
+  // 将内置示范曲重制版 MP3 与工程一并写入安装包 Resources/demos/ 目录
+  try {
+    const srcDemos = path.resolve('assets', 'demos');
+    const demoEntries = await fs.readdir(srcDemos);
+    if (demoEntries.length) {
+      const dstDemos = path.join(resources, 'demos');
+      await fs.mkdir(dstDemos, { recursive: true });
+      for (const f of demoEntries) await fs.copyFile(path.join(srcDemos, f), path.join(dstDemos, f));
+    }
+  } catch {}
   const plist = path.join(bundle, 'Contents', 'Info.plist');
   const {stdout: pb} = await promisify(execFile)('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleName', plist]).catch(() => ({stdout: ''}));
   if (!pb.trim()) throw new Error('Info.plist 缺少 CFBundleName：' + plist);

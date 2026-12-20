@@ -11,7 +11,18 @@ import { VocalCache, buildVocalSegments, VOCAL_SAMPLE_RATE } from './vocal/index
 import { VocalPreview } from './vocal/preview.mjs';
 import { loopSpan, spanLength, foldBeat } from './loop.mjs';
 import { AudioAssetLibrary, audioSegmentsForProject, AUDIO_SAMPLE_RATE } from './audio-assets.mjs';
-import { resolveSamplerHit } from './sampler.mjs';
+import { resolveSamplerHit, createReversedBuffer } from './sampler.mjs';
+
+const _reversedCache = new WeakMap();
+function reversedBufferFor(ctx, buffer) {
+  if (!buffer) return null;
+  let rev = _reversedCache.get(buffer);
+  if (!rev) {
+    rev = createReversedBuffer(ctx, buffer);
+    if (rev) _reversedCache.set(buffer, rev);
+  }
+  return rev || buffer;
+}
 import { buildTrackControls, decorateEvent } from './expression.mjs';
 import { isCustomDrumKit, spawnDrumKitVoice } from './drum-kits.mjs';
 import { shapeEventForArticulation, createArticulationChain } from './articulations.mjs';
@@ -638,7 +649,13 @@ export class AudioEngine {
     return { ...note, ...decorated };
   }
 
-  /** 采样音符：按切片／鼓垫／旋律模式播放，并处理互斥组。 */
+  /** 直接登记本地拖入/内置合成/音频轨抓取的采样缓冲，供采样器即时回放 */
+  registerSampleBuffer(sampleId, entry) {
+    if (!sampleId || !entry?.buffer) return;
+    this.samplerBuffers.set(sampleId, entry);
+  }
+
+  /** 采样音符：按切片／鼓垫／旋律模式播放，支持单片倒放、独立声像、共振低通滤波与互斥组。 */
   spawnSamplerVoice(note, when, duration, destination) {
     const track = this.project?.tracks.find((item) => item.id === note.trackId);
     if (!track) return null;
@@ -649,14 +666,26 @@ export class AudioEngine {
       if (previous) previous.stop();
     }
     const source = this.context.createBufferSource();
-    source.buffer = hit.buffer;
+    const useBuf = hit.reverse ? reversedBufferFor(this.context, hit.buffer) : hit.buffer;
+    source.buffer = useBuf;
     source.playbackRate.value = hit.rate || 1;
     const gain = this.context.createGain();
     const panner = this.context.createStereoPanner();
-    panner.pan.value = Math.max(-1, Math.min(1, note.pan || 0));
-    source.connect(gain); gain.connect(panner); panner.connect(destination);
+    panner.pan.value = Math.max(-1, Math.min(1, Number.isFinite(hit.pan) ? hit.pan : (note.pan || 0)));
+    let filter = null;
+    if (Number.isFinite(hit.filterCutoff) && hit.filterCutoff < 17500) {
+      filter = this.context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = Math.max(120, Math.min(18000, hit.filterCutoff));
+      filter.Q.value = Math.max(0.5, Math.min(14, hit.filterQ || 1.0));
+      source.connect(filter); filter.connect(gain);
+    } else {
+      source.connect(gain);
+    }
+    gain.connect(panner); panner.connect(destination);
     const start = Math.max(when, this.context.currentTime);
-    const length = Math.max(0.01, Math.min(hit.end - hit.offset, duration * 1.5));
+    const segDur = Math.max(0.01, hit.end - hit.offset);
+    const length = Math.max(0.01, Math.min(segDur, duration * 1.5));
     const level = Math.max(0.0001, (hit.gain ?? 1) * (note.velocity ?? 0.8));
     const fadeIn = Math.max(0, hit.fadeIn || 0);
     const fadeOut = Math.max(0, hit.fadeOut || 0);
@@ -666,10 +695,13 @@ export class AudioEngine {
       gain.gain.setValueAtTime(level, start + length - fadeOut);
       gain.gain.linearRampToValueAtTime(0.0001, start + length);
     }
-    source.start(start, Math.max(0, hit.offset), length);
+    const playOffset = hit.reverse
+      ? Math.max(0, useBuf.duration - Math.min(useBuf.duration, hit.end))
+      : Math.max(0, hit.offset);
+    source.start(start, playOffset, length);
     const handle = {
       end: start + length,
-      stop: () => { try { source.stop(); } catch {} try { source.disconnect(); gain.disconnect(); panner.disconnect(); } catch {} }
+      stop: () => { try { source.stop(); } catch {} try { source.disconnect(); filter?.disconnect(); gain.disconnect(); panner.disconnect(); } catch {} }
     };
     if (hit.choke) this.chokes.set(`${note.trackId}:${hit.choke}`, handle);
     return handle;
@@ -961,15 +993,28 @@ async function renderWindow({
       const length = Math.max(.01, Math.min(hit.end-hit.offset,duration*1.5));
       if (elapsed >= length) continue;
       const source = ctx.createBufferSource();
-      source.buffer = hit.buffer;
+      const useBuf = hit.reverse ? reversedBufferFor(ctx, hit.buffer) : hit.buffer;
+      source.buffer = useBuf;
       source.playbackRate.value = hit.rate || 1;
       const gain = ctx.createGain();
       const panner = ctx.createStereoPanner();
-      panner.pan.value = Math.max(-1, Math.min(1, event.pan || 0));
-      source.connect(gain); gain.connect(panner); panner.connect(destination);
+      panner.pan.value = Math.max(-1, Math.min(1, Number.isFinite(hit.pan) ? hit.pan : (event.pan || 0)));
+      if (Number.isFinite(hit.filterCutoff) && hit.filterCutoff < 17500) {
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.value = Math.max(120, Math.min(18000, hit.filterCutoff));
+        flt.Q.value = Math.max(0.5, Math.min(14, hit.filterQ || 1));
+        source.connect(flt); flt.connect(gain);
+      } else {
+        source.connect(gain);
+      }
+      gain.connect(panner); panner.connect(destination);
       const level = Math.max(.0001,(hit.gain??1)*(event.velocity??.8));
       fadeSegment(gain.gain,when,length,elapsed,hit.fadeIn||0,hit.fadeOut||0,level);
-      source.start(when, Math.max(0,hit.offset+elapsed*(hit.rate||1)), length-elapsed);
+      const baseOff = hit.reverse
+        ? Math.max(0, useBuf.duration - Math.min(useBuf.duration, hit.end))
+        : Math.max(0, hit.offset);
+      source.start(when, Math.max(0, baseOff + elapsed * (hit.rate || 1)), length - elapsed);
       continue;
     }
     const points = source => (source || []).map(point=>({seconds:point.offset*secondsPerBeat,value:point.value}));
