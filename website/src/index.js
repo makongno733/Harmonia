@@ -7,8 +7,18 @@ const RELEASE_BASE = `https://github.com/${GITHUB_REPO}/releases/download/v${REL
 
 const DOWNLOAD_TARGETS = Object.freeze({
   macos: {
+    file: `Harmonia-${RELEASE_VERSION}-mac-arm64.dmg`,
+    platform: 'macOS 14+ (Apple Silicon DMG)',
+    url: `${RELEASE_BASE}/Harmonia-${RELEASE_VERSION}-mac-arm64.dmg`
+  },
+  'macos-dmg': {
+    file: `Harmonia-${RELEASE_VERSION}-mac-arm64.dmg`,
+    platform: 'macOS 14+ (Apple Silicon DMG)',
+    url: `${RELEASE_BASE}/Harmonia-${RELEASE_VERSION}-mac-arm64.dmg`
+  },
+  'macos-zip': {
     file: `Harmonia-${RELEASE_VERSION}-macos-arm64.zip`,
-    platform: 'macOS 14+ (Apple Silicon)',
+    platform: 'macOS 14+ (Apple Silicon ZIP)',
     url: `${RELEASE_BASE}/Harmonia-${RELEASE_VERSION}-macos-arm64.zip`
   },
   windows: {
@@ -71,6 +81,7 @@ export default {
           releasePage: `https://github.com/${GITHUB_REPO}/releases/tag/v${RELEASE_VERSION}`,
           downloads: {
             macos: { ...DOWNLOAD_TARGETS.macos, directPath: '/download/macos' },
+            macosZip: { ...DOWNLOAD_TARGETS['macos-zip'], directPath: '/download/macos-zip' },
             windows: { ...DOWNLOAD_TARGETS.windows, directPath: '/download/windows' },
             windowsPortable: { ...DOWNLOAD_TARGETS['windows-portable'], directPath: '/download/windows-portable' },
             checksums: { ...DOWNLOAD_TARGETS.checksums, directPath: '/download/checksums' }
@@ -100,7 +111,7 @@ export default {
         status: 302,
         headers: {
           Location: target.url,
-          'Cache-Control': 'public, max-age=120',
+          'Cache-Control': 'no-cache',
           ...SECURITY_HEADERS
         }
       });

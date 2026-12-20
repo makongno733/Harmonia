@@ -66,8 +66,8 @@
 
           <div class="hero-actions">
             <a class="btn-alabaster" id="primary-dl-btn" href="/download/macos">
-              <span id="primary-dl-title">下载 macOS (Apple Silicon)</span>
-              <small id="primary-dl-meta">v2.0.0 · 278 MB</small>
+              <span id="primary-dl-title">下载 macOS (.dmg)</span>
+              <small id="primary-dl-meta">v2.0.0 · 281 MB</small>
             </a>
             <a class="btn-hairline" id="secondary-dl-btn" href="/download/windows">
               <span id="secondary-dl-title">Windows x64 安装版</span>
@@ -76,11 +76,13 @@
           </div>
 
           <div class="hero-footnote">
+            <a href="#verify">macOS 一行零拦截安装</a>
+            <span class="dot"></span>
             <a href="/download/windows-portable">Windows 绿色便携版</a>
             <span class="dot"></span>
             <a href="/download/checksums">SHA-256 校验</a>
             <span class="dot"></span>
-            <a href="https://github.com/makongno733/Harmonia/releases/tag/v2.0.0" target="_blank" rel="noopener noreferrer">GitHub Release v2.0.0 ↗</a>
+            <a href="https://github.com/makongno733/Harmonia/releases/tag/v2.0.0" target="_blank" rel="noopener noreferrer">Release v2.0.0 ↗</a>
           </div>
         </div>
 
@@ -282,16 +284,16 @@
           <div class="rt-row" data-platform="macos">
             <div class="rt-os">
               <strong>macOS · Apple Silicon</strong>
-              <small>M1–M4 · macOS 14+ <em class="rec-tag" hidden>RECOMMENDED</em></small>
+              <small>M1–M4 · macOS 14+ · 拖放安装盘 <em class="rec-tag" hidden>RECOMMENDED</em></small>
             </div>
-            <div class="rt-file"><code>Harmonia-2.0.0-macos-arm64.zip</code></div>
-            <div class="rt-size">278 MB</div>
+            <div class="rt-file"><code>Harmonia-2.0.0-mac-arm64.dmg</code></div>
+            <div class="rt-size">281 MB</div>
             <div class="rt-sha">
-              <code title="be2f07cdd6e6ebdad31f3f7e228c02d290105457d88c0780a389ef4d539e50f0">be2f07cd…539e50f0</code>
-              <button class="copy-mini" type="button" data-copy="be2f07cdd6e6ebdad31f3f7e228c02d290105457d88c0780a389ef4d539e50f0">COPY</button>
+              <code title="90048697d9f8722f41bec900e9bbed62e5de5ee9f0d2c1d373c6dc1f6363427f">90048697…6363427f</code>
+              <button class="copy-mini" type="button" data-copy="90048697d9f8722f41bec900e9bbed62e5de5ee9f0d2c1d373c6dc1f6363427f">COPY</button>
             </div>
             <div class="rt-act">
-              <a class="btn-row btn-alabaster" href="/download/macos">DOWNLOAD .ZIP</a>
+              <a class="btn-row btn-alabaster" href="/download/macos">DOWNLOAD .DMG</a>
             </div>
           </div>
 
@@ -344,20 +346,25 @@
       <div class="container">
         <div class="verify-box">
           <div class="verify-tabs" role="tablist">
-            <button class="v-tab active" role="tab" aria-selected="true" data-guide="mac">MACOS 首次启动</button>
+            <button class="v-tab active" role="tab" aria-selected="true" data-guide="mac">MACOS 零拦截安装</button>
             <button class="v-tab" role="tab" aria-selected="false" data-guide="win">WINDOWS 校验</button>
             <button class="v-tab" role="tab" aria-selected="false" data-guide="mcp">LIVE MCP BRIDGE</button>
           </div>
 
           <div class="v-panel active" data-guide-panel="mac">
-            <p>解压后将 <code>Harmonia.app</code> 拖入 <code>/Applications</code>。开源未签名构建首次启动若触发系统隔离拦截，在终端执行：</p>
+            <p><strong>方式一 · 零弹窗一行安装（推荐）</strong>：免费开源构建未购置商业公证，经终端直拉可跳过浏览器隔离标签，自动装入 <code>/Applications</code> 并直接启动，全程不弹系统拦截：</p>
             <div class="cmd-row">
+              <code>curl -fSL https://harmonia.kongnoma279.com/download/macos-zip -o /tmp/Harmonia.zip &amp;&amp; rm -rf /Applications/Harmonia.app &amp;&amp; ditto -xk /tmp/Harmonia.zip /Applications &amp;&amp; rm -f /tmp/Harmonia.zip &amp;&amp; open /Applications/Harmonia.app</code>
+              <button class="copy-mini" type="button" data-copy="curl -fSL https://harmonia.kongnoma279.com/download/macos-zip -o /tmp/Harmonia.zip && rm -rf /Applications/Harmonia.app && ditto -xk /tmp/Harmonia.zip /Applications && rm -f /tmp/Harmonia.zip && open /Applications/Harmonia.app">COPY</button>
+            </div>
+            <p class="v-sub-p"><strong>方式二 · 图形化 <code>.dmg</code> 拖放安装</strong>：双击 <code>Harmonia-2.0.0-mac-arm64.dmg</code> 将 <code>Harmonia.app</code> 拖入旁边的 <code>Applications</code> 图标；如首次双击触发系统拦截，打开「系统设置 → 隐私与安全性」点「仍要打开」，或执行下方命令解除隔离并核验 SHA-256：</p>
+            <div class="cmd-row dim">
               <code>xattr -cr /Applications/Harmonia.app &amp;&amp; open /Applications/Harmonia.app</code>
               <button class="copy-mini" type="button" data-copy="xattr -cr /Applications/Harmonia.app && open /Applications/Harmonia.app">COPY</button>
             </div>
             <div class="cmd-row dim">
-              <code>shasum -a 256 Harmonia-2.0.0-macos-arm64.zip</code>
-              <button class="copy-mini" type="button" data-copy="shasum -a 256 Harmonia-2.0.0-macos-arm64.zip">COPY</button>
+              <code>shasum -a 256 Harmonia-2.0.0-mac-arm64.dmg</code>
+              <button class="copy-mini" type="button" data-copy="shasum -a 256 Harmonia-2.0.0-mac-arm64.dmg">COPY</button>
             </div>
           </div>
 

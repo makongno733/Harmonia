@@ -939,16 +939,25 @@ code {
 }
 
 .v-panel p {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   font-size: 13px;
   color: var(--ink-2);
+}
+
+.v-panel p strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.v-panel .v-sub-p {
+  margin-top: 20px;
 }
 
 .cmd-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 18px;
   padding: 13px 16px;
   background: #050505;
   border: 1px solid var(--rule-strong);
@@ -961,9 +970,16 @@ code {
 
 .cmd-row code {
   font-size: 12px;
+  line-height: 1.65;
   color: var(--brass);
-  overflow-x: auto;
-  white-space: nowrap;
+  white-space: pre-wrap;
+  word-break: break-word;
+  flex: 1;
+  min-width: 0;
+}
+
+.cmd-row .copy-mini {
+  flex-shrink: 0;
 }
 
 .cmd-row.dim code {

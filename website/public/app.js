@@ -63,14 +63,14 @@ function initPlatformTargeting() {
     if (pTitle) pTitle.textContent = '下载 Windows x64 安装版';
     if (pMeta) pMeta.textContent = 'v2.0.0 · 247 MB';
     if (sBtn) sBtn.href = '/download/macos';
-    if (sTitle) sTitle.textContent = 'macOS Apple Silicon';
-    if (sMeta) sMeta.textContent = '278 MB';
+    if (sTitle) sTitle.textContent = 'macOS (.dmg)';
+    if (sMeta) sMeta.textContent = '281 MB';
     if (navBtn) navBtn.href = '/download/windows';
   } else {
     if (meta) meta.textContent = 'DETECTED: MACOS APPLE SILICON';
     if (pBtn) pBtn.href = '/download/macos';
-    if (pTitle) pTitle.textContent = '下载 macOS (Apple Silicon)';
-    if (pMeta) pMeta.textContent = 'v2.0.0 · 278 MB';
+    if (pTitle) pTitle.textContent = '下载 macOS (.dmg)';
+    if (pMeta) pMeta.textContent = 'v2.0.0 · 281 MB';
     if (sBtn) sBtn.href = '/download/windows';
     if (sTitle) sTitle.textContent = 'Windows x64 安装版';
     if (sMeta) sMeta.textContent = '247 MB';
