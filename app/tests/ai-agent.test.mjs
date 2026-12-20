@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { demoProject, validateProject } from '../src/model.mjs';
+import {
+  parseRomanChord,
+  voiceLeadChord,
+  generateChordNotes,
+  generateMelodyNotes,
+  generateBassNotes,
+  generateDrumNotes,
+  planSongStructure
+} from '../src/music-theory.mjs';
+import {
+  AGENT_TOOLS,
+  DESTRUCTIVE_TOOLS,
+  estimateApiCost,
+  executeAgentTool,
+  parseLocalIntent
+} from '../src/agent-api.mjs';
+
+test('music-theory parses roman chords and voice-leads smoothly', () => {
+  const iv = parseRomanChord('IVmaj7', 0, 'major');
+  assert.equal(iv.rootPc, 5);
+  assert.deepEqual(iv.intervals, [0, 4, 7, 11]);
+  const v = parseRomanChord('V7', 0, 'major');
+  const first = voiceLeadChord(iv, 4, null);
+  const second = voiceLeadChord(v, 4, first.reduce((a, b) => a + b, 0) / first.length);
+  assert.equal(first.length, 4);
+  assert.equal(second.length, 4);
+});
+
+test('music-theory generates chords, melody, bass, drums, and 3-minute song structure', () => {
+  const chords = generateChordNotes({ root: 0, scale: 'major', bars: 8, pattern: 'ballad' });
+  const melody = generateMelodyNotes({ root: 0, scale: 'major', bars: 8, density: 'medium' });
+  const bass = generateBassNotes({ root: 0, scale: 'major', bars: 8, pattern: 'ballad' });
+  const drums = generateDrumNotes({ bars: 8, style: 'ballad-soft' });
+  assert.ok(chords.length >= 40);
+  assert.ok(melody.length >= 20);
+  assert.ok(bass.length >= 16);
+  assert.ok(drums.length >= 80);
+
+  const plan = planSongStructure({ bpm: 76, durationSeconds: 180, style: 'jpop-ballad' });
+  assert.ok(plan.totalBars >= 48 && plan.totalBars <= 72);
+  assert.ok(plan.sections.length >= 6);
+  assert.equal(plan.sections[0].name, 'Intro');
+});
+
+test('Harmonia Agent API executes structured DAW tools with validation and full song composition', async () => {
+  const project = demoProject();
+  const state = { trackId: project.tracks[0].id, clipId: project.tracks[0].clips[0].id, notes: new Set() };
+  const undoLog = [];
+  const ctx = {
+    project,
+    state,
+    mutate: (label, fn) => { undoLog.push(label); fn(); },
+    chooseClip: (tid, cid) => { state.trackId = tid; state.clipId = cid; }
+  };
+
+  assert.ok(AGENT_TOOLS.length >= 14);
+  assert.ok(DESTRUCTIVE_TOOLS.has('delete_track'));
+
+  const info = await executeAgentTool('get_project_state', {}, ctx);
+  assert.equal(info.ok, true);
+  assert.equal(info.data.tracks.length, project.tracks.length);
+
+  const created = await executeAgentTool('create_track', { name: '小提琴独奏', instrumentId: 'violin' }, ctx);
+  assert.equal(created.ok, true);
+  assert.equal(created.data.instrumentId, 'violin');
+
+  const fx = await executeAgentTool('configure_effects', { trackId: created.data.trackId, reverbModel: 'hall', reverbSend: 0.35, chorusOn: true }, ctx);
+  assert.equal(fx.ok, true);
+  const violinTrack = project.tracks.find((t) => t.id === created.data.trackId);
+  assert.equal(violinTrack.pedals.chorus.on, true);
+  assert.equal(violinTrack.mix.send, 0.35);
+
+  const composed = await executeAgentTool('compose_full_song', {
+    title: '樱风微光',
+    style: 'jpop-ballad',
+    bpm: 76,
+    durationSeconds: 180,
+    instruments: ['grand-piano', 'strings', 'fingered-bass', 'standard-kit']
+  }, ctx);
+  assert.equal(composed.ok, true);
+  assert.equal(project.tracks.length, 4);
+  assert.ok(project.tracks.every((t) => typeof t.name === 'string' && !t.name.includes('[object') && t.patterns[0].notes.length > 0));
+  validateProject(project);
+  assert.ok(undoLog.length >= 3);
+});
+
+test('Agent cost estimation and local natural-language intent parser work accurately', () => {
+  const cost = estimateApiCost({ prompt_tokens: 1000, completion_tokens: 500 }, 'deepseek-chat');
+  assert.equal(cost.totalTokens, 1500);
+  assert.ok(cost.usd > 0 && cost.usd < 0.01);
+
+  const local = parseLocalIntent('创作一首三分钟的日系抒情纯音乐，以钢琴为主，加入弦乐、贝斯和轻柔鼓组。');
+  assert.equal(local.tool, 'compose_full_song');
+  assert.equal(local.args.durationSeconds, 180);
+  assert.ok(local.args.instruments.includes('grand-piano'));
+  assert.ok(local.args.instruments.includes('strings'));
+  assert.ok(local.args.instruments.includes('fingered-bass'));
+  assert.ok(local.args.instruments.includes('standard-kit'));
+});

@@ -1,0 +1,64 @@
+import { diffSingerNote } from './articulation.mjs';
+import { clipNotesToSeconds } from './render.mjs';
+import { shapeClearLead } from './lead.mjs';
+import { normalizeVocalStyle } from './pitch.mjs';
+
+export async function buildDiffSingerSegments(project, render, context, { shouldCancel, onProgress } = {}) {
+  const segments = [];
+  const misses = [];
+  const secondsPerBeat = 60 / project.bpm;
+  const jobs = [];
+  for (const track of project.tracks) {
+    if (track.kind !== 'vocal' || track.vocal?.engine !== 'diffsinger') continue;
+    const style = normalizeVocalStyle(track.vocal.style);
+    const expression = {
+      portamento: style?.portamento ?? 0.06,
+      vibrato: style?.vibratoDepth ?? 0.22,
+      vibratoRate: style?.vibratoRate ?? 5.4
+    };
+    for (const clip of track.clips) {
+      const pattern = track.patterns.find(item => item.id === clip.patternId);
+      if (!pattern?.notes.length) continue;
+      const notes = clipNotesToSeconds({
+        notes: pattern.notes, patternLength: pattern.length, clipStart: clip.start, clipLength: clip.length, bpm: project.bpm
+      }).sort((a, b) => a.start - b.start);
+      const phrases = [];
+      for (const note of notes) {
+        let phrase = phrases.find(item => Math.abs(item.end - note.start) < 1e-5 && item.notes.length < 300 && item.end - item.start < 30);
+        if (!phrase) {
+          phrase = { start: note.start, end: note.start, notes: [] };
+          phrases.push(phrase);
+        }
+        phrase.end = note.start + note.duration;
+        phrase.notes.push(diffSingerNote(note, note.duration));
+      }
+      for (const phrase of phrases) jobs.push({ track, clip, expression, phrase, preset: style.preset });
+    }
+  }
+
+  for (const [index, { track, clip, expression, phrase, preset }] of jobs.entries()) {
+    if (shouldCancel?.()) return { segments, misses, cancelled: true };
+    onProgress?.({ done: index, total: jobs.length, trackId: track.id, clipId: clip.id });
+    try {
+      if (!render) throw new Error('DiffSinger 只在桌面版可用');
+      const response = await render({ spec: { language: track.vocal.language || 'ja', notes: phrase.notes, expression } });
+      if (shouldCancel?.()) return { segments, misses, cancelled: true };
+      if (!response?.ok) throw new Error(response?.error || 'DiffSinger 渲染失败');
+      const raw = response.bytes;
+      const bytes = raw instanceof ArrayBuffer ? raw : raw.buffer.slice(raw.byteOffset,raw.byteOffset + raw.byteLength);
+      const buffer = await context.decodeAudioData(bytes);
+      if (preset === 'clear-lead') {
+        for (let i = 0; i < buffer.numberOfChannels; i++) shapeClearLead(buffer.getChannelData(i), buffer.sampleRate);
+      }
+      segments.push({
+        trackId: track.id, startBeat: clip.start + phrase.start / secondsPerBeat,
+        lengthBeats: (phrase.end - phrase.start) / secondsPerBeat, buffer
+      });
+    } catch (error) {
+      misses.push({ trackId: track.id, reason: error.message });
+    }
+  }
+
+  if (jobs.length) onProgress?.({ done: jobs.length, total: jobs.length });
+  return { segments, misses, cancelled: Boolean(shouldCancel?.()) };
+}

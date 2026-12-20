@@ -1,0 +1,498 @@
+/* ==========================================================================
+   HARMONIA · 和律 v1.2.0 — Obsidian Studio Design System
+   Core Tokens, Reset, Base Controls, Motion, and Custom Scrollbars
+   ========================================================================== */
+
+:root {
+  /* Surface Hierarchy (Neutral Studio Graphite — zero purple, zero neon) */
+  --bg-0: #111315;          /* Deepest canvas: grids, meters, recessed wells */
+  --bg-1: #16181c;          /* Workspace background: arrangement, piano grid */
+  --bg-2: #1c1f24;          /* Chrome & panels: titlebar, inspector, mixer, headers */
+  --bg-3: #242830;          /* Elevated controls: inputs, buttons, strips, cards */
+  --bg-4: #2d323c;          /* Hover / active raised surface */
+  --bg-elevated: #20242b;   /* Popovers, menus, dialogs */
+
+  /* Borders & Hairlines */
+  --border-subtle: rgba(255, 255, 255, 0.065);
+  --border-default: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.20);
+
+  /* Typography Hierarchy (>= 4.5:1 contrast on dark surfaces) */
+  --text-primary: #eceff4;
+  --text-secondary: #a9b2bf;
+  --text-muted: #7b8494;
+
+  /* Signature Studio Accent (Restrained Hardware Amber) */
+  --accent: #e5a952;
+  --accent-hover: #f0bc6b;
+  --accent-active: #d1953f;
+  --accent-subtle: rgba(229, 169, 82, 0.14);
+  --accent-border: rgba(229, 169, 82, 0.45);
+  --accent-ink: #14110c;
+
+  /* Semantic Colors */
+  --danger: #e25d5d;
+  --danger-subtle: rgba(226, 93, 93, 0.16);
+  --success: #58c284;
+  --success-subtle: rgba(88, 194, 132, 0.15);
+  --warning: #e5a952;
+  --info: #6ca6ea;
+
+  /* Compatibility aliases for dynamic inline styles */
+  --base: var(--bg-0);
+  --panel: var(--bg-2);
+  --raised: var(--bg-3);
+  --line: var(--border-default);
+  --muted: var(--text-secondary);
+  --note-color: var(--accent);
+  --color: var(--accent);
+
+  /* Geometry & Layout Dimensions */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+
+  --chrome-titlebar: 48px;
+  --chrome-transport: 56px;
+  --chrome-statusbar: 26px;
+  --chrome-track: 78px;
+  --track-width: 224px;
+  --row-height: 18px;
+  --beat-width: 52px;
+  --timeline-beat: 28px;
+  --ctl-xs: 24px;
+  --ctl-sm: 28px;
+  --ctl-md: 32px;
+  --ctl-lg: 36px;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+  --font-mono: "SF Mono", SFMono-Regular, "Cascadia Mono", Consolas, Menlo, monospace;
+  --fs-micro: 11.5px;
+  --fs-small: 12px;
+  --fs-body: 13px;
+  --fs-title: 15px;
+  --fs-display: 21px;
+
+  /* Motion Tokens */
+  --dur-instant: 80ms;
+  --dur-fast: 140ms;
+  --dur-base: 210ms;
+  --dur-slow: 280ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.18, 0.89, 0.32, 1.08);
+
+  /* Shadows */
+  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.50), 0 0 0 1px var(--border-default);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.68), 0 0 0 1px var(--border-default);
+
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  color: var(--text-primary);
+  background: var(--bg-0);
+}
+
+html[data-platform="win32"] {
+  --font-sans: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+  background: var(--bg-0);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+/* Base Buttons */
+button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 0 8px;
+  min-height: var(--ctl-sm);
+  color: var(--text-secondary);
+  transition: background-color var(--dur-instant) var(--ease-out),
+              border-color var(--dur-instant) var(--ease-out),
+              color var(--dur-instant) var(--ease-out),
+              opacity var(--dur-instant) var(--ease-out);
+}
+button:hover:not(:disabled) {
+  background: var(--bg-3);
+  color: var(--text-primary);
+}
+button:active:not(:disabled) {
+  background: var(--bg-4);
+}
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+:is(button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Base Form Controls */
+input, select, textarea {
+  border: 1px solid var(--border-default);
+  background: var(--bg-1);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: border-color var(--dur-instant) var(--ease-out),
+              background-color var(--dur-instant) var(--ease-out);
+}
+input:hover:not(:disabled), select:hover:not(:disabled), textarea:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  background: var(--bg-0);
+}
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+input::-webkit-inner-spin-button { appearance: none; }
+
+select {
+  appearance: none;
+  background-color: var(--bg-3);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a9b2bf' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  padding: 5px 26px 5px 10px;
+  cursor: pointer;
+}
+
+/* Shared Button Variants */
+svg.icon, .icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.icon-btn {
+  width: var(--ctl-md);
+  height: var(--ctl-md);
+  min-height: var(--ctl-md);
+  padding: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--bg-3);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+.icon-btn.active {
+  color: var(--accent);
+  background: var(--accent-subtle);
+  border-color: var(--accent-border);
+}
+
+.small-btn {
+  height: var(--ctl-sm);
+  min-height: var(--ctl-sm);
+  padding: 0 10px;
+  font-size: var(--fs-small);
+  background: var(--bg-3);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+}
+.small-btn:hover:not(:disabled) {
+  background: var(--bg-4);
+  border-color: var(--border-strong);
+}
+.small-btn.active {
+  background: var(--accent-subtle);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--accent-ink);
+}
+.primary:active:not(:disabled) {
+  background: var(--accent-active);
+  color: var(--accent-ink);
+}
+
+.danger { color: var(--danger); }
+.danger:hover:not(:disabled) {
+  background: var(--danger-subtle);
+  border-color: rgba(226, 93, 93, 0.35);
+  color: #ff8c8c;
+}
+
+.sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-default);
+  margin: 0 4px;
+  flex: none;
+}
+
+.muted { color: var(--text-secondary); }
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.hidden { display: none !important; }
+
+/* Toggle Switch (Settings) */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.setting-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.setting-copy label { margin: 0 !important; font-size: var(--fs-body); color: var(--text-primary); font-weight: 500; cursor: pointer; }
+.setting-copy small { font-size: var(--fs-micro); color: var(--text-muted); line-height: 1.45; }
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 38px;
+  height: 22px;
+  margin: 0 !important;
+  flex: none;
+  cursor: pointer;
+}
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch i {
+  position: relative;
+  display: block;
+  width: 38px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--bg-4);
+  border: 1px solid var(--border-default);
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.switch i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-out);
+}
+.switch input:checked + i {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.switch input:checked + i::after {
+  transform: translateX(16px);
+  background: var(--accent-ink);
+}
+.switch input:focus-visible + i {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Tactile Sliders & Faders (Precision Studio Groove + Live Accent Fill)
+   ========================================================================== */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  height: 20px;
+  padding: 0;
+  cursor: ew-resize;
+  --fill-start: 0%;
+  --fill-end: 0%;
+  --fill-color: var(--accent);
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(90deg,
+    var(--bg-0) 0 var(--fill-start),
+    var(--fill-color) var(--fill-start) var(--fill-end),
+    var(--bg-0) var(--fill-end) 100%);
+  transition: border-color var(--dur-instant) var(--ease-out);
+}
+input[type="range"]:hover::-webkit-slider-runnable-track {
+  border-color: var(--border-strong);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 2px solid var(--bg-2);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+  transition: transform var(--dur-instant) var(--ease-out), background-color var(--dur-instant) var(--ease-out);
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  background: #ffffff;
+  transform: scale(1.12);
+}
+input[type="range"]:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  background: var(--accent-hover);
+  transform: scale(1.18);
+}
+input[type="range"]:disabled { opacity: 0.4; cursor: default; }
+
+/* Vertical Mixer Fader */
+.fader[type="range"] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 28px;
+  height: 108px;
+  cursor: ns-resize;
+}
+.fader[type="range"]::-webkit-slider-runnable-track {
+  width: 5px;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(0deg,
+    var(--bg-0) 0 var(--fill-start),
+    var(--fill-color) var(--fill-start) var(--fill-end),
+    var(--bg-0) var(--fill-end) 100%);
+}
+.fader[type="range"]::-webkit-slider-thumb {
+  width: 22px;
+  height: 11px;
+  margin-left: -9px;
+  margin-top: 0;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #dce1e9, #b2bac7);
+  border: 1px solid #0d0f12;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  cursor: ns-resize;
+}
+.fader[type="range"]:hover::-webkit-slider-thumb {
+  background: linear-gradient(180deg, #eef1f6, #c6cdd8);
+  transform: none;
+}
+.fader[type="range"]:active::-webkit-slider-thumb {
+  background: linear-gradient(180deg, #f7d59c, var(--accent));
+  transform: none;
+}
+
+/* ==========================================================================
+   Custom Overlay Scrollbars (FL Studio-style thin, non-layout-shifting)
+   ========================================================================== */
+.has-overlay-scroll {
+  scrollbar-width: none !important;
+}
+.has-overlay-scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.h-scrollbar {
+  position: absolute;
+  z-index: 14;
+  pointer-events: auto;
+  border-radius: 99px;
+  opacity: 0.22;
+  transition: opacity var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  user-select: none;
+  touch-action: none;
+}
+.h-scrollbar-y { width: 8px; }
+.h-scrollbar-x { height: 8px; }
+.h-scrollbar:hover,
+.h-scrollbar.active,
+.h-scrollbar.dragging {
+  opacity: 1;
+}
+.h-scrollbar:hover,
+.h-scrollbar.dragging {
+  background: rgba(255, 255, 255, 0.04);
+}
+.h-scrollbar-thumb {
+  position: absolute;
+  border-radius: 99px;
+  background: rgba(196, 206, 222, 0.34);
+  transition: background-color var(--dur-instant) var(--ease-out);
+  will-change: transform;
+}
+.h-scrollbar-y .h-scrollbar-thumb {
+  left: 1px;
+  right: 1px;
+  top: 0;
+}
+.h-scrollbar-x .h-scrollbar-thumb {
+  top: 1px;
+  bottom: 1px;
+  left: 0;
+}
+.h-scrollbar:hover .h-scrollbar-thumb {
+  background: rgba(215, 224, 238, 0.56);
+}
+.h-scrollbar.dragging .h-scrollbar-thumb {
+  background: var(--accent);
+}
+
+/* Sleek Thin Native Scrollbars for Secondary Lists & Modals */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(196, 206, 222, 0.22);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(215, 224, 238, 0.44);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:active {
+  background: var(--accent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}

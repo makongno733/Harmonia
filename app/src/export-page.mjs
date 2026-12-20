@@ -1,0 +1,130 @@
+import { buildDiffSingerSegments } from './vocal/diffsinger.mjs';
+// 后台导出页：在隐藏窗口（独立渲染进程）里完成渲染与编码。
+// 主进程按块接收字节写入文件；点“取消”时主进程直接销毁这个窗口，渲染随之中断。
+
+import { renderProjectBuffer } from './audio.mjs';
+import { AudioAssetLibrary, audioSegmentsForProject, AUDIO_SAMPLE_RATE } from './audio-assets.mjs';
+import { Voicebank, VocalCache, buildVocalSegments, VOCAL_SAMPLE_RATE } from './vocal/index.mjs';
+import { samplerSampleIds } from './sampler.mjs';
+import { encodeExport, normalizeBuffer, sliceBuffer, limitTruePeak } from './export.mjs';
+import { parseSoundFont } from './sf2/parse.mjs';
+import { SoundFontBank } from './sf2/player.mjs';
+
+const api = window.exportApi;
+
+async function loadBank(libraryId, toneMode = 'faithful') {
+  const response = await fetch(`museline://font/${encodeURIComponent(libraryId || 'core')}`);
+  if (!response.ok) throw new Error('音色库不可用：' + libraryId);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  return new SoundFontBank(parseSoundFont(bytes), { toneMode });
+}
+
+function chunks(bytes, size = 4 * 1024 * 1024) {
+  const list = [];
+  for (let offset = 0; offset < bytes.length; offset += size) list.push(bytes.subarray(offset, offset + size));
+  return list;
+}
+
+api.onRun(async (payload) => {
+  try {
+    api.progress({ stage: '准备音源', done: 0, total: 1 });
+    // 按工程里实际用到的库逐个加载（用户 SF2 也要用上），并沿用工程的明亮度设置
+    const toneMode = payload.project.soundfontTone || 'faithful';
+    let bank = null;
+    let missingLibraries = [];
+    if (payload.project.soundfont !== false) {
+      const libraryIds = new Set(['core']);
+      for (const track of payload.project.tracks) {
+        if (track.kind === 'midi' && track.voice?.libraryId) libraryIds.add(track.voice.libraryId);
+      }
+      const banks = new Map();
+      for (const libraryId of libraryIds) {
+        api.progress({ stage: `加载音色库 ${libraryId}`, done: 0.02, total: 1 });
+        try { banks.set(libraryId, await loadBank(libraryId, toneMode)); }
+        catch { missingLibraries.push(libraryId); }
+      }
+      if (!banks.size) throw new Error('音色库都不可用，无法导出。');
+      bank = banks;
+      if (missingLibraries.length) api.progress({ stage: `缺少音色库 ${missingLibraries.length} 个`, done: 0.05, total: 1 });
+    }
+    api.progress({ stage: '离线渲染', done: 0.1, total: 1 });
+    const project = payload.project;
+    // 与界面内导出相同的准备步骤：音频素材、采样、歌声段落都在这里各自加载
+    const decodeContext = new OfflineAudioContext(1, 1, AUDIO_SAMPLE_RATE);
+    let audioSegments = [];
+    let samplerAssets = new Map();
+    let vocalSegments = [];
+    const missingAssets = [];
+
+    if (project.tracks.some((track) => track.kind === 'audio')) {
+      api.progress({ stage: '加载音频素材', done: 0.2, total: 1 });
+      const library = new AudioAssetLibrary();
+      const prepared = await library.prepare(project, decodeContext);
+      for (const item of prepared.missing || []) missingAssets.push({ kind: 'audio', id: item.assetId });
+      audioSegments = audioSegmentsForProject(project).map((segment) => ({
+        ...segment,
+        buffer: library.buffers.get(segment.assetId)?.buffer || null,
+        duration: library.buffers.get(segment.assetId)?.duration || 0
+      }));
+    }
+
+    if (project.tracks.some((track) => track.kind === 'sampler')) {
+      api.progress({ stage: '加载采样', done: 0.3, total: 1 });
+      for (const id of samplerSampleIds(project)) {
+        try {
+          const response = await fetch(`museline://sample/${encodeURIComponent(id)}`);
+          if (!response.ok) { missingAssets.push({ kind: 'sample', id }); continue; }
+          const decoded = await decodeContext.decodeAudioData(await response.arrayBuffer());
+          samplerAssets.set(id, { buffer: decoded, duration: decoded.duration });
+        } catch {}
+      }
+    }
+
+    const vocalContext = new OfflineAudioContext(1, 1, VOCAL_SAMPLE_RATE);
+    const diff = await buildDiffSingerSegments(project, api.diffRender, vocalContext, {
+      onProgress: ({ done, total }) => api.progress({ stage: `DiffSinger 合成 ${done}/${total}`, done: 0.4, total: 1 })
+    });
+    vocalSegments.push(...diff.segments);
+    for (const miss of diff.misses) missingAssets.push({ kind: 'library', id: 'diffsinger:' + miss.reason.slice(0, 80) });
+
+    if (project.tracks.some((track) => track.kind === 'vocal' && track.vocal?.engine !== 'diffsinger') && payload.voicebank) {
+      api.progress({ stage: '渲染歌声', done: 0.4, total: 1 });
+      const voicebank = Voicebank.fromIndex({ ...payload.voicebank, baseUrl: 'museline://voicebank/' });
+      const result = await buildVocalSegments({
+        onProgress: ({ done, total }) => api.progress({ stage: `合成歌声 ${done}/${total}`, done: 0.4 + (done / Math.max(1, total)) * 0.2, total: 1 }),
+        project, voicebank, cache: new VocalCache(), decodeContext: vocalContext
+      });
+      vocalSegments = vocalSegments.concat(result.segments);
+    }
+
+    const buffer = await renderProjectBuffer(project, {
+      bank,
+      sampleRate: payload.options.sampleRate,
+      channels: payload.options.channels,
+      audioSegments,
+      samplerAssets,
+      vocalSegments,
+      onRenderProgress:(done,total)=>api.progress({stage:`离线渲染 ${done}/${total} 段`,done:.60+.18*done/total,total:1})
+    });
+    api.progress({ stage: '归一化与编码', done: 0.8, total: 1 });
+    let output = buffer;
+    const { startBar, endBar } = payload.options;
+    if (Number.isFinite(startBar) && Number.isFinite(endBar) && endBar > startBar) {
+      const secondsPerBar = (4 * 60) / payload.project.bpm;
+      output = sliceBuffer(buffer, startBar * secondsPerBar, endBar * secondsPerBar + 0.8);
+    }
+    if (payload.options.normalize) normalizeBuffer(output, -1);
+    if (payload.options.truePeak) limitTruePeak(output, -1);
+    const encoded = encodeExport(output, {
+      format: payload.options.format,
+      bitDepth: payload.options.bitDepth,
+      dither: payload.options.dither
+    });
+    api.progress({ stage: '写入文件', done: 0.95, total: 1 });
+    const parts = chunks(encoded.bytes);
+    for (let index = 0; index < parts.length; index++) api.chunk({ index, data: parts[index] });
+    api.done({ bytes: encoded.bytes.length, missingAudio: missingAssets, missingLibraries });
+  } catch (error) {
+    api.failed(String(error?.message || error));
+  }
+});

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#241d17"/><stop offset="1" stop-color="#141010"/>
+    </linearGradient>
+    <linearGradient id="bronze" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e8cf94"/><stop offset="0.5" stop-color="#c9a668"/><stop offset="1" stop-color="#8a6d3c"/>
+    </linearGradient>
+  </defs>
+  <g id="background">
+    <rect x="32" y="32" width="960" height="960" fill="url(#stone)"/>
+    <rect x="32" y="32" width="960" height="960" fill="none" stroke="#6d5a41" stroke-width="10"/>
+    <rect x="64" y="64" width="896" height="896" fill="none" stroke="#3a2f22" stroke-width="4"/>
+  </g>
+  <g id="frame" fill="none" stroke="url(#bronze)" stroke-width="16" stroke-linecap="square">
+    <path d="M300 780 L300 360 Q300 250 400 250 L624 250 Q724 250 724 360 L724 780"/>
+    <path d="M256 780 L768 780"/>
+    <path d="M340 300 L340 760 M684 300 L684 760"/>
+    <path d="M320 700 L704 700"/>
+  </g>
+  <g id="strings" stroke="#e8cf94" stroke-width="8">
+    <line x1="420" y1="300" x2="420" y2="700"/>
+    <line x1="470" y1="300" x2="470" y2="700"/>
+    <line x1="520" y1="300" x2="520" y2="700"/>
+    <line x1="570" y1="300" x2="570" y2="700"/>
+    <line x1="620" y1="300" x2="620" y2="700"/>
+  </g>
+  <g id="gable" fill="none" stroke="#c9a668" stroke-width="14">
+    <path d="M380 250 L512 150 L644 250"/>
+  </g>
+  <g id="mark" fill="#e8cf94">
+    <rect x="352" y="748" width="320" height="14"/>
+    <rect x="496" y="728" width="32" height="54"/>
+  </g>
+</svg>

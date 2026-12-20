@@ -1,0 +1,47 @@
+import { PROJECT_EXTENSIONS } from '../src/project-file.mjs';
+import { packager } from '@electron/packager';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+const pkg=JSON.parse(await fs.readFile('package.json','utf8'));
+// Reuse the installed Electron runtime; packaging should not require another download.
+const electronVersion=(await fs.readFile('node_modules/electron/dist/version','utf8')).trim();
+const electronZipDir=path.join(os.tmpdir(),'kithara-electron-'+electronVersion);
+await fs.mkdir(electronZipDir,{recursive:true});
+const runtimeZip=path.join(electronZipDir,'electron-v'+electronVersion+'-darwin-arm64.zip');
+try{await fs.access(runtimeZip);}catch{await promisify(execFile)('/usr/bin/ditto',['-c','-k','node_modules/electron/dist',runtimeZip]);}
+const paths=await packager({electronZipDir,electronVersion,dir:'.',out:'../dist/v'+pkg.version,name:'Harmonia',platform:'darwin',arch:'arm64',overwrite:true,asar:true,prune:true,
+  appBundleId:'com.kongnoma.museline',appCategoryType:'public.app-category.music',appVersion:pkg.version,buildVersion:pkg.version,
+  icon:'assets/brand/Harmonia',darwinDarkModeSupport:true,usageDescription:{Microphone:'录制你主动发起的哼唱，将旋律留在本机工程中。'},
+  ignore:[/^\/tests($|\/)/,/^\/test($|\/)/,/^\/test-output($|\/)/,/^\/scripts($|\/)/,/^\/assets\/Museline\.iconset($|\/)/,/^\/src\/(style|theme)\.css$/,/^\/node_modules\/\.cache/],
+  extendInfo:{CFBundleName:pkg.productName,CFBundleDisplayName:'HARMONIA · 和律',NSHighResolutionCapable:true,LSMinimumSystemVersion:'14.0',
+    CFBundleDocumentTypes:[{CFBundleTypeName:'HARMONIA 工程',CFBundleTypeRole:'Editor',LSHandlerRank:'Owner',LSItemContentTypes:['com.kongnoma.museline.project'],CFBundleTypeExtensions:PROJECT_EXTENSIONS,CFBundleTypeIconFile:'Harmonia.icns'}],
+    UTExportedTypeDeclarations:[{UTTypeIdentifier:'com.kongnoma.museline.project',UTTypeDescription:'HARMONIA 工程',UTTypeConformsTo:['public.json'],UTTypeTagSpecification:{'public.filename-extension':PROJECT_EXTENSIONS,'public.mime-type':['application/x-kithara-project']}}]}});
+// @electron/packager 20 只认 Icon Composer 的 .icon，.icns 会被跳过并退回 electron.icns；
+// 这里显式把品牌图标与中文显示名写进 bundle，保证 Finder/Dock 与关于面板一致。
+for (const out of paths) {
+  const bundle = path.resolve(out, 'Harmonia.app');
+  const resources = path.join(bundle, 'Contents', 'Resources');
+  await fs.copyFile('assets/brand/Harmonia.icns', path.join(resources, 'Harmonia.icns'));
+  const helperDir = path.join(resources, 'diffsinger');
+  await fs.mkdir(helperDir, { recursive: true });
+  for (const [directory, files] of [
+    ['../tools', ['diffsinger_render.py', 'g2p.py']],
+    ['../installers/g2p', ['cmudict.dict', 'CMUdict-LICENSE.txt']]
+  ]) {
+    for (const file of files) await fs.copyFile(path.join(directory, file), path.join(helperDir, file));
+  }
+  const plist = path.join(bundle, 'Contents', 'Info.plist');
+  const {stdout: pb} = await promisify(execFile)('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleName', plist]).catch(() => ({stdout: ''}));
+  if (!pb.trim()) throw new Error('Info.plist 缺少 CFBundleName：' + plist);
+  for (const [key, value] of [['CFBundleIconFile', 'Harmonia.icns'], ['CFBundleDisplayName', 'HARMONIA · 和律']]) {
+    await promisify(execFile)('/usr/libexec/PlistBuddy', ['-c', 'Set :' + key + ' ' + value, plist]).catch(async () => {
+      await promisify(execFile)('/usr/libexec/PlistBuddy', ['-c', 'Add :' + key + ' string ' + value, plist]);
+    });
+  }
+  await promisify(execFile)('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', bundle]);
+  console.log('branded', bundle);
+}
+console.log(paths.map(p=>path.resolve(p,'Harmonia.app')).join('\n'));

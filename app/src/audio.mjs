@@ -1,0 +1,799 @@
+import { PCM_SAMPLE_RATES } from './audio-rates.mjs';
+import { buildDiffSingerSegments } from './vocal/diffsinger.mjs';
+import { spawnSynthVoice } from './synth.mjs';
+import { eventsForProject, clamp, programForTrack, bankForTrack } from './model.mjs';
+import { scheduleNote } from './sf2/player.mjs';
+import { buildMixGraph, meterValue, scheduleAutomation } from './mix.mjs';
+import { pieceForPitch } from './drums.mjs';
+import { ensureCompressorWorklet } from './compressor.mjs';
+import { programTrim } from './soundfont.mjs';
+import { VocalCache, buildVocalSegments, VOCAL_SAMPLE_RATE } from './vocal/index.mjs';
+import { VocalPreview } from './vocal/preview.mjs';
+import { loopSpan, spanLength, foldBeat } from './loop.mjs';
+import { AudioAssetLibrary, audioSegmentsForProject, AUDIO_SAMPLE_RATE } from './audio-assets.mjs';
+import { resolveSamplerHit } from './sampler.mjs';
+import { buildTrackControls, decorateEvent } from './expression.mjs';
+
+// 统一入口：有采样音色库时走 SF2，否则回退到原有振荡器。
+// 试听、播放、WAV 与分轨都经过这里，保证音色一致。
+export function spawnVoice(ctx, bank, event, when, duration, destination, options = {}) {
+  if(event.synth)return spawnSynthVoice(ctx,event.synth,event,when,duration,destination,options);
+  // bank 可以是单个音色库，也可以是 Map（libraryId → bank），用于混用内置与用户音色库
+  let resolved = bank;
+  if (bank instanceof Map) resolved = bank.get(event.libraryId || 'core') || bank.get('core') || null;
+  if (resolved) {
+    const preset = resolved.presetFor(event.bank ?? 0, event.program ?? 0);
+    if (preset) {
+      const handle = scheduleNote(ctx, resolved, preset, event.pitch, {
+        when,
+        duration,
+        velocity: Math.round(Math.max(0, Math.min(1, event.velocity ?? .7)) * 127),
+        pitchBend: event.pitchBend ?? 0,
+        bend: options.bend,
+        expression: options.expression,
+        destination,
+        // 轨道音量与声像由混音通道统一负责；这里只做音色库响度校准。
+        gain: programTrim(event.bank ?? 0, event.program ?? 0),
+        pan: 0
+      });
+      if (handle) return handle;
+    }
+  }
+  return playVoice(ctx, { ...event, gain: 1, pan: 0 }, when, duration, destination);
+}
+
+function noise(ctx,duration,seed=13){const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate);const samples=buffer.getChannelData(0);let value=seed|0;for(let i=0;i<samples.length;i++){value=(Math.imul(value,1664525)+1013904223)|0;samples[i]=(value>>>0)/2147483648-1;}return buffer;}
+
+export function playVoice(ctx,event,when,duration,destination) {
+  const now=Math.max(when,ctx.currentTime), nodes=[];
+  const gain=ctx.createGain();const pan=ctx.createStereoPanner();pan.pan.value=event.pan||0;gain.connect(pan);pan.connect(destination);
+  const instrument=event.instrument||'keys';const volume=(event.velocity??.7)*(event.gain??.7);
+  const sources=[];let end=now+Math.max(.04,duration);
+  const osc=(type,frequency,detune=0)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=frequency;o.detune.value=detune;sources.push(o);return o;};
+  if(instrument==='drums') {
+    if(event.pitch===36||event.pitch===35){const o=osc('sine',120);o.frequency.setValueAtTime(130,now);o.frequency.exponentialRampToValueAtTime(43,now+.12);o.connect(gain);gain.gain.setValueAtTime(volume*.62,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.32);end=now+.34;}
+    else {const src=ctx.createBufferSource();src.buffer=noise(ctx,.22,Math.floor(event.start*931+event.pitch*97));sources.push(src);const filter=ctx.createBiquadFilter();filter.type=event.pitch>=42?'highpass':'bandpass';filter.frequency.value=event.pitch>=42?6800:1800;filter.Q.value=.75;src.connect(filter);filter.connect(gain);nodes.push(filter);const length=event.pitch>=42?.065:.17;gain.gain.setValueAtTime(volume*(event.pitch>=42?.3:.46),now);gain.gain.exponentialRampToValueAtTime(.0001,now+length);end=now+.23;}
+  } else {
+    const frequency=440*2**((event.pitch-69)/12);const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.Q.value=.4;filter.frequency.value=instrument==='bass'?1100:instrument==='pad'?2200:4200;filter.connect(gain);nodes.push(filter);
+    if(instrument==='pad'){osc('triangle',frequency,-6).connect(filter);osc('triangle',frequency,6).connect(filter);}
+    else if(instrument==='bass'){osc('triangle',frequency).connect(filter);}
+    else {osc('triangle',frequency).connect(filter);const harmonic=osc('sine',frequency*2);const partial=ctx.createGain();partial.gain.value=.13;harmonic.connect(partial);partial.connect(filter);nodes.push(partial);}
+    const attack=instrument==='pad'?.09:.008;const level=volume*(instrument==='pad'?.1:instrument==='bass'?.29:.22);const release=instrument==='pad'?.45:.16;
+    const a=Math.min(attack,duration*.35);gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(level,now+a);
+    gain.gain.exponentialRampToValueAtTime(Math.max(.00011,level*(instrument==='keys'?.3:.7)),Math.max(now+a+.002,end));
+    gain.gain.exponentialRampToValueAtTime(.0001,end+release);end+=release+.02;
+  }
+  for(const src of sources){src.start(now);src.stop(end);}
+  let disposed=false;
+  const dispose=()=>{if(disposed)return;disposed=true;for(const src of sources){try{src.stop();}catch{}src.disconnect();}nodes.forEach(n=>n.disconnect());gain.disconnect();pan.disconnect();};
+  if(sources[0])sources[0].onended=dispose;
+  return {stop:()=>{if(disposed)return;gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setTargetAtTime(.0001,ctx.currentTime,.008);for(const src of sources){try{src.stop(ctx.currentTime+.04);}catch{}}},end};
+}
+
+// 轨道集合变化才重建混音图；只改推子／EQ 时直接更新参数，播放中不会断音。
+function sameTrackSet(graph, project) {
+  if (!graph || graph.channels.size !== project.tracks.length) return false;
+  for (const track of project.tracks) if (!graph.channels.has(track.id)) return false;
+  return true;
+}
+
+export class AudioEngine {
+  constructor() {
+    this.playRequest = 0; this.preparing = false;
+    this.previewRequest = 0; this.vocalPreview = new VocalPreview();
+    this.context = null; this.requestedSampleRate = 0; this.running = false; this.loop = true; this.position = 0; this.loopRange = null;
+    this.voices = []; this.bank = null; this.graph = null;
+    this.voicebank = null; this.vocalCache = new VocalCache();
+    this.vocalSegments = []; this.vocalInfo = { state: 'none' };
+    this.audioLibrary = new AudioAssetLibrary();
+    this.audioSegments = []; this.audioInfo = { loaded: 0, missing: [] };
+    this.automationCycle = null;
+    this.samplerBuffers = new Map(); this.samplerInfo = { loaded: 0, missing: [] }; this.chokes = new Map();
+    this.controls = new Map();
+    this.metronome = { on: false, volume: 0.5, accent: true };
+    this.lastMetronomeBeat = -1;
+    this.onPosition = () => {}; this.onRunning = () => {};
+  }
+
+  setSoundFont(bank) { this.bank = bank || null; }
+
+  /** 多音色库：Map(libraryId → SoundFontBank)。 */
+  setSoundFonts(banks) { this.banks = banks instanceof Map ? banks : null; this.bank = this.banks?.get('core') || this.bank; }
+
+  setVoicebank(voicebank) {
+    this.cancelPendingPlay();
+    this.voicebank = voicebank || null;
+    this.vocalCache.clear();
+    this.vocalPreview.cache.clear();
+    this.stopPreviewVowel();
+    this.vocalSegments = [];
+    this.vocalInfo = voicebank ? { state: 'ready', name: voicebank.name, aliases: voicebank.entries.length } : { state: 'none' };
+  }
+
+  /** 展开每条轨道的 CC／弯音曲线，播放与导出共用。 */
+  refreshControls(project) {
+    this.controls = new Map();
+    for (const track of project.tracks) {
+      if (track.kind === 'audio' || track.kind === 'sampler') continue;
+      const controls = buildTrackControls(project, track);
+      if (controls.cc64.length || controls.cc11.length || controls.bend.length) {
+        this.controls.set(track.id, controls);
+      }
+    }
+    return this.controls;
+  }
+
+  /** 预先加载采样工作站的采样；缺失素材如实报告。 */
+  async prepareSampler(project) {
+    const ids = new Set();
+    for (const track of project.tracks) {
+      if (track.kind !== 'sampler' || !track.sampler) continue;
+      if (track.sampler.sampleId) ids.add(track.sampler.sampleId);
+      for (const pad of track.sampler.pads || []) if (pad.sampleId) ids.add(pad.sampleId);
+    }
+    if (!ids.size) { this.samplerInfo = { loaded: 0, missing: [] }; return this.samplerInfo; }
+    if (!this.samplerDecodeContext) this.samplerDecodeContext = new OfflineAudioContext(1, 1, AUDIO_SAMPLE_RATE);
+    const missing = [];
+    await Promise.all([...ids].map(async (id) => {
+      if (this.samplerBuffers.has(id)) return;
+      try {
+        const response = await fetch(`museline://sample/${encodeURIComponent(id)}`);
+        if (!response.ok) throw new Error(`素材不可用（${response.status}）`);
+        const decoded = await this.samplerDecodeContext.decodeAudioData(await response.arrayBuffer());
+        this.samplerBuffers.set(id, { buffer: decoded, duration: decoded.duration });
+      } catch (error) {
+        missing.push({ id, reason: error?.message || '读取失败' });
+      }
+    }));
+    this.samplerInfo = { loaded: [...ids].filter((id) => this.samplerBuffers.has(id)).length, missing };
+    return this.samplerInfo;
+  }
+
+  /** 预先加载音频素材；缺失的素材如实报告。 */
+  async prepareAudio(project) {
+    if (!project.tracks.some((track) => track.kind === 'audio')) {
+      this.audioSegments = [];
+      this.audioInfo = { loaded: 0, missing: [] };
+      return this.audioInfo;
+    }
+    if (!this.audioDecodeContext) this.audioDecodeContext = new OfflineAudioContext(1, 1, AUDIO_SAMPLE_RATE);
+    const result = await this.audioLibrary.prepare(project, this.audioDecodeContext);
+    this.audioSegments = audioSegmentsForProject(project).map((segment) => ({
+      ...segment,
+      buffer: this.audioLibrary.buffers.get(segment.assetId)?.buffer || null,
+      duration: this.audioLibrary.buffers.get(segment.assetId)?.duration || 0
+    }));
+    this.audioInfo = { loaded: result.loaded, missing: result.missing };
+    return this.audioInfo;
+  }
+
+  /** 渲染／取回歌声段落。声库缺失时返回 {missing:'no-voicebank'}，不产生假音频。 */
+  async prepareVocals(project, { onProgress = null, shouldCancel = null } = {}) {
+    const hasDiff = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine === 'diffsinger');
+    if (!this.voicebank && !hasDiff) {
+      this.vocalSegments = [];
+      this.vocalInfo = { state: 'none', details: [] };
+      return this.vocalInfo;
+    }
+    const context = this.getVocalDecodeContext();
+    const result = await buildVocalSegments({
+      project, voicebank: this.voicebank, cache: this.vocalCache, decodeContext: context, onProgress, shouldCancel
+    });
+    if (result.cancelled || shouldCancel?.()) return { state: 'cancelled', cancelled: true };
+    const diff = hasDiff
+      ? await buildDiffSingerSegments(project, globalThis.museline?.diffRender, context, { onProgress, shouldCancel })
+      : { segments: [], misses: [] };
+    if (diff.cancelled || shouldCancel?.()) return { state: 'cancelled', cancelled: true };
+    this.vocalSegments = [...result.segments, ...diff.segments];
+    const details = [...result.misses, ...diff.misses];
+    this.vocalInfo = {
+      state: this.vocalSegments.length ? 'ready' : result.missing || 'ready',
+      segments: this.vocalSegments.length, misses: details.length, details,
+      rendered: result.rendered, cached: result.cached, cacheSize: this.vocalCache.size, cancelled: false
+    };
+    return this.vocalInfo;
+  }
+
+  getVocalDecodeContext() {
+    this.vocalDecodeContext ??= new OfflineAudioContext(1, 1, VOCAL_SAMPLE_RATE);
+    return this.vocalDecodeContext;
+  }
+
+  makeContext(rate) {
+    return new AudioContext({ latencyHint: 'interactive', ...(rate ? { sampleRate: rate } : {}) });
+  }
+
+  async ensure() {
+    if (!this.context) {
+      try { this.context = this.makeContext(this.requestedSampleRate); }
+      catch (error) {
+        if (!this.requestedSampleRate) throw error;
+        this.context = this.makeContext(0);
+        this.requestedSampleRate = 0;
+      }
+    }
+    const context = this.context;
+    await ensureCompressorWorklet(context);
+    if (context !== this.context) return this.ensure();
+    this.refreshGraph();
+    await context.resume();
+    return context === this.context ? context : this.ensure();
+  }
+
+  async setSampleRate(rate) {
+    if (rate !== 0 && !PCM_SAMPLE_RATES.includes(rate)) throw new Error('不支持的实时采样率。');
+    if (this.context && this.requestedSampleRate === rate) return this.context.sampleRate;
+    const candidate = this.makeContext(rate);
+    try {
+      await candidate.resume();
+      await ensureCompressorWorklet(candidate);
+    } catch (error) {
+      await candidate.close().catch(() => {});
+      throw error;
+    }
+    const previous = this.context;
+    this.stopAll();
+    this.graph?.dispose();
+    this.graph = null;
+    this.requestedSampleRate = rate;
+    this.context = candidate;
+    this.refreshGraph();
+    if (previous) await previous.close().catch(() => {});
+    return candidate.sampleRate;
+  }
+
+  refreshGraph() {
+    if (!this.context) return;
+    if (!this.project) { this.graph?.dispose(); this.graph = null; this._reverbSig = ''; return; }
+    const revSig = JSON.stringify(this.project.reverb || {});
+    if (sameTrackSet(this.graph, this.project) && this._reverbSig === revSig) {
+      this.graph.update(this.project);
+      return;
+    }
+    this.graph?.dispose();
+    this.graph = buildMixGraph(this.context, this.project);
+    this._reverbSig = revSig;
+    this.graph.update?.(this.project);
+  }
+
+  /** 拖拽 EQ / 推子 / 效果器时的零拷贝实时参数更新（不克隆工程、不重建图）。 */
+  updateTrackLive(track) {
+    if (!this.graph || !track) return;
+    const channel = this.graph.channels.get(track.id);
+    if (channel) channel.applyTrack(track);
+  }
+
+  setProject(project) {
+    const oldBpm = this.project?.bpm;
+    const position = this.running ? this.currentPosition() : this.position;
+    this.project = structuredClone(project);
+    this.events = eventsForProject(project).filter((event) => event.kind !== 'vocal');
+    if (this.context) this.refreshGraph();
+    this.refreshControls(this.project);
+    if (this.running && oldBpm !== project.bpm) {
+      // 播放中改速：不重启、不断音，只把时间基准挪到新速度下的同一拍
+      this.startTime = this.context.currentTime - position * 60 / project.bpm;
+      this.scheduledUntil = position;
+      this.lastMetronomeBeat = -1;
+      this.automationCycle = null;
+    }
+  }
+
+  cancelPendingPlay() {
+    this.playRequest += 1;
+  }
+
+  async play(project, position = this.position, { onProgress = null, shouldCancel = null } = {}) {
+    if (this.running) this.pause();
+    const request = ++this.playRequest;
+    const snapshot = structuredClone(project);
+    const cancelled = () => request !== this.playRequest || Boolean(shouldCancel?.());
+    this.preparing = true;
+    this.activePlayRequest = request;
+    try {
+      await this.ensure();
+      if (cancelled()) return { cancelled: true };
+      this.setProject(snapshot);
+      this.refreshGraph();
+      const vocal = await this.prepareVocals(snapshot, { onProgress, shouldCancel: cancelled });
+      if (vocal.cancelled || cancelled()) return { cancelled: true };
+      await this.prepareAudio(snapshot);
+      if (cancelled()) return { cancelled: true };
+      await this.prepareSampler(snapshot);
+      if (cancelled()) return { cancelled: true };
+      this.position = clamp(position, 0, snapshot.bars * 4 - .001);
+      this.startTime = this.context.currentTime + .045 - this.position * 60 / snapshot.bpm;
+      this.scheduledUntil = this.position;
+      this.lastMetronomeBeat = -1;
+      this.running = true;
+      this.automationCycle = null;
+      this.chokes = new Map();
+      this.onRunning(true);
+      this.tick();
+      this.timer = setInterval(() => this.tick(), 25);
+      return { cancelled: false };
+    } finally {
+      if (this.activePlayRequest === request) { this.preparing = false; this.activePlayRequest = null; }
+    }
+  }
+
+  /** 设置循环区间（拍）。传 null 表示整首循环。 */
+  setLoopRange(range) {
+    this.loopRange = range && Number.isFinite(range.start) && Number.isFinite(range.end) ? { start: range.start, end: range.end } : null;
+    return this.loopRange;
+  }
+
+  loopSpan() {
+    const total = this.project ? this.project.bars * 4 : 0;
+    return loopSpan(this.loopRange, total);
+  }
+
+  currentPosition() {
+    if (!this.running) return this.position;
+    const beats = Math.max(0, (this.context.currentTime - this.startTime) * this.project.bpm / 60);
+    const span = this.loopSpan();
+    return foldBeat(beats, span, this.loop);
+  }
+
+  destinationFor(note) {
+    if (!this.graph) return null;
+    // 鼓组按部件走各自总线（音量/声像/EQ 独立）；其它乐器传 undefined，直接进轨道输入。
+    const track = this.project?.tracks?.find((item) => item.id === note.trackId);
+    const isDrum = track && (track.instrument === 'drums' || track.kind === 'drums');
+    return this.graph.inputFor(note.trackId, isDrum ? pieceForPitch(note.pitch) : undefined);
+  }
+
+  tick() {
+    if (!this.running) return;
+    const secondsPerBeat = 60 / this.project.bpm;
+    const absolute = Math.max(this.position, (this.context.currentTime - this.startTime) / secondsPerBeat);
+    const span = this.loopSpan();
+    const length = spanLength(span);
+    const totalBeats = this.project.bars * 4;
+    if (!this.loop && absolute >= (this.loopRange ? span.end : totalBeats)) { this.stop(); return; }
+    const to = absolute + .13 / secondsPerBeat;
+    // 每个循环周期重新排一次自动化曲线，循环回到开头时曲线也跟着复位
+    const cycleNow = Math.floor((absolute - span.start) / length);
+    if (cycleNow !== this.automationCycle && this.graph) {
+      this.automationCycle = cycleNow;
+      const cycleStartBeat = span.start + cycleNow * length;
+      scheduleAutomation(this.graph, this.project, {
+        startBeat: cycleStartBeat,
+        startTime: this.startTime + cycleStartBeat * secondsPerBeat,
+        secondsPerBeat,
+        endBeat: cycleStartBeat + length
+      });
+    }
+    for (let cycle = Math.max(0, Math.floor((this.scheduledUntil - span.start) / length)); cycle <= Math.floor((to - span.start) / length); cycle++) {
+      if (cycle > 0 && !this.loop) break;
+      const cycleStart = span.start + cycle * length;
+      for (const segment of this.audioSegments) {
+        if (segment.startBeat < span.start || segment.startBeat >= span.end) continue;
+        const beat = cycleStart + (segment.startBeat - span.start);
+        if (beat >= this.scheduledUntil && beat < to) this.scheduleAudioSegment(segment, beat, secondsPerBeat);
+      }
+      for (const segment of this.vocalSegments) {
+        if (segment.startBeat < span.start || segment.startBeat >= span.end) continue;
+        const beat = cycleStart + (segment.startBeat - span.start);
+        if (beat >= this.scheduledUntil && beat < to) this.scheduleVocalSegment(segment, beat, secondsPerBeat);
+      }
+      for (const note of this.events) {
+        if (note.start < span.start || note.start >= span.end) continue;
+        const beat = cycleStart + (note.start - span.start);
+        if (beat >= this.scheduledUntil && beat < to) {
+          const destination = this.destinationFor(note);
+          if (!destination) continue;
+          const decorated = this.decorate(note);
+          const voice = note.kind === 'sampler'
+            ? this.spawnSamplerVoice(note, this.startTime + beat * secondsPerBeat, note.duration * secondsPerBeat, destination)
+            : spawnVoice(this.context, this.banks || this.bank, decorated, this.startTime + beat * secondsPerBeat, decorated.duration * secondsPerBeat, destination, {
+              bend: (decorated.bendPoints || []).map(point => ({ seconds: point.offset * secondsPerBeat, value: point.value })),
+              expression: (decorated.expressionPoints || []).map(point => ({ seconds: point.offset * secondsPerBeat, value: point.value }))
+            });
+          if (voice) this.voices.push(voice);
+        }
+      }
+    }
+    if (this.metronome.on) {
+      const firstBeat = Math.max(Math.ceil(this.scheduledUntil - 1e-9), 0);
+      for (let beat = firstBeat; beat < to; beat++) {
+        if (!Number.isInteger(beat) || beat <= this.lastMetronomeBeat) continue;
+        this.clickMetronome(beat, secondsPerBeat);
+        this.lastMetronomeBeat = beat;
+      }
+    }
+    this.scheduledUntil = to;
+    this.voices = this.voices.filter(v => v.end > this.context.currentTime);
+    this.position = this.currentPosition();
+    this.onPosition(this.position);
+  }
+
+  /** 把延音踏板、弯音与表情曲线并入事件。 */
+  decorate(note) {
+    const controls = this.controls.get(note.trackId);
+    if (!controls) return note;
+    const decorated = decorateEvent(note, controls, this.project.bars * 4);
+    return { ...note, ...decorated };
+  }
+
+  /** 采样音符：按切片／鼓垫／旋律模式播放，并处理互斥组。 */
+  spawnSamplerVoice(note, when, duration, destination) {
+    const track = this.project?.tracks.find((item) => item.id === note.trackId);
+    if (!track) return null;
+    const hit = resolveSamplerHit(track, note.pitch, this.samplerBuffers, { bpm: this.project.bpm });
+    if (!hit?.buffer) return null;
+    if (hit.choke) {
+      const previous = this.chokes.get(`${note.trackId}:${hit.choke}`);
+      if (previous) previous.stop();
+    }
+    const source = this.context.createBufferSource();
+    source.buffer = hit.buffer;
+    source.playbackRate.value = hit.rate || 1;
+    const gain = this.context.createGain();
+    const panner = this.context.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, note.pan || 0));
+    source.connect(gain); gain.connect(panner); panner.connect(destination);
+    const start = Math.max(when, this.context.currentTime);
+    const length = Math.max(0.01, Math.min(hit.end - hit.offset, duration * 1.5));
+    const level = Math.max(0.0001, (hit.gain ?? 1) * (note.velocity ?? 0.8));
+    const fadeIn = Math.max(0, hit.fadeIn || 0);
+    const fadeOut = Math.max(0, hit.fadeOut || 0);
+    gain.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : level, start);
+    if (fadeIn > 0) gain.gain.linearRampToValueAtTime(level, start + fadeIn);
+    if (fadeOut > 0 && length > fadeOut) {
+      gain.gain.setValueAtTime(level, start + length - fadeOut);
+      gain.gain.linearRampToValueAtTime(0.0001, start + length);
+    }
+    source.start(start, Math.max(0, hit.offset), length);
+    const handle = {
+      end: start + length,
+      stop: () => { try { source.stop(); } catch {} try { source.disconnect(); gain.disconnect(); panner.disconnect(); } catch {} }
+    };
+    if (hit.choke) this.chokes.set(`${note.trackId}:${hit.choke}`, handle);
+    return handle;
+  }
+
+  /** 节拍器：强拍更高更响。直接接在输出上，不经过总线，所以不会进入导出。 */
+  clickMetronome(beat, secondsPerBeat) {
+    if (!this.context) return;
+    const accent = this.metronome.accent !== false && beat % 4 === 0;
+    const when = this.startTime + beat * secondsPerBeat;
+    if (when < this.context.currentTime - 0.02) return;
+    const oscillator = this.context.createOscillator();
+    const gain = this.context.createGain();
+    oscillator.type = 'square';
+    oscillator.frequency.value = accent ? 1760 : 1100;
+    const level = (this.metronome.volume ?? 0.5) * (accent ? 0.32 : 0.18);
+    gain.gain.setValueAtTime(0.0001, Math.max(when, this.context.currentTime));
+    gain.gain.linearRampToValueAtTime(level, Math.max(when, this.context.currentTime) + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, Math.max(when, this.context.currentTime) + 0.06);
+    oscillator.connect(gain);
+    gain.connect(this.context.destination);
+    oscillator.start(Math.max(when, this.context.currentTime));
+    oscillator.stop(Math.max(when, this.context.currentTime) + 0.07);
+    oscillator.onended = () => { try { oscillator.disconnect(); gain.disconnect(); } catch {} };
+  }
+
+  scheduleAudioSegment(segment, beat, secondsPerBeat) {
+    if (!this.graph || !segment.buffer) return;
+    const destination = this.graph.inputFor(segment.trackId) || this.graph.master;
+    const source = this.context.createBufferSource();
+    source.buffer = segment.buffer;
+    const gain = this.context.createGain();
+    source.connect(gain);
+    gain.connect(destination);
+    const when = Math.max(this.startTime + beat * secondsPerBeat, this.context.currentTime);
+    const duration = segment.lengthBeats * secondsPerBeat;
+    const offset = Math.min(segment.sourceOffset, Math.max(0, segment.duration - 0.01));
+    const playable = Math.max(0.01, Math.min(duration, segment.duration - offset));
+    const fadeIn = Math.min(segment.fadeIn, playable / 2);
+    const fadeOut = Math.min(segment.fadeOut, playable / 2);
+    gain.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : 1, when);
+    if (fadeIn > 0) gain.gain.linearRampToValueAtTime(1, when + fadeIn);
+    if (fadeOut > 0) {
+      gain.gain.setValueAtTime(1, when + playable - fadeOut);
+      gain.gain.linearRampToValueAtTime(0.0001, when + playable);
+    }
+    source.start(when, offset, playable);
+    this.voices.push({
+      end: when + playable,
+      stop: () => { try { source.stop(); } catch {} try { gain.disconnect(); source.disconnect(); } catch {} }
+    });
+  }
+
+  scheduleVocalSegment(segment, beat, secondsPerBeat) {
+    if (!this.graph || !segment.buffer) return;
+    const destination = this.graph.inputFor(segment.trackId) || this.graph.master;
+    const source = this.context.createBufferSource();
+    source.buffer = segment.buffer;
+    source.connect(destination);
+    const when = this.startTime + beat * secondsPerBeat;
+    source.start(Math.max(when, this.context.currentTime));
+    this.voices.push({
+      end: when + segment.buffer.duration,
+      stop: () => { try { source.stop(); } catch {} try { source.disconnect(); } catch {} }
+    });
+  }
+
+  pause() {
+    this.cancelPendingPlay();
+    if (!this.running) return;
+    this.position = this.currentPosition();
+    this.running = false;
+    clearInterval(this.timer);
+    for (const voice of this.voices) voice.stop();
+    this.voices = [];
+    this.onRunning(false);
+  }
+
+  stop() { this.stopPreviewVowel(); this.pause(); this.position = 0; this.onPosition(0); }
+
+  seek(beat) {
+    const wasRunning = this.running;
+    this.pause();
+    this.position = clamp(beat, 0, this.project.bars * 4 - .001);
+    this.onPosition(this.position);
+    if (wasRunning) this.play(this.project, this.position);
+  }
+
+  /** 紧急停止：立即停掉所有发声（含踏板延长与采样互斥组）。 */
+  stopAll() {
+    this.stopPreviewVowel();
+    this.pause();
+    for (const voice of this.voices) { try { voice.stop(); } catch {} }
+    this.voices = [];
+    this.chokes?.clear();
+    this.metronome && (this.metronome.on = this.metronome.on);
+  }
+
+  /** 各轨压缩器的实时增益衰减（dB，负值表示压下去了）。 */
+  compressorReduction() {
+    const output = {};
+    for (const [id, channel] of this.graph?.channels || []) output[id] = channel.reduction?.value ?? 0;
+    return output;
+  }
+
+  /** 某轨的实时频谱（0..1 归一化），供 EQ 编辑器显示真实输出频谱。 */
+  spectrum(trackId, bins = 64) {
+    const analyser = this.graph?.channels.get(trackId)?.analyser || this.graph?.masterAnalyser;
+    if (!analyser) return null;
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+    const output = [];
+    for (let i = 0; i < bins; i++) {
+      const from = Math.floor((i / bins) * data.length);
+      const to = Math.max(from + 1, Math.floor(((i + 1) / bins) * data.length));
+      let sum = 0;
+      for (let j = from; j < to; j++) sum += data[j];
+      output.push(sum / (to - from) / 255);
+    }
+    return output;
+  }
+
+  /** 每轨与总线的实时电平，0..1，供混音台表头使用。 */
+  levels() {
+    if (!this.graph) return { master: 0, tracks: {} };
+    const tracks = {};
+    for (const [id, channel] of this.graph.channels) tracks[id] = meterValue(channel.analyser);
+    return { master: meterValue(this.graph.masterAnalyser), tracks };
+  }
+
+  stopPreviewVowel() {
+    this.previewRequest++;
+    try { this.previewVowel?.stop(); } catch {}
+    this.previewVowel = null;
+  }
+
+  async preview(note, track) {
+    this.stopPreviewVowel();
+    const request = this.previewRequest;
+    const ctx = await this.ensure();
+    if (track.kind === 'vocal') {
+      if (request !== this.previewRequest) return;
+      const buffer = await this.vocalPreview.get({
+        track, voicebank: this.voicebank, pitch: note.pitch, context: this.getVocalDecodeContext()
+      });
+      if (request !== this.previewRequest || ctx !== this.context) return;
+      const source = ctx.createBufferSource();
+      const amp = ctx.createGain();
+      amp.gain.value = Math.min(.8, Math.max(.25, note.velocity ?? .7));
+      source.buffer = buffer;
+      source.connect(amp).connect(this.graph?.master || ctx.destination);
+      source.onended = () => {
+        if (this.previewVowel === source) this.previewVowel = null;
+        source.disconnect();
+        amp.disconnect();
+      };
+      this.previewVowel = source;
+      source.start();
+      return true;
+    }
+    this.refreshGraph();
+    const event = {
+      ...note, synth: track.synth, libraryId: track.voice?.libraryId||'core', trackId: track.id, instrument: track.instrument, gain: track.gain, pan: track.pan, start: 0,
+      program: programForTrack(track), bank: bankForTrack(track)
+    };
+    const destination = this.destinationFor({ trackId: track.id }) || this.graph?.master || this.context.destination;
+    const voice = spawnVoice(this.context, this.banks || this.bank, event, this.context.currentTime, .24, destination);
+    if (voice) this.voices.push(voice);
+  }
+}
+
+// 分轨渲染时把工程收窄到单条轨道：includeMuted 会忽略静音，所以不能用
+// “把其它轨道静音”的方式，必须真的只留下这一条轨道。
+function scopedProject(project, onlyTrackId) {
+  if (!onlyTrackId) return project;
+  const track = project.tracks.find((item) => item.id === onlyTrackId);
+  if (!track) return project;
+  return { ...project, tracks: [{ ...track, mute: false, solo: false }] };
+}
+
+// Long arrangements use several offline contexts, with preroll to settle insert and send effects.
+const EXPORT_WINDOW_SECONDS=22;
+const EXPORT_TAIL_SECONDS=1.6;
+
+function shiftEnvelope(points, elapsed) {
+  if(!elapsed||!points.length)return points;
+  const first=points.findIndex(point=>point.seconds>elapsed);
+  const previous=points[(first<0?points.length:first)-1];
+  if(!previous)return points.map(point=>({...point,seconds:point.seconds-elapsed}));
+  const next=points[first];
+  const ratio=next?(elapsed-previous.seconds)/(next.seconds-previous.seconds):0;
+  const start={seconds:0,value:next?previous.value+(next.value-previous.value)*ratio:previous.value};
+  return [start,...(first<0?[]:points.slice(first).map(point=>({...point,seconds:point.seconds-elapsed})))];
+}
+
+function fadeSegment(param, when, duration, elapsed, fadeIn, fadeOut, level) {
+  const attack=Math.min(fadeIn||0,duration/2), release=Math.min(fadeOut||0,duration/2);
+  const downAt=duration-release;
+  const envelope=elapsed<attack?elapsed/attack:(release&&elapsed>downAt?(duration-elapsed)/release:1);
+  param.setValueAtTime(Math.max(.0001,level*envelope),when);
+  if(elapsed<attack)param.linearRampToValueAtTime(level,when+attack-elapsed);
+  if(release){
+    if(elapsed<downAt)param.setValueAtTime(level,when+downAt-elapsed);
+    param.linearRampToValueAtTime(.0001,when+duration-elapsed);
+  }
+}
+
+async function renderBuffer(project, {
+  bank = null, onlyTrackId = null, masterLimiter = true, vocalSegments = [], audioSegments = [], samplerAssets = null,
+  sampleRate = 44100, channels = 2, onRenderProgress = () => {}, shouldCancel = () => false
+} = {}) {
+  const scoped=scopedProject(project,onlyTrackId);
+  const secondsPerBeat=60/project.bpm;
+  const total=Math.ceil((project.bars*4*secondsPerBeat+EXPORT_TAIL_SECONDS)*sampleRate);
+  if(total*channels*4>1.5*1024**3)throw new Error('这个长度在当前内存下无法一次渲染，请降低采样率或分段导出。');
+  const events=eventsForProject(scoped,{includeMuted:Boolean(onlyTrackId)});
+  if(events.length>15000)throw new Error('导出声部过密，请先减少音符或分段导出。');
+  const controlMap = new Map();
+  for (const track of scoped.tracks) {
+    if (track.kind === 'audio' || track.kind === 'sampler') continue;
+    const controls = buildTrackControls(scoped, track);
+    if (controls.cc64.length || controls.cc11.length || controls.bend.length) controlMap.set(track.id, controls);
+  }
+  const render=(fromFrame,toFrame)=>renderWindow({
+    fromFrame,toFrame,project,scoped,events,controlMap,bank,onlyTrackId,masterLimiter,vocalSegments,audioSegments,samplerAssets,sampleRate,channels,secondsPerBeat
+  });
+  const step=Math.round(EXPORT_WINDOW_SECONDS*sampleRate);
+  if(total<=step)return render(0,total);
+  const warmup=Math.round(Math.max(3,(project.reverb?.seconds||2.2)+2)*sampleRate);
+  const count=Math.ceil(total/step);
+  const output=new AudioBuffer({length:total,numberOfChannels:channels,sampleRate});
+  for(let offset=0,index=0;offset<total;offset+=step,index++){
+    if(shouldCancel())throw new Error('已取消导出。');
+    onRenderProgress(index,count);
+    const from=Math.max(0,offset-warmup),to=Math.min(total,offset+step);
+    const part=await render(from,to);
+    for(let channel=0;channel<channels;channel++)output.getChannelData(channel).set(part.getChannelData(channel).subarray(offset-from),offset);
+    output.compressorMode=part.compressorMode;
+  }
+  onRenderProgress(count,count);
+  return output;
+}
+
+async function renderWindow({
+  fromFrame,toFrame,project,scoped,events,controlMap,bank,onlyTrackId,masterLimiter,vocalSegments,audioSegments,samplerAssets,sampleRate,channels,secondsPerBeat
+}){
+  const offset=fromFrame/sampleRate,endTime=toFrame/sampleRate;
+  const ctx = new OfflineAudioContext(channels, toFrame-fromFrame, sampleRate);
+  await ensureCompressorWorklet(ctx);
+  const graph = buildMixGraph(ctx, scoped, { includeMuted: Boolean(onlyTrackId), limiter: masterLimiter });
+  scheduleAutomation(graph, scoped, { startBeat: offset / secondsPerBeat, startTime: 0, secondsPerBeat, endBeat: Math.min(project.bars * 4, endTime / secondsPerBeat) });
+  const samplerBuffers = samplerAssets || new Map();
+  for (const rawEvent of events) {
+    if (rawEvent.kind === 'vocal' || rawEvent.start * secondsPerBeat >= endTime) continue;
+    const controls = controlMap.get(rawEvent.trackId);
+    const event = controls ? { ...rawEvent, ...decorateEvent(rawEvent, controls, scoped.bars * 4) } : rawEvent;
+    const timelineWhen = event.start * secondsPerBeat;
+    const duration = event.duration * secondsPerBeat;
+    const elapsed = Math.max(0, offset - timelineWhen);
+    if (elapsed >= duration && event.kind !== 'sampler') continue;
+    const when = Math.max(0, timelineWhen - offset);
+    const destination = graph.inputFor(event.trackId);
+    if (event.kind === 'sampler') {
+      const track = scoped.tracks.find((item) => item.id === event.trackId);
+      const hit = resolveSamplerHit(track, event.pitch, samplerBuffers, { bpm: project.bpm });
+      if (!hit?.buffer) continue;
+      const length = Math.max(.01, Math.min(hit.end-hit.offset,duration*1.5));
+      if (elapsed >= length) continue;
+      const source = ctx.createBufferSource();
+      source.buffer = hit.buffer;
+      source.playbackRate.value = hit.rate || 1;
+      const gain = ctx.createGain();
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, event.pan || 0));
+      source.connect(gain); gain.connect(panner); panner.connect(destination);
+      const level = Math.max(.0001,(hit.gain??1)*(event.velocity??.8));
+      fadeSegment(gain.gain,when,length,elapsed,hit.fadeIn||0,hit.fadeOut||0,level);
+      source.start(when, Math.max(0,hit.offset+elapsed*(hit.rate||1)), length-elapsed);
+      continue;
+    }
+    const points = source => (source || []).map(point=>({seconds:point.offset*secondsPerBeat,value:point.value}));
+    spawnVoice(ctx,bank,event,when,duration-elapsed,destination,controls?{
+      bend:shiftEnvelope(points(event.bendPoints),elapsed),
+      expression:shiftEnvelope(points(event.expressionPoints),elapsed)
+    }:{});
+  }
+  // 音频轨：素材缓冲直接排进混音图，带源偏移与淡入淡出
+  if (audioSegments?.length) {
+    for (const segment of audioSegments) {
+      if (!segment.buffer || !scoped.tracks.some((track) => track.id === segment.trackId)) continue;
+      const timelineWhen = segment.startBeat * secondsPerBeat;
+      const elapsed = Math.max(0,offset-timelineWhen), when = Math.max(0,timelineWhen-offset);
+      const assetOffset = Math.min(segment.sourceOffset,Math.max(0,segment.duration-.01));
+      const playable = Math.max(.01,Math.min(segment.lengthBeats*secondsPerBeat,segment.duration-assetOffset));
+      if(timelineWhen>=endTime||elapsed>=playable)continue;
+      const deviceSource=ctx.createBufferSource(),gain=ctx.createGain();
+      deviceSource.buffer=segment.buffer;
+      deviceSource.connect(gain).connect(graph.inputFor(segment.trackId)||graph.master);
+      fadeSegment(gain.gain,when,playable,elapsed,segment.fadeIn,segment.fadeOut,1);
+      deviceSource.start(when,assetOffset+elapsed,playable-elapsed);
+    }
+  }
+  // 歌声轨：渲染好的段落直接排进同一条混音图
+  if (vocalSegments?.length) {
+    for (const segment of vocalSegments) {
+      if (!segment.buffer || !scoped.tracks.some(track=>track.id===segment.trackId)) continue;
+      const timelineWhen=segment.startBeat*secondsPerBeat;
+      const elapsed=Math.max(0,offset-timelineWhen);
+      if(timelineWhen>=endTime||elapsed>=segment.buffer.duration)continue;
+      const source = ctx.createBufferSource();
+      source.buffer = segment.buffer;
+      source.connect(graph.inputFor(segment.trackId) || graph.master);
+      source.start(Math.max(0,timelineWhen-offset),elapsed);
+    }
+  }
+  const rendered = await ctx.startRendering();
+  rendered.compressorMode = graph.compressorMode;
+  return rendered;
+}
+
+export async function renderWav(project, { bank = null, vocalSegments = [], audioSegments = [], samplerAssets = null } = {}) {
+  return encodeWav(await renderBuffer(project, { bank, vocalSegments, audioSegments, samplerAssets }));
+}
+
+/** 通用渲染：可按目标采样率／声道渲染并返回 AudioBuffer（供多格式导出使用）。 */
+export async function renderProjectBuffer(project, options = {}) {
+  return renderBuffer(project, options);
+}
+
+/** 分轨导出：每条轨道单独渲染（含自身 EQ／压缩／推子／声像／发送，不含总线限制器），
+ *  另外给一份完整主混音。分轨相加接近主混音，便于继续在别处混。 */
+export async function renderStems(project, { bank = null, vocalSegments = [], audioSegments = [], samplerAssets = null, onProgress = () => {} } = {}) {
+  const stems = [];
+  stems.compressorMode = 'unknown';
+  onProgress(0, project.tracks.length + 1);
+  const master = await renderBuffer(project, { bank, vocalSegments, audioSegments, samplerAssets });
+  stems.push({ id: 'master', name: '主混音', trackId: null, bytes: encodeWav(master) });
+  onProgress(1, project.tracks.length + 1);
+  for (let index = 0; index < project.tracks.length; index++) {
+    if (typeof onProgress === 'function' && onProgress.canceled?.()) throw new Error('已取消导出。');
+    const track = project.tracks[index];
+    const buffer = await renderBuffer(project, { bank, vocalSegments, audioSegments, samplerAssets, onlyTrackId: track.id, masterLimiter: false });
+    stems.push({ id: track.id, name: track.name, trackId: track.id, bytes: encodeWav(buffer) });
+    onProgress(index + 2, project.tracks.length + 1);
+  }
+  return stems;
+}
+
+export function encodeWav(buffer){const frames=buffer.length,channels=buffer.numberOfChannels;const out=new ArrayBuffer(44+frames*channels*2),view=new DataView(out);const write=(offset,string)=>{for(let i=0;i<string.length;i++)view.setUint8(offset+i,string.charCodeAt(i));};write(0,'RIFF');view.setUint32(4,out.byteLength-8,true);write(8,'WAVE');write(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,buffer.sampleRate,true);view.setUint32(28,buffer.sampleRate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);write(36,'data');view.setUint32(40,frames*channels*2,true);const samples=Array.from({length:channels},(_,i)=>buffer.getChannelData(i));let offset=44;for(let i=0;i<frames;i++)for(let c=0;c<channels;c++){const s=clamp(samples[c][i],-1,1);view.setInt16(offset,Math.round(s*(s<0?32768:32767)),true);offset+=2;}return new Uint8Array(out);}

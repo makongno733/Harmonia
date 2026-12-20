@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' museline:; object-src 'none'; base-uri 'none'">
+  <title>HARMONIA · 和律</title>
+  <link rel="stylesheet" href="build/style.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="drop-hint" class="drop-hint" hidden><span class="drop-ring"></span><b>松开导入</b><small>MIDI · .teamo · .museline</small></div>
+  <dialog id="modal"></dialog>
+  <dialog id="welcome" aria-labelledby="welcome-title"></dialog>
+  <script src="build/renderer.js"></script>
+</body>
+</html>

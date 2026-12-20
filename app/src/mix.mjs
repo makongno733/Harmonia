@@ -1,0 +1,483 @@
+// 混音信号链：每轨 输入 → EQ（低架/峰值/高架）→ 压缩 → 音量 → 声像 → (干声 + 发送)
+// → 混响返回 → 主总线（音量 + 限制器）→ 输出。
+//
+// 同一个 buildMixGraph 同时用于实时试听、WAV 导出与分轨导出，
+// 因此三者的音色、电平和处理顺序完全一致，不会出现“导出跟试听不一样”。
+
+import { createReverbBus } from './reverb.mjs';
+import { createTrackCompressor } from './compressor.mjs';
+import { normalizeBands } from './eq.mjs';
+import { normalizePedals } from './pedals.mjs';
+import { DRUM_PIECES, normalizeDrums } from './drums.mjs';
+
+export const DEFAULT_TRACK_MIX = Object.freeze({
+  eq: [],            // 参数均衡频段
+  bypassEq: false,
+  compThreshold: -18, // 压缩阈值 dB（-60..0）
+  compRatio: 2.5,    // 压缩比（1..20）
+  compAttack: 0.008, // 启动时间（秒）
+  compRelease: 0.18, // 释放时间（秒）
+  compKnee: 6,       // 拐点宽度 dB
+  compMakeup: 0,     // 手动补偿增益 dB
+  compMix: 1,        // 干湿比（1 = 全湿）
+  send: 0            // 混响发送量（0..1）
+});
+
+export const MIX_LIMITS = Object.freeze({
+  compThreshold: [-60, 0], compRatio: [1, 20],
+  compAttack: [0.0005, 0.5], compRelease: [0.01, 2], compKnee: [0, 24],
+  compMakeup: [-12, 24], compMix: [0, 1], send: [0, 1]
+});
+
+export const DEFAULT_REVERB = Object.freeze({ seconds: 2.2, decay: 2.4, damping: 0.3, predelay: 0.012, width: 1, level: 0.8 });
+
+export function normalizeReverb(reverb) {
+  const output = { ...DEFAULT_REVERB };
+  if (!reverb || typeof reverb !== 'object') return output;
+  const limits = { seconds: [0.2, 6], decay: [0.5, 8], damping: [0, 1], predelay: [0, 0.12], width: [0, 1], level: [0, 1.5], metallic: [0, 1], gate: [0, 1] };
+  for (const [key, [min, max]] of Object.entries(limits)) {
+    const value = Number(reverb[key]);
+    if (Number.isFinite(value)) output[key] = Math.max(min, Math.min(max, value));
+  }
+  if (typeof reverb.model === 'string') output.model = reverb.model;
+  if (typeof reverb.size === 'string') output.size = reverb.size;
+  if (reverb.reflectionModel === 'image' && ['room','hall'].includes(output.model)) output.reflectionModel = 'image';
+  if (reverb.plateModel === 'fdn' && output.model === 'plate') output.plateModel = 'fdn';
+  return output;
+}
+
+export const DEFAULT_MASTER_GAIN = 0.8;
+
+export function clampMixValue(key, value) {
+  const limits = MIX_LIMITS[key];
+  if (!limits || !Number.isFinite(value)) return DEFAULT_TRACK_MIX[key];
+  return Math.max(limits[0], Math.min(limits[1], value));
+}
+
+/** 把工程里可能缺失或越界的混音字段整理成完整参数。 */
+export function normalizeMix(mix) {
+  const output = { ...DEFAULT_TRACK_MIX };
+  if (!mix || typeof mix !== 'object') return output;
+  for (const key of Object.keys(DEFAULT_TRACK_MIX)) {
+    if (mix[key] !== undefined) output[key] = clampMixValue(key, Number(mix[key]));
+  }
+  output.bypassEq = mix.bypassEq === true;
+  if (Array.isArray(mix.eq)) {
+    output.eq = normalizeBands(mix.eq);
+  } else if (mix.lowGain !== undefined || mix.midGain !== undefined || mix.highGain !== undefined) {
+    // 旧工程：三段固定 EQ → 参数频段，保持原来听到的响应
+    const legacy = [];
+    if (mix.lowGain) legacy.push({ type: 'lowshelf', freq: 220, gain: mix.lowGain, q: 0.7 });
+    if (mix.midGain) legacy.push({ type: 'bell', freq: 1600, gain: mix.midGain, q: 0.9 });
+    if (mix.highGain) legacy.push({ type: 'highshelf', freq: 6500, gain: mix.highGain, q: 0.7 });
+    output.eq = normalizeBands(legacy);
+  }
+  return output;
+}
+
+// 参数均衡：固定 8 个双二阶槽位，按频段配置；不足的槽位置为中性。
+const EQ_SLOTS = 8;
+
+/**
+ * 建立一条轨道通道。
+ * @returns {{input:AudioNode, output:AudioNode, analyser:AnalyserNode, dispose:()=>void}}
+ */
+export function createChannel(ctx, track, { master, reverbInput, solo = false, includeMuted = false }) {
+  const mix = normalizeMix(track.mix);
+  const input = ctx.createGain();
+  input.gain.value = 1;
+
+  const eqNodes = [];
+  for (let i = 0; i < EQ_SLOTS; i++) {
+    const node = ctx.createBiquadFilter();
+    node.type = 'peaking';
+    node.frequency.value = 1000;
+    node.Q.value = 1;
+    node.gain.value = 0;
+    eqNodes.push(node);
+  }
+
+  // 鼓组：按部件（底鼓/军鼓/通鼓/镲…）各建一条总线，单独音量、声像与三段 EQ，最后汇进轨道链。
+  const drumBuses = new Map();
+  if (track.instrument === 'drums' || track.kind === 'drums') {
+    for (const piece of DRUM_PIECES) {
+      const busGain = ctx.createGain();
+      const busLow = ctx.createBiquadFilter(); busLow.type = 'lowshelf'; busLow.frequency.value = 110;
+      const busMid = ctx.createBiquadFilter(); busMid.type = 'peaking'; busMid.frequency.value = 900; busMid.Q.value = 0.8;
+      const busHigh = ctx.createBiquadFilter(); busHigh.type = 'highshelf'; busHigh.frequency.value = 4200;
+      const busPan = ctx.createStereoPanner();
+      busGain.connect(busLow); busLow.connect(busMid); busMid.connect(busHigh); busHigh.connect(busPan); busPan.connect(input);
+      drumBuses.set(piece.id, { gain: busGain, pan: busPan, low: busLow, mid: busMid, high: busHigh });
+    }
+  }
+  const applyDrums = (drums) => {
+    if (!drumBuses.size) return;
+    const normalized = normalizeDrums(drums);
+    for (const [id, bus] of drumBuses) {
+      const piece = normalized.pieces[id];
+      bus.gain.gain.value = piece.gain;
+      bus.pan.pan.value = piece.pan;
+      bus.low.gain.value = piece.low;
+      bus.mid.gain.value = piece.mid;
+      bus.high.gain.value = piece.high;
+    }
+  };
+  applyDrums(track.drums);
+
+  const pedals = normalizePedals(track.pedals);
+  const compressor = createTrackCompressor(ctx, mix, { attack: mix.compAttack, release: mix.compRelease, knee: mix.compKnee, gate: pedals.gate });
+  const comp = compressor.node;
+  const reduction = { value: 0 };
+  if (comp.port) comp.port.onmessage = (event) => { if (Number.isFinite(event.data?.reductionDb)) reduction.value = event.data.reductionDb; };
+  const makeup = ctx.createGain();
+  makeup.gain.value = 10 ** ((mix.compMakeup || 0) / 20);
+  const wet = ctx.createGain();
+  const dry = ctx.createGain();
+  wet.gain.value = Math.max(0, Math.min(1, mix.compMix ?? 1));
+  dry.gain.value = 1 - wet.gain.value;
+  const compMix = ctx.createGain();
+
+  // 音箱级：过载波形 → 低频/中频/高频 → 箱体低通/高通 → 输出增益
+  const shaper = ctx.createWaveShaper();
+  shaper.oversample = '2x';
+  const ampBass = ctx.createBiquadFilter(); ampBass.type = 'lowshelf'; ampBass.frequency.value = 120;
+  const ampMid = ctx.createBiquadFilter(); ampMid.type = 'peaking'; ampMid.frequency.value = 800; ampMid.Q.value = 0.9;
+  const ampTreble = ctx.createBiquadFilter(); ampTreble.type = 'highshelf'; ampTreble.frequency.value = 3500;
+  const cabLow = ctx.createBiquadFilter(); cabLow.type = 'highpass'; cabLow.frequency.value = 20; cabLow.Q.value = 0.7;
+  const cabHigh = ctx.createBiquadFilter(); cabHigh.type = 'lowpass'; cabHigh.frequency.value = 20000; cabHigh.Q.value = 0.7;
+  const ampOut = ctx.createGain();
+  // 固定软削波曲线；drive 通过前置增益把信号推入饱和区，这才是真正的“过载”。
+  const ampPre = ctx.createGain();
+  const driveCurve = (amount) => {
+    const curve = new Float32Array(2048);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / (curve.length - 1)) * 2 - 1;
+      curve[i] = amount <= 0 ? x : Math.tanh(1.6 * x) / Math.tanh(1.6);
+    }
+    return curve;
+  };
+
+  // —— 调制类踏板：合唱 → 相位 → 颤音 → 延迟 ——
+  // 每个都是干湿并联：旁通时干路直通、湿路静音，切换不重建节点。
+  const chorusIn = ctx.createGain();
+  const chorusOut = ctx.createGain();
+  const chorusDry = ctx.createGain();
+  const chorusWet = ctx.createGain();
+  const chorusDelayA = ctx.createDelay(0.08);
+  const chorusDelayB = ctx.createDelay(0.08);
+  const chorusDepthA = ctx.createGain();
+  const chorusDepthB = ctx.createGain();
+  const chorusLfo = ctx.createOscillator();
+  chorusLfo.type = 'sine';
+  chorusDelayA.delayTime.value = 0.013;
+  chorusDelayB.delayTime.value = 0.021;
+  chorusLfo.connect(chorusDepthA).connect(chorusDelayA.delayTime);
+  chorusLfo.connect(chorusDepthB).connect(chorusDelayB.delayTime);
+  chorusIn.connect(chorusDry).connect(chorusOut);
+  chorusIn.connect(chorusDelayA).connect(chorusWet);
+  chorusIn.connect(chorusDelayB).connect(chorusWet);
+  chorusWet.connect(chorusOut);
+  chorusLfo.start();
+
+  const phaserIn = ctx.createGain();
+  const phaserOut = ctx.createGain();
+  const phaserDry = ctx.createGain();
+  const phaserWet = ctx.createGain();
+  const phaserStages = [0, 1, 2, 3].map((index) => {
+    const node = ctx.createBiquadFilter();
+    node.type = 'allpass';
+    node.frequency.value = 320 * (index + 1);
+    node.Q.value = 0.7;
+    return node;
+  });
+  const phaserLfo = ctx.createOscillator();
+  phaserLfo.type = 'sine';
+  const phaserDepth = ctx.createGain();
+  phaserLfo.connect(phaserDepth);
+  for (const stage of phaserStages) phaserDepth.connect(stage.frequency);
+  phaserLfo.start();
+  phaserIn.connect(phaserDry).connect(phaserOut);
+  phaserIn.connect(phaserStages[0]);
+  for (let i = 0; i < phaserStages.length - 1; i += 1) phaserStages[i].connect(phaserStages[i + 1]);
+  phaserStages[phaserStages.length - 1].connect(phaserWet).connect(phaserOut);
+
+  const tremoloIn = ctx.createGain();
+  const tremoloOut = ctx.createGain();
+  const tremoloGain = ctx.createGain();
+  const tremoloLfo = ctx.createOscillator();
+  tremoloLfo.type = 'sine';
+  const tremoloDepth = ctx.createGain();
+  tremoloLfo.connect(tremoloDepth).connect(tremoloGain.gain);
+  tremoloIn.connect(tremoloGain).connect(tremoloOut);
+  tremoloLfo.start();
+
+  const delayIn = ctx.createGain();
+  const delayOut = ctx.createGain();
+  const delayDry = ctx.createGain();
+  const delayWet = ctx.createGain();
+  const delayNode = ctx.createDelay(1.3);
+  const delayFeedback = ctx.createGain();
+  const delayTone = ctx.createBiquadFilter();
+  delayTone.type = 'lowpass';
+  delayTone.frequency.value = 4200;
+  delayNode.connect(delayTone).connect(delayFeedback).connect(delayNode);
+  delayNode.connect(delayWet).connect(delayOut);
+  delayIn.connect(delayDry).connect(delayOut);
+  delayIn.connect(delayNode);
+
+  const applyModPedals = (p) => {
+    chorusDry.gain.value = p.chorus.on ? Math.max(0, 1 - p.chorus.mix * 0.5) : 1;
+    chorusWet.gain.value = p.chorus.on ? p.chorus.mix : 0;
+    chorusLfo.frequency.value = p.chorus.rate;
+    const chorusSwing = 0.0004 + p.chorus.depth * 0.004;
+    chorusDepthA.gain.value = chorusSwing;
+    chorusDepthB.gain.value = -chorusSwing;
+    phaserDry.gain.value = p.phaser.on ? Math.max(0, 1 - p.phaser.mix * 0.5) : 1;
+    phaserWet.gain.value = p.phaser.on ? p.phaser.mix : 0;
+    phaserLfo.frequency.value = p.phaser.rate;
+    phaserDepth.gain.value = p.phaser.on ? 120 + p.phaser.depth * 1500 : 0;
+    tremoloDepth.gain.value = p.tremolo.on ? p.tremolo.depth * 0.5 : 0;
+    tremoloGain.gain.value = p.tremolo.on ? 1 - p.tremolo.depth * 0.5 : 1;
+    tremoloLfo.frequency.value = p.tremolo.rate;
+    delayDry.gain.value = p.delay.on ? Math.max(0, 1 - p.delay.mix * 0.4) : 1;
+    delayWet.gain.value = p.delay.on ? p.delay.mix : 0;
+    delayNode.delayTime.value = p.delay.time;
+    delayFeedback.gain.value = p.delay.on ? p.delay.feedback : 0;
+  };
+
+  const fader = ctx.createGain();
+  fader.gain.value = Math.max(0.0001, Math.min(1, Number.isFinite(track.gain) ? track.gain : 0.72));
+
+  const panner = ctx.createStereoPanner();
+  panner.pan.value = Math.max(-1, Math.min(1, Number.isFinite(track.pan) ? track.pan : 0));
+
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.smoothingTimeConstant = 0.6;
+
+  const send = ctx.createGain();
+  send.gain.value = mix.send;
+
+  input.connect(eqNodes[0]);
+  for (let i = 0; i < EQ_SLOTS - 1; i++) eqNodes[i].connect(eqNodes[i + 1]);
+  const eqOut = eqNodes[EQ_SLOTS - 1];
+  eqOut.connect(comp);
+  comp.connect(makeup);
+  makeup.connect(wet);
+  wet.connect(compMix);
+  eqOut.connect(dry);
+  dry.connect(compMix);
+  compMix.connect(ampPre); ampPre.connect(shaper); shaper.connect(ampBass); ampBass.connect(ampMid); ampMid.connect(ampTreble);
+  ampTreble.connect(cabLow); cabLow.connect(cabHigh); cabHigh.connect(ampOut);
+  ampOut.connect(chorusIn); chorusOut.connect(phaserIn); phaserOut.connect(tremoloIn); tremoloIn.connect(tremoloGain);
+  tremoloOut.connect(delayIn); delayOut.connect(fader);
+  fader.connect(panner);
+  panner.connect(analyser);
+  analyser.connect(master);
+  analyser.connect(send);
+  send.connect(reverbInput);
+
+  const applyAmp = (amp) => {
+    const on = amp.on === true;
+    shaper.curve = driveCurve(on ? amp.drive : 0);
+    ampPre.gain.value = on ? 1 + amp.drive * 22 : 1;
+    ampBass.gain.value = on ? amp.bass : 0;
+    ampMid.gain.value = on ? amp.mid : 0;
+    ampTreble.gain.value = on ? amp.treble : 0;
+    if (!on || amp.cab === 'direct') { cabLow.frequency.value = 20; cabHigh.frequency.value = 20000; }
+    else if (amp.cab === 'closed') { cabLow.frequency.value = 95; cabHigh.frequency.value = 3900; }
+    else { cabLow.frequency.value = 75; cabHigh.frequency.value = 5400; }
+    // 过载会大幅抬高小信号；按 drive 做固定补偿，避免换预设时音量跳变
+    ampOut.gain.value = Math.max(0, Math.min(1.6, on ? (amp.level * 1.6) / Math.max(1, 1 + amp.drive * 22) : 1));
+  };
+  applyModPedals(pedals);
+  const channel = {
+    input,
+    output: panner,
+    analyser,
+    mix,
+    eqNodes, comp, fader, panner, send, shaper, ampBass, ampMid, ampTreble, cabLow, cabHigh, ampOut,
+    compressorMode: compressor.mode,
+    /** 鼓件输入：鼓组轨道按部件取总线，其它轨道回落到轨道输入。 */
+    pieceInput(pieceId) {
+      const bus = drumBuses.get(pieceId);
+      return bus ? bus.gain : null;
+    },
+    /** 播放中修改推子／EQ／静音时直接更新参数，不重建节点、不断音。 */
+    applyTrack(nextTrack) {
+      const next = normalizeMix(nextTrack.mix);
+      const bands = next.bypassEq ? [] : next.eq;
+      for (let i = 0; i < EQ_SLOTS; i++) {
+        const node = eqNodes[i];
+        const band = bands[i];
+        if (!band || band.enabled === false) { node.type = 'peaking'; node.frequency.value = 1000; node.Q.value = 1; node.gain.value = 0; continue; }
+        // 自定义类型名 → Web Audio 的 BiquadFilterNode 类型
+        node.type = { bell: 'peaking', lowcut: 'highpass', highcut: 'lowpass', notch: 'notch', lowshelf: 'lowshelf', highshelf: 'highshelf' }[band.type] || 'peaking';
+        node.frequency.value = Math.max(20, Math.min(20000, band.freq));
+        node.Q.value = band.type === 'bell' || band.type === 'notch' ? Math.max(0.1, Math.min(18, band.q)) : 0.7;
+        node.gain.value = ['lowcut', 'highcut', 'notch'].includes(band.type) ? 0 : Math.max(-24, Math.min(24, band.gain));
+      }
+      compressor.setMix(next);
+      makeup.gain.value = 10 ** ((next.compMakeup || 0) / 20);
+      const wetAmount = Math.max(0, Math.min(1, next.compMix ?? 1));
+      wet.gain.value = wetAmount;
+      dry.gain.value = 1 - wetAmount;
+      const nextPedals = normalizePedals(nextTrack.pedals);
+      compressor.setGate?.(nextPedals.gate);
+      applyAmp(nextPedals.amp);
+      applyDrums(nextTrack.drums);
+      applyModPedals(nextPedals);
+      fader.gain.value = Math.max(0.0001, Math.min(1, Number.isFinite(nextTrack.gain) ? nextTrack.gain : 0.72));
+      panner.pan.value = Math.max(-1, Math.min(1, Number.isFinite(nextTrack.pan) ? nextTrack.pan : 0));
+      send.gain.value = next.send;
+      const audible = includeMuted || (!nextTrack.mute && (!solo || nextTrack.solo));
+      input.gain.value = audible ? 1 : 0;
+      channel.mix = next;
+      return audible;
+    },
+    dispose() {
+      for (const osc of [chorusLfo, phaserLfo, tremoloLfo]) { try { osc.stop(); } catch {} }
+      for (const bus of drumBuses.values()) { for (const node of [bus.gain, bus.pan, bus.low, bus.mid, bus.high]) { try { node.disconnect(); } catch {} } }
+      for (const node of [input, ...eqNodes, comp, makeup, wet, dry, compMix, ampPre, shaper, ampBass, ampMid, ampTreble, cabLow, cabHigh, ampOut, chorusIn, chorusOut, chorusDry, chorusWet, chorusDelayA, chorusDelayB, chorusDepthA, chorusDepthB, phaserIn, phaserOut, phaserDry, phaserWet, ...phaserStages, phaserDepth, tremoloIn, tremoloOut, tremoloGain, tremoloDepth, delayIn, delayOut, delayDry, delayWet, delayNode, delayFeedback, delayTone, fader, panner, analyser, send]) {
+        try { node.disconnect(); } catch {}
+      }
+    }
+  };
+  channel.applyTrack(track);
+  return channel;
+}
+
+/**
+ * 建立整个工程的混音图。
+ * @returns {{master: GainNode, channels: Map<string, object>, reverb: object, dispose: ()=>void}}
+ */
+export function buildMixGraph(ctx, project, { includeMuted = false, limiter: withLimiter = true } = {}) {
+  const masterGain = ctx.createGain();
+  const masterLevel = Number.isFinite(project.masterGain) ? project.masterGain : DEFAULT_MASTER_GAIN;
+  masterGain.gain.value = Math.max(0.0001, Math.min(1.5, masterLevel));
+
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6;
+  limiter.knee.value = 3;
+  limiter.ratio.value = 8;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.14;
+
+  const masterAnalyser = ctx.createAnalyser();
+  masterAnalyser.fftSize = 512;
+  masterAnalyser.smoothingTimeConstant = 0.55;
+
+  if (withLimiter) {
+    masterGain.connect(limiter);
+    limiter.connect(masterAnalyser);
+  } else {
+    masterGain.connect(masterAnalyser);
+  }
+  masterAnalyser.connect(ctx.destination);
+
+  const reverb = createReverbBus(ctx, masterGain, normalizeReverb(project.reverb));
+
+  const channels = new Map();
+  const solo = project.tracks.some((track) => track.solo);
+  for (const track of project.tracks) {
+    channels.set(track.id, createChannel(ctx, track, {
+      master: masterGain, reverbInput: reverb.input, solo, includeMuted
+    }));
+  }
+
+  return {
+    master: masterGain,
+    channels,
+    reverb,
+    masterAnalyser,
+    compressorMode: [...channels.values()][0]?.compressorMode || 'none',
+    /** 输入节点；鼓组可按部件取总线；未知轨道回退到总线，避免丢音。 */
+    inputFor(trackId, pieceId) {
+      const channel = channels.get(trackId);
+      if (!channel) return masterGain;
+      if (pieceId) return channel.pieceInput(pieceId) || channel.input;
+      return channel.input;
+    },
+    /** 工程变化时刷新所有通道参数（含静音／独奏与总线音量）。 */
+    update(nextProject) {
+      const nextSolo = nextProject.tracks.some((track) => track.solo);
+      for (const track of nextProject.tracks) {
+        const channel = channels.get(track.id);
+        if (!channel) continue;
+        channel.applyTrack(track);
+        const audible = includeMuted || (!track.mute && (!nextSolo || track.solo));
+        channel.input.gain.value = audible ? 1 : 0;
+      }
+      const level = Number.isFinite(nextProject.masterGain) ? nextProject.masterGain : DEFAULT_MASTER_GAIN;
+      masterGain.gain.value = Math.max(0.0001, Math.min(1.5, level));
+    },
+    dispose() {
+      for (const channel of channels.values()) channel.dispose();
+      reverb.dispose();
+      for (const node of [masterGain, limiter, masterAnalyser]) {
+        try { node.disconnect(); } catch {}
+      }
+    }
+  };
+}
+
+/** 把自动化曲线排到音频参数上：起点取值 + 逐点线性斜坡。
+ *  realtime 与离线渲染调用同一个函数，保证试听与导出听到的是同一条曲线。 */
+export function scheduleAutomation(graph, project, { startBeat = 0, startTime = 0, secondsPerBeat = 0.5, endBeat = Infinity } = {}) {
+  if (!(secondsPerBeat > 0)) return 0;
+  let scheduled = 0;
+  for (const track of project.tracks) {
+    const channel = graph.channels.get(track.id);
+    if (!channel || !track.automation) continue;
+    for (const [param, points] of Object.entries(track.automation)) {
+      if (!Array.isArray(points) || !points.length) continue;
+      const target = param === 'volume' ? channel.fader.gain
+        : param === 'pan' ? channel.panner.pan
+        : param === 'send' ? channel.send.gain
+        : null;
+      if (!target) continue;
+      const sorted = [...points].sort((a, b) => a.beat - b.beat);
+      if (typeof target.cancelScheduledValues === 'function') target.cancelScheduledValues(startTime);
+      const startValue = valueAtBeat(sorted, startBeat);
+      if (typeof target.setValueAtTime === 'function') target.setValueAtTime(startValue, startTime);
+      for (const point of sorted) {
+        if (point.beat <= startBeat || point.beat > endBeat) continue;
+        const time = startTime + (point.beat - startBeat) * secondsPerBeat;
+        if (typeof target.linearRampToValueAtTime === 'function') target.linearRampToValueAtTime(point.value, time);
+        scheduled++;
+      }
+    }
+  }
+  return scheduled;
+}
+
+function valueAtBeat(points, beat) {
+  if (beat <= points[0].beat) return points[0].value;
+  const last = points[points.length - 1];
+  if (beat >= last.beat) return last.value;
+  for (let i = 1; i < points.length; i++) {
+    if (beat <= points[i].beat) {
+      const previous = points[i - 1];
+      const span = points[i].beat - previous.beat;
+      if (span <= 0) return points[i].value;
+      return previous.value + (points[i].value - previous.value) * ((beat - previous.beat) / span);
+    }
+  }
+  return last.value;
+}
+
+/** 从 AnalyserNode 读一个 0..1 的电平（RMS 近似，带对数压缩便于观察）。 */
+export function meterValue(analyser) {
+  if (!analyser) return 0;
+  const data = new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(data);
+  let sum = 0;
+  for (let i = 0; i < data.length; i++) {
+    const centered = (data[i] - 128) / 128;
+    sum += centered * centered;
+  }
+  const rms = Math.sqrt(sum / data.length);
+  // -60 dB..0 dB 映射到 0..1
+  const db = 20 * Math.log10(Math.max(1e-5, rms));
+  return Math.max(0, Math.min(1, (db + 60) / 60));
+}

@@ -1,0 +1,64 @@
+// Isolated real-renderer acceptance check; no user projects, devices or settings are touched.
+const {app,BrowserWindow,ipcMain}=require('electron');
+const fs=require('node:fs');const path=require('node:path');const os=require('node:os');
+const root=path.resolve(__dirname,'..');
+const output=path.join(os.tmpdir(),'kithara-refinement-026.json');
+const {registerFontScheme,installFontProtocol}=require('../electron/font-protocol.cjs');
+registerFontScheme();app.disableHardwareAcceleration();app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
+let saved=null;const errors=[];
+app.whenReady().then(async()=>{
+ installFontProtocol();
+ ipcMain.handle('project:recovery',()=>({ok:true}));
+ ipcMain.handle('project:autosave',(_e,p)=>{saved=p;return {ok:true};});
+ ipcMain.handle('ai:settings',()=>({ok:true,model:'',hasKey:false}));
+ ipcMain.handle('font:list',()=>({ok:true,fonts:[],missing:[]}));
+ ipcMain.on('project:dirty',()=>{});
+ const win=new BrowserWindow({show:true,width:1240,height:840,title:'Kithara QA',webPreferences:{preload:path.join(root,'electron/preload.cjs'),contextIsolation:true,nodeIntegration:false}});
+ win.webContents.on('console-message',e=>{if(e.level==='error'||e.level===3)errors.push(e.message);});
+ win.webContents.on('render-process-gone',(_e,d)=>errors.push(JSON.stringify(d)));
+ await win.loadFile(path.join(root,'index.html'));
+ const run=code=>win.webContents.executeJavaScript(code,true);
+ const assert=(ok,msg)=>{if(!ok)throw new Error(msg);};
+ try{
+  const result=await run(`(async()=>{
+   const assert=(ok,msg)=>{if(!ok)throw new Error(msg);};
+   const wait=ms=>new Promise(r=>setTimeout(r,ms));
+   assert(document.querySelector('.brand').textContent.includes('KITHARA'),'old brand');
+   for(let i=0;i<40&&!document.getElementById('track-add');i++)await wait(50);
+ document.getElementById('track-add').click();
+ for(let i=0;i<40&&!document.querySelector('[data-add="synth"]');i++)await wait(50);
+ document.querySelector('[data-add="synth"]').click();await wait(300);
+ document.getElementById('open-synth').click();await wait(250);
+   assert(document.querySelectorAll('.synth-module').length===5,'workshop not connected');
+   const oscillator=document.querySelector('[data-synth-node="OSC1"][data-synth-key="level"]');oscillator.value='0';oscillator.dispatchEvent(new Event('change',{bubbles:true}));
+   assert(document.querySelector('[data-synth-node="OSC1"][data-synth-key="level"]').value==='0','zero parameter lost');
+   const cutoff=document.querySelector('[data-synth-node="FILTER1"][data-synth-key="frequency"]');
+   const knob=cutoff.closest('.parameter-control').querySelector('.knob');knob.focus();knob.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}));
+   assert(Number(document.querySelector('[data-synth-node="FILTER1"][data-synth-key="frequency"]').value)>3000,'rotary key did not edit');
+   document.querySelector('[data-synth-preset="pluck"]').click();
+   assert(document.querySelector('[data-synth-node="ENV1"][data-synth-key="attack"]').value==='0.003','preset did not load');
+   document.getElementById('synth-audition').click();await wait(350);
+   document.getElementById('modal-close').click();
+   document.getElementById('toggle-mixer').click();
+   const send=document.querySelector('[data-mix="send"]');assert(send.type==='number'&&send.closest('.parameter-control'),'send is still a slider');
+   document.querySelector('[data-pedals]').click();await wait(200);document.querySelector('[data-pedal-detail="comp"]').click();
+   assert(document.querySelectorAll('.comp-fields .parameter-knob').length===7,'compressor rotary missing');
+   const mix=document.getElementById('comp-mix');mix.value='0';mix.dispatchEvent(new Event('change',{bubbles:true}));assert(document.getElementById('comp-mix').value==='0','dry mix zero reset');
+   document.getElementById('modal-close').click();document.getElementById('open-reverb').click();
+   document.getElementById('reverb-preset').value='hall';document.getElementById('reverb-preset').dispatchEvent(new Event('change',{bubbles:true}));
+   assert(document.getElementById('reverb-seconds').value==='4.5','reverb preset is dead');
+   document.getElementById('modal-close').click();document.getElementById('close-mixer').click();
+   await wait(1200);const play=document.getElementById('play');play.dispatchEvent(new MouseEvent('pointerover',{bubbles:true}));await wait(400);
+   const hint=document.getElementById('tool-hint');assert(hint&&hint.textContent.includes('空格'),'hover hint not in status bar');
+   const hintBox=hint.getBoundingClientRect();assert(hintBox.left>=0&&hintBox.right<=innerWidth+1,'hint outside viewport');
+   play.dispatchEvent(new MouseEvent('pointerout',{bubbles:true,relatedTarget:document.body}));
+   assert(!hint.textContent,'hint did not clear');
+   const meter=document.querySelector('.transport-field.meter').getBoundingClientRect();assert(meter.width===0||meter.width>=34,'meter squashed');
+   await wait(800);
+   return {workshop:true,rotary:true,zeroValues:true,reverbPreset:true,contextHelp:true,tooltipFits:true,brand:true,trackCount:document.querySelectorAll('.track-row').length};
+  })()`);
+  assert(saved?.tracks?.some(t=>t.synth?.schema==='kithara.synth'),'synth not persisted by actual recovery payload');
+  assert(!errors.length,'renderer errors: '+errors.join(';'));
+  const report={ok:true,result,errors,synthSaved:true};fs.writeFileSync(output,JSON.stringify(report,null,2));win.setTitle('Kithara QA · PASSED');console.log(JSON.stringify(report));
+ }catch(error){fs.writeFileSync(output,JSON.stringify({ok:false,error:error.stack,errors},null,2));win.setTitle('Kithara QA · FAILED');}
+});

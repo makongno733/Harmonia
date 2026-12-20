@@ -1,0 +1,516 @@
+// HARMONIA 原创像素艺术资产库（全部采用 crispEdges 逐像素绘制，无外部依赖）
+// 包含：
+// 1. BOSS 风格启发但属于 Harmonia 原创工业设计的单块效果器像素图标、脚踏垫、接口与信号连线
+// 2. 左侧乐器音轨槽专属像素乐器插画（按具体 MIDI 乐器类型精准匹配）
+
+/**
+ * 单块效果器主题配置：外壳主色、高光色、暗部色、指示灯色、机身型号编号、像素徽标 SVG。
+ * 视觉上各自拥有鲜明辨识度，同时保持整体专业工作室调性。
+ */
+export const PEDAL_THEMES = Object.freeze({
+  gate: {
+    code: 'HG-1',
+    name: 'GATE',
+    cn: '降噪门',
+    body: '#3b434f',
+    bodyLight: '#566171',
+    bodyDark: '#232830',
+    deck: '#1c2028',
+    accent: '#94b8d8',
+    led: '#5cd6ff',
+    badge: `
+      <rect x="2" y="2" width="2" height="10" fill="#94b8d8"/>
+      <rect x="20" y="2" width="2" height="10" fill="#94b8d8"/>
+      <rect x="4" y="3" width="16" height="1" fill="#566171"/>
+      <rect x="6" y="6" width="2" height="4" fill="#5cd6ff"/>
+      <rect x="9" y="4" width="2" height="6" fill="#94b8d8"/>
+      <rect x="12" y="7" width="2" height="3" fill="#5cd6ff"/>
+      <rect x="15" y="9" width="3" height="1" fill="#566171"/>
+      <rect x="4" y="10" width="16" height="1" fill="#232830"/>
+    `
+  },
+  comp: {
+    code: 'HC-2',
+    name: 'COMP',
+    cn: '压缩器',
+    body: '#265c96',
+    bodyLight: '#3e81c9',
+    bodyDark: '#16385e',
+    deck: '#162438',
+    accent: '#7ec4ff',
+    led: '#47b8ff',
+    badge: `
+      <rect x="2" y="10" width="20" height="1" fill="#7ec4ff" opacity=".5"/>
+      <rect x="3" y="9" width="2" height="1" fill="#7ec4ff"/>
+      <rect x="5" y="7" width="2" height="2" fill="#7ec4ff"/>
+      <rect x="7" y="5" width="2" height="2" fill="#b3e0ff"/>
+      <rect x="9" y="4" width="4" height="2" fill="#ffffff"/>
+      <rect x="13" y="4" width="4" height="1" fill="#7ec4ff"/>
+      <rect x="17" y="3" width="4" height="1" fill="#47b8ff"/>
+      <rect x="11" y="6" width="1" height="4" fill="#47b8ff" opacity=".6"/>
+    `
+  },
+  amp: {
+    code: 'HD-3',
+    name: 'AMP',
+    cn: '失真音箱',
+    body: '#c85a17',
+    bodyLight: '#f08238',
+    bodyDark: '#7a3108',
+    deck: '#261710',
+    accent: '#ffd080',
+    led: '#ff5232',
+    badge: `
+      <rect x="2" y="2" width="20" height="10" fill="#1b110c"/>
+      <rect x="3" y="3" width="18" height="8" fill="#3a2417"/>
+      <rect x="5" y="4" width="2" height="2" fill="#f08238"/><rect x="9" y="4" width="2" height="2" fill="#f08238"/>
+      <rect x="13" y="4" width="2" height="2" fill="#f08238"/><rect x="17" y="4" width="2" height="2" fill="#f08238"/>
+      <rect x="5" y="8" width="2" height="2" fill="#c85a17"/><rect x="9" y="8" width="2" height="2" fill="#c85a17"/>
+      <rect x="13" y="8" width="2" height="2" fill="#c85a17"/><rect x="17" y="8" width="2" height="2" fill="#c85a17"/>
+      <rect x="10" y="6" width="4" height="2" fill="#ffd080"/>
+    `
+  },
+  chorus: {
+    code: 'HR-4',
+    name: 'CHORUS',
+    cn: '立体合唱',
+    body: '#177c8f',
+    bodyLight: '#2eb2c9',
+    bodyDark: '#0d4a57',
+    deck: '#11262c',
+    accent: '#8cf2ff',
+    led: '#40f0ff',
+    badge: `
+      <rect x="2" y="7" width="3" height="2" fill="#8cf2ff"/><rect x="5" y="5" width="3" height="2" fill="#8cf2ff"/>
+      <rect x="8" y="3" width="3" height="2" fill="#ffffff"/><rect x="11" y="5" width="3" height="2" fill="#8cf2ff"/>
+      <rect x="14" y="7" width="3" height="2" fill="#8cf2ff"/><rect x="17" y="5" width="3" height="2" fill="#8cf2ff"/>
+      <rect x="4" y="9" width="3" height="2" fill="#2eb2c9"/><rect x="7" y="7" width="3" height="2" fill="#2eb2c9"/>
+      <rect x="10" y="5" width="3" height="2" fill="#40f0ff"/><rect x="13" y="7" width="3" height="2" fill="#2eb2c9"/>
+      <rect x="16" y="9" width="4" height="2" fill="#2eb2c9"/>
+    `
+  },
+  phaser: {
+    code: 'HP-5',
+    name: 'PHASER',
+    cn: '全通相位',
+    body: '#1e7852',
+    bodyLight: '#36ad7b',
+    bodyDark: '#104730',
+    deck: '#11251d',
+    accent: '#8df5c3',
+    led: '#4dff9a',
+    badge: `
+      <rect x="8" y="2" width="8" height="1" fill="#8df5c3"/>
+      <rect x="6" y="3" width="2" height="2" fill="#8df5c3"/><rect x="16" y="3" width="2" height="2" fill="#8df5c3"/>
+      <rect x="5" y="5" width="2" height="4" fill="#36ad7b"/><rect x="17" y="5" width="2" height="4" fill="#36ad7b"/>
+      <rect x="9" y="5" width="6" height="4" fill="#104730"/>
+      <rect x="10" y="6" width="4" height="2" fill="#4dff9a"/>
+      <rect x="6" y="9" width="2" height="2" fill="#8df5c3"/><rect x="16" y="9" width="2" height="2" fill="#8df5c3"/>
+      <rect x="8" y="11" width="8" height="1" fill="#8df5c3"/>
+    `
+  },
+  tremolo: {
+    code: 'HT-6',
+    name: 'TREMOLO',
+    cn: '振幅颤音',
+    body: '#a67b1b',
+    bodyLight: '#d9a938',
+    bodyDark: '#63460b',
+    deck: '#251e10',
+    accent: '#ffe38a',
+    led: '#ffd24d',
+    badge: `
+      <rect x="2" y="6" width="2" height="2" fill="#ffe38a"/>
+      <rect x="5" y="4" width="2" height="6" fill="#ffd24d"/>
+      <rect x="8" y="2" width="2" height="10" fill="#ffffff"/>
+      <rect x="11" y="5" width="2" height="4" fill="#d9a938"/>
+      <rect x="14" y="3" width="2" height="8" fill="#ffd24d"/>
+      <rect x="17" y="5" width="2" height="4" fill="#d9a938"/>
+      <rect x="20" y="6" width="2" height="2" fill="#ffe38a"/>
+    `
+  },
+  delay: {
+    code: 'HE-7',
+    name: 'DELAY',
+    cn: '磁带延迟',
+    body: '#9c2d48',
+    bodyLight: '#d14b6a',
+    bodyDark: '#5e1628',
+    deck: '#261218',
+    accent: '#ff9eb5',
+    led: '#ff4f79',
+    badge: `
+      <rect x="3" y="3" width="4" height="8" fill="#ffffff"/>
+      <rect x="9" y="4" width="3" height="6" fill="#ff9eb5"/>
+      <rect x="14" y="5" width="3" height="4" fill="#d14b6a"/>
+      <rect x="19" y="6" width="2" height="2" fill="#ff4f79"/>
+    `
+  },
+  eq: {
+    code: 'HQ-8',
+    name: 'EQ',
+    cn: '参数均衡',
+    body: '#556070',
+    bodyLight: '#7b899e',
+    bodyDark: '#303742',
+    deck: '#1a1e24',
+    accent: '#e8effa',
+    led: '#f0b857',
+    badge: `
+      <rect x="3" y="2" width="2" height="10" fill="#232830"/><rect x="2" y="4" width="4" height="2" fill="#f0b857"/>
+      <rect x="9" y="2" width="2" height="10" fill="#232830"/><rect x="8" y="7" width="4" height="2" fill="#e8effa"/>
+      <rect x="15" y="2" width="2" height="10" fill="#232830"/><rect x="14" y="3" width="4" height="2" fill="#f0b857"/>
+      <rect x="20" y="2" width="2" height="10" fill="#232830"/><rect x="19" y="6" width="4" height="2" fill="#e8effa"/>
+    `
+  },
+  reverb: {
+    code: 'HV-9',
+    name: 'REVERB',
+    cn: '空间混响',
+    body: '#5b3f99',
+    bodyLight: '#8363cc',
+    bodyDark: '#352261',
+    deck: '#1c152e',
+    accent: '#cbb5ff',
+    led: '#b285ff',
+    badge: `
+      <rect x="3" y="10" width="18" height="2" fill="#cbb5ff"/>
+      <rect x="5" y="5" width="2" height="5" fill="#8363cc"/><rect x="17" y="5" width="2" height="5" fill="#8363cc"/>
+      <rect x="7" y="3" width="10" height="2" fill="#cbb5ff"/>
+      <rect x="9" y="6" width="6" height="4" fill="#352261"/>
+      <rect x="11" y="7" width="2" height="2" fill="#ffffff"/>
+    `
+  }
+});
+
+export function pedalBadgeSvg(pedalId) {
+  const theme = PEDAL_THEMES[pedalId] || PEDAL_THEMES.eq;
+  return `<svg class="stomp-badge-svg" viewBox="0 0 24 14" shape-rendering="crispEdges" aria-hidden="true">${theme.badge}</svg>`;
+}
+
+/** 像素风格 1/4 英寸单块输入/输出插头 + 编织跳线（用于效果器之间连接） */
+export function pixelPatchCableSvg(active = false) {
+  const wire = active ? '#e5a952' : '#4a5260';
+  const wireHi = active ? '#ffe2a3' : '#657082';
+  return `<svg class="stomp-cable-svg ${active ? 'active' : ''}" viewBox="0 0 28 24" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="0" y="9" width="4" height="6" fill="#8e99aa"/>
+    <rect x="1" y="10" width="2" height="2" fill="#d3dce8"/>
+    <rect x="4" y="8" width="4" height="8" fill="#232830"/>
+    <rect x="5" y="9" width="2" height="6" fill="#3b4350"/>
+    <rect x="8" y="11" width="12" height="3" fill="${wire}"/>
+    <rect x="9" y="11" width="10" height="1" fill="${wireHi}"/>
+    <rect x="20" y="8" width="4" height="8" fill="#232830"/>
+    <rect x="21" y="9" width="2" height="6" fill="#3b4350"/>
+    <rect x="24" y="9" width="4" height="6" fill="#8e99aa"/>
+    <rect x="25" y="10" width="2" height="2" fill="#d3dce8"/>
+  </svg>`;
+}
+
+/** 像素风格 BOSS 灵感单块脚踏胶垫 + 金属铰链 + 锁定旋钮螺钉 */
+export function stompFootswitchSvg(pedalId, on) {
+  const theme = PEDAL_THEMES[pedalId] || PEDAL_THEMES.eq;
+  const ledFill = on ? theme.led : '#332b2b';
+  const ledCore = on ? '#ffffff' : '#4a3d3d';
+  return `<svg class="stomp-treadle-svg" viewBox="0 0 96 42" shape-rendering="crispEdges" aria-hidden="true">
+    <!-- 顶部金属转轴与锁紧螺钉 -->
+    <rect x="2" y="0" width="92" height="4" fill="#181b21"/>
+    <rect x="6" y="1" width="84" height="2" fill="#2e3440"/>
+    <rect x="42" y="0" width="12" height="5" fill="#8e99aa"/>
+    <rect x="44" y="1" width="8" height="2" fill="#d7e0ec"/>
+    <rect x="46" y="2" width="4" height="1" fill="#444d5c"/>
+    <!-- 脚踏胶垫外框 -->
+    <rect x="4" y="5" width="88" height="35" fill="#111318"/>
+    <rect x="6" y="7" width="84" height="31" fill="#1d2129"/>
+    <!-- 橡胶防滑棱纹 -->
+    <rect x="10" y="10" width="76" height="2" fill="#292f3a"/>
+    <rect x="10" y="14" width="76" height="2" fill="#292f3a"/>
+    <rect x="10" y="18" width="76" height="2" fill="#292f3a"/>
+    <!-- Harmonia 原创脚踏铭牌凹槽 -->
+    <rect x="14" y="22" width="68" height="11" fill="#14171d"/>
+    <rect x="16" y="23" width="64" height="9" fill="${theme.bodyDark}"/>
+    <rect x="17" y="24" width="62" height="1" fill="${theme.bodyLight}" opacity=".55"/>
+    <!-- 左侧像素状态指示灯珠 -->
+    <rect x="19" y="26" width="4" height="4" fill="${ledFill}"/>
+    <rect x="20" y="27" width="2" height="2" fill="${ledCore}"/>
+    <!-- 右侧像素压花点 -->
+    <rect x="73" y="26" width="2" height="4" fill="${theme.accent}" opacity=".45"/>
+    <rect x="76" y="26" width="2" height="4" fill="${theme.accent}" opacity=".25"/>
+    <!-- 底边阴影倒角 -->
+    <rect x="6" y="37" width="84" height="2" fill="#0d0f13"/>
+  </svg>`;
+}
+
+/** 像素风格 IN / OUT 端口模块 */
+export function pixelJackTerminalSvg(kind = 'in') {
+  const isIn = kind === 'in';
+  const led = isIn ? '#5ec287' : '#e5a952';
+  return `<svg class="jack-terminal-svg" viewBox="0 0 32 48" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="2" y="2" width="28" height="44" fill="#181c22"/>
+    <rect x="3" y="3" width="26" height="42" fill="#252b35"/>
+    <rect x="4" y="4" width="24" height="2" fill="#3a4352"/>
+    <!-- 四角像素铆钉 -->
+    <rect x="5" y="6" width="2" height="2" fill="#6b7688"/>
+    <rect x="25" y="6" width="2" height="2" fill="#6b7688"/>
+    <rect x="5" y="40" width="2" height="2" fill="#6b7688"/>
+    <rect x="25" y="40" width="2" height="2" fill="#6b7688"/>
+    <!-- 指示灯 -->
+    <rect x="14" y="9" width="4" height="4" fill="${led}"/>
+    <rect x="15" y="10" width="2" height="2" fill="#ffffff"/>
+    <!-- 1/4 英寸六角螺母插孔 -->
+    <rect x="9" y="18" width="14" height="14" fill="#7c8799"/>
+    <rect x="10" y="19" width="12" height="12" fill="#b4bfcf"/>
+    <rect x="12" y="21" width="8" height="8" fill="#12151a"/>
+    <rect x="13" y="22" width="6" height="6" fill="#090b0e"/>
+    <rect x="11" y="19" width="4" height="2" fill="#eef4fc"/>
+  </svg>`;
+}
+
+// ============================================================================
+// 二、左侧乐器音轨槽专属像素乐器插画（64×28 像素画幅，直接嵌入音轨槽名称下方）
+// ============================================================================
+
+const TRACK_INSTRUMENT_SPRITES = {
+  // 原声三角钢琴：黑檀木琴身 + 掀盖支撑 + 完整黑白琴键 + 踏板
+  'grand-piano': `
+    <rect x="6" y="4" width="28" height="14" fill="#16141d"/>
+    <rect x="8" y="3" width="22" height="2" fill="#2c2738"/>
+    <rect x="10" y="5" width="18" height="3" fill="#3d354f"/>
+    <rect x="30" y="6" width="12" height="12" fill="#1b1824"/>
+    <rect x="34" y="8" width="14" height="10" fill="#231f2e"/>
+    <rect x="36" y="9" width="10" height="2" fill="#4c4361"/>
+    <rect x="12" y="2" width="10" height="3" fill="#e5a952"/>
+    <rect x="13" y="3" width="8" height="1" fill="#fff2cc"/>
+    <rect x="8" y="15" width="40" height="6" fill="#f2ede2"/>
+    <rect x="8" y="20" width="40" height="1" fill="#c9c0b1"/>
+    <rect x="11" y="15" width="2" height="3" fill="#17141c"/><rect x="15" y="15" width="2" height="3" fill="#17141c"/>
+    <rect x="21" y="15" width="2" height="3" fill="#17141c"/><rect x="25" y="15" width="2" height="3" fill="#17141c"/><rect x="29" y="15" width="2" height="3" fill="#17141c"/>
+    <rect x="35" y="15" width="2" height="3" fill="#17141c"/><rect x="39" y="15" width="2" height="3" fill="#17141c"/><rect x="43" y="15" width="2" height="3" fill="#17141c"/>
+    <rect x="10" y="21" width="3" height="6" fill="#1b1824"/><rect x="42" y="21" width="3" height="6" fill="#1b1824"/>
+    <rect x="24" y="21" width="6" height="5" fill="#2a2433"/><rect x="25" y="25" width="1" height="2" fill="#e5a952"/><rect x="28" y="25" width="1" height="2" fill="#e5a952"/>
+  `,
+  // 电钢琴 / Rhodes：复古金属顶盖 + 暖金面板 + 琴键 + 支架
+  'electric-piano': `
+    <rect x="6" y="7" width="46" height="7" fill="#3a4556"/>
+    <rect x="8" y="6" width="42" height="2" fill="#63748f"/>
+    <rect x="8" y="11" width="42" height="3" fill="#1c222b"/>
+    <rect x="11" y="12" width="3" height="1" fill="#e5a952"/><rect x="16" y="12" width="3" height="1" fill="#6da4e8"/><rect x="21" y="12" width="2" height="1" fill="#5ec287"/>
+    <rect x="8" y="14" width="42" height="5" fill="#ece8dc"/>
+    <rect x="11" y="14" width="2" height="3" fill="#181b21"/><rect x="15" y="14" width="2" height="3" fill="#181b21"/>
+    <rect x="21" y="14" width="2" height="3" fill="#181b21"/><rect x="25" y="14" width="2" height="3" fill="#181b21"/>
+    <rect x="31" y="14" width="2" height="3" fill="#181b21"/><rect x="35" y="14" width="2" height="3" fill="#181b21"/><rect x="41" y="14" width="2" height="3" fill="#181b21"/>
+    <rect x="10" y="19" width="2" height="8" fill="#8b96a8"/><rect x="46" y="19" width="2" height="8" fill="#8b96a8"/>
+    <rect x="12" y="23" width="34" height="1" fill="#525c6b"/>
+  `,
+  // 风琴 / 管风琴：胡桃木机身 + 音管阵列 + 双层手键盘
+  'organ': `
+    <rect x="10" y="2" width="40" height="11" fill="#4f3321"/>
+    <rect x="12" y="3" width="3" height="9" fill="#d9b468"/><rect x="17" y="4" width="3" height="8" fill="#ebd091"/>
+    <rect x="22" y="2" width="4" height="10" fill="#f5deaa"/><rect x="28" y="2" width="4" height="10" fill="#f5deaa"/>
+    <rect x="34" y="4" width="3" height="8" fill="#ebd091"/><rect x="39" y="3" width="3" height="9" fill="#d9b468"/><rect x="44" y="5" width="3" height="7" fill="#c79e4f"/>
+    <rect x="8" y="13" width="44" height="10" fill="#6b442b"/>
+    <rect x="11" y="15" width="38" height="3" fill="#f2ece0"/>
+    <rect x="11" y="19" width="38" height="3" fill="#dfd7c8"/>
+    <rect x="10" y="23" width="40" height="4" fill="#3d2517"/>
+  `,
+  // 指弹贝斯：横置四弦电贝斯（长琴颈、四旋钮琴头、落日渐变/钴蓝琴身、拾音器）
+  'bass': `
+    <rect x="4" y="11" width="16" height="11" fill="#2c5c8f"/>
+    <rect x="6" y="9" width="11" height="14" fill="#3a75b5"/>
+    <rect x="8" y="11" width="8" height="10" fill="#5091d6"/>
+    <rect x="11" y="13" width="3" height="6" fill="#181c24"/>
+    <rect x="16" y="13" width="2" height="6" fill="#e5a952"/>
+    <rect x="7" y="14" width="2" height="4" fill="#c7d0de"/>
+    <rect x="20" y="14" width="28" height="4" fill="#c9935b"/>
+    <rect x="20" y="15" width="28" height="1" fill="#e8e2d5" opacity=".8"/>
+    <rect x="20" y="17" width="28" height="1" fill="#e8e2d5" opacity=".7"/>
+    <rect x="26" y="14" width="1" height="4" fill="#704e2d"/><rect x="32" y="14" width="1" height="4" fill="#704e2d"/><rect x="38" y="14" width="1" height="4" fill="#704e2d"/><rect x="44" y="14" width="1" height="4" fill="#704e2d"/>
+    <rect x="48" y="12" width="9" height="6" fill="#3a75b5"/>
+    <rect x="50" y="10" width="2" height="2" fill="#d7e0ec"/><rect x="53" y="10" width="2" height="2" fill="#d7e0ec"/>
+    <rect x="50" y="18" width="2" height="2" fill="#d7e0ec"/><rect x="53" y="18" width="2" height="2" fill="#d7e0ec"/>
+  `,
+  // 民谣/古典木吉他：暖木色共鸣箱 + 音孔 + 指板琴颈
+  'acoustic-guitar': `
+    <rect x="6" y="9" width="16" height="13" fill="#a85632"/>
+    <rect x="8" y="7" width="12" height="17" fill="#cc7343"/>
+    <rect x="10" y="9" width="9" height="13" fill="#e3925d"/>
+    <rect x="13" y="13" width="5" height="5" fill="#2b1710"/>
+    <rect x="14" y="14" width="3" height="3" fill="#170c08"/>
+    <rect x="8" y="14" width="2" height="4" fill="#3d2218"/>
+    <rect x="22" y="14" width="26" height="3" fill="#593524"/>
+    <rect x="22" y="15" width="26" height="1" fill="#f5e3c6" opacity=".8"/>
+    <rect x="48" y="13" width="8" height="5" fill="#7d4329"/>
+    <rect x="49" y="11" width="2" height="2" fill="#e5c88a"/><rect x="53" y="11" width="2" height="2" fill="#e5c88a"/>
+    <rect x="49" y="18" width="2" height="2" fill="#e5c88a"/><rect x="53" y="18" width="2" height="2" fill="#e5c88a"/>
+  `,
+  // 电吉他：双缺角摇滚电吉他（烈焰红/琥珀渐变 + 白色护板 + 双拾音器）
+  'electric-guitar': `
+    <rect x="5" y="10" width="17" height="12" fill="#b83232"/>
+    <rect x="7" y="8" width="12" height="15" fill="#de4b45"/>
+    <rect x="11" y="11" width="9" height="9" fill="#f0ece4"/>
+    <rect x="13" y="13" width="2" height="5" fill="#1c2028"/><rect x="17" y="13" width="2" height="5" fill="#1c2028"/>
+    <rect x="8" y="14" width="3" height="4" fill="#c7d0de"/>
+    <rect x="22" y="14" width="26" height="3" fill="#d9b47c"/>
+    <rect x="22" y="15" width="26" height="1" fill="#ffffff" opacity=".7"/>
+    <rect x="48" y="12" width="9" height="5" fill="#b83232"/>
+    <rect x="50" y="10" width="1" height="2" fill="#d7e0ec"/><rect x="52" y="10" width="1" height="2" fill="#d7e0ec"/><rect x="54" y="10" width="1" height="2" fill="#d7e0ec"/>
+  `,
+  // 鼓组：完整像素架子鼓（红金底鼓 + 军鼓 + 双通鼓 + 吊镲 + 踩镲）
+  'drums': `
+    <rect x="6" y="7" width="13" height="2" fill="#f2c465"/>
+    <rect x="11" y="9" width="2" height="17" fill="#8e99aa"/>
+    <rect x="44" y="5" width="14" height="2" fill="#f2c465"/>
+    <rect x="50" y="7" width="2" height="19" fill="#8e99aa"/>
+    <rect x="22" y="12" width="18" height="14" fill="#b83b3b"/>
+    <rect x="24" y="14" width="14" height="10" fill="#f0e9dc"/>
+    <rect x="28" y="17" width="6" height="4" fill="#e5a952"/>
+    <rect x="29" y="18" width="4" height="2" fill="#fff2cc"/>
+    <rect x="17" y="9" width="9" height="5" fill="#d65454"/><rect x="18" y="9" width="7" height="1" fill="#f0e9dc"/>
+    <rect x="36" y="9" width="9" height="5" fill="#d65454"/><rect x="37" y="9" width="7" height="1" fill="#f0e9dc"/>
+    <rect x="13" y="17" width="8" height="4" fill="#cbd3df"/><rect x="16" y="21" width="2" height="5" fill="#8e99aa"/>
+    <rect x="41" y="17" width="8" height="6" fill="#d65454"/><rect x="42" y="17" width="6" height="1" fill="#f0e9dc"/>
+  `,
+  // 小提琴 / 弦乐：枫木提琴箱 + F孔 + 腮托 + 斜置琴弓
+  'violin': `
+    <rect x="10" y="10" width="14" height="12" fill="#9c4824"/>
+    <rect x="12" y="8" width="10" height="16" fill="#c46333"/>
+    <rect x="14" y="10" width="8" height="12" fill="#de7f47"/>
+    <rect x="11" y="13" width="3" height="6" fill="#2e1911"/>
+    <rect x="16" y="12" width="1" height="3" fill="#2e1911"/><rect x="16" y="17" width="1" height="3" fill="#2e1911"/>
+    <rect x="19" y="13" width="2" height="6" fill="#f0d7a1"/>
+    <rect x="24" y="14" width="22" height="3" fill="#2e1911"/>
+    <rect x="46" y="13" width="5" height="5" fill="#9c4824"/>
+    <rect x="48" y="11" width="2" height="2" fill="#2e1911"/><rect x="48" y="18" width="2" height="2" fill="#2e1911"/>
+    <!-- 琴弓 -->
+    <rect x="16" y="5" width="36" height="1" fill="#e8b878"/>
+    <rect x="18" y="6" width="32" height="1" fill="#f7f2e6" opacity=".85"/>
+  `,
+  // 合成器：赛博复古合成器 + 发光波形屏 + 彩色推子旋钮 + 琴键
+  'synth': `
+    <rect x="6" y="4" width="48" height="21" fill="#25303d"/>
+    <rect x="8" y="6" width="44" height="17" fill="#141b24"/>
+    <rect x="10" y="8" width="18" height="8" fill="#091217"/>
+    <rect x="12" y="13" width="2" height="1" fill="#4dffcf"/><rect x="14" y="11" width="2" height="2" fill="#4dffcf"/>
+    <rect x="16" y="9" width="2" height="2" fill="#4dffcf"/><rect x="18" y="11" width="2" height="3" fill="#4dffcf"/>
+    <rect x="20" y="13" width="2" height="1" fill="#e5a952"/><rect x="22" y="10" width="3" height="2" fill="#e5a952"/>
+    <rect x="31" y="9" width="3" height="3" fill="#e5a952"/><rect x="36" y="9" width="3" height="3" fill="#6da4e8"/><rect x="41" y="9" width="3" height="3" fill="#e06666"/><rect x="46" y="9" width="3" height="3" fill="#5ec287"/>
+    <rect x="10" y="18" width="40" height="4" fill="#e8edf5"/>
+    <rect x="13" y="18" width="2" height="2" fill="#141b24"/><rect x="17" y="18" width="2" height="2" fill="#141b24"/>
+    <rect x="23" y="18" width="2" height="2" fill="#141b24"/><rect x="27" y="18" width="2" height="2" fill="#141b24"/>
+    <rect x="33" y="18" width="2" height="2" fill="#141b24"/><rect x="39" y="18" width="2" height="2" fill="#141b24"/><rect x="45" y="18" width="2" height="2" fill="#141b24"/>
+  `,
+  // 铜管 / 小号：亮金色小号 + 活塞键 + 喇叭口
+  'trumpet': `
+    <rect x="8" y="13" width="30" height="4" fill="#d99f32"/>
+    <rect x="10" y="14" width="28" height="1" fill="#ffe49e"/>
+    <rect x="16" y="17" width="16" height="4" fill="#b57d1e"/>
+    <rect x="20" y="9" width="2" height="4" fill="#f5d58a"/><rect x="24" y="9" width="2" height="4" fill="#f5d58a"/><rect x="28" y="9" width="2" height="4" fill="#f5d58a"/>
+    <rect x="38" y="10" width="6" height="10" fill="#e5a952"/>
+    <rect x="44" y="7" width="6" height="16" fill="#f5c969"/>
+    <rect x="46" y="9" width="3" height="12" fill="#8f5d1e"/>
+    <rect x="5" y="14" width="3" height="2" fill="#c7d0de"/>
+  `,
+  // 萨克斯：金铜弯曲萨克斯 + 铃口 + 按键
+  'sax': `
+    <rect x="16" y="5" width="8" height="3" fill="#2c2f36"/>
+    <rect x="22" y="6" width="5" height="14" fill="#d99f32"/>
+    <rect x="24" y="8" width="2" height="10" fill="#ffe49e"/>
+    <rect x="24" y="18" width="14" height="5" fill="#c98e26"/>
+    <rect x="34" y="11" width="9" height="10" fill="#f0be59"/>
+    <rect x="36" y="9" width="9" height="4" fill="#ffe49e"/>
+    <rect x="37" y="10" width="7" height="2" fill="#7d4f12"/>
+    <rect x="27" y="10" width="2" height="2" fill="#fff2cc"/><rect x="27" y="14" width="2" height="2" fill="#fff2cc"/>
+  `,
+  // 长笛：银白长笛 + 音孔按键
+  'flute': `
+    <rect x="6" y="13" width="48" height="4" fill="#b8c4d4"/>
+    <rect x="6" y="13" width="48" height="1" fill="#edf3fa"/>
+    <rect x="12" y="14" width="3" height="2" fill="#3a4352"/>
+    <rect x="20" y="12" width="3" height="2" fill="#e5a952"/><rect x="25" y="12" width="3" height="2" fill="#ffffff"/>
+    <rect x="30" y="12" width="3" height="2" fill="#ffffff"/><rect x="35" y="12" width="3" height="2" fill="#ffffff"/>
+    <rect x="40" y="12" width="3" height="2" fill="#ffffff"/><rect x="45" y="12" width="3" height="2" fill="#e5a952"/>
+  `,
+  // 歌声：复古录音棚大振膜电容麦 + 防喷罩 + 声波星芒
+  'vocal': `
+    <rect x="22" y="4" width="12" height="14" fill="#cfd6e3"/>
+    <rect x="24" y="6" width="8" height="10" fill="#7e899e"/>
+    <rect x="25" y="7" width="6" height="1" fill="#f0f4fa"/><rect x="25" y="10" width="6" height="1" fill="#f0f4fa"/><rect x="25" y="13" width="6" height="1" fill="#f0f4fa"/>
+    <rect x="27" y="18" width="2" height="6" fill="#9aa4b8"/>
+    <rect x="21" y="24" width="14" height="2" fill="#cfd6e3"/>
+    <rect x="12" y="8" width="2" height="2" fill="#f5a8c8"/><rect x="15" y="12" width="2" height="2" fill="#e5a952"/>
+    <rect x="40" y="7" width="3" height="3" fill="#f5d58a"/><rect x="44" y="12" width="2" height="2" fill="#7ec4ff"/>
+  `,
+  // 采样器：4×2 彩色发光打击垫工作台
+  'sampler': `
+    <rect x="8" y="4" width="44" height="21" fill="#232a36"/>
+    <rect x="10" y="6" width="40" height="17" fill="#141820"/>
+    <rect x="13" y="8" width="7" height="5" fill="#e5a952"/><rect x="22" y="8" width="7" height="5" fill="#6da4e8"/>
+    <rect x="31" y="8" width="7" height="5" fill="#5ec287"/><rect x="40" y="8" width="7" height="5" fill="#e06666"/>
+    <rect x="13" y="15" width="7" height="5" fill="#b48be8"/><rect x="22" y="15" width="7" height="5" fill="#e5a952"/>
+    <rect x="31" y="15" width="7" height="5" fill="#6da4e8"/><rect x="40" y="15" width="7" height="5" fill="#5ec287"/>
+  `,
+  // 音频轨：双盘磁带录音机
+  'audio': `
+    <rect x="8" y="4" width="44" height="21" fill="#252c36"/>
+    <rect x="10" y="6" width="40" height="17" fill="#151920"/>
+    <rect x="15" y="8" width="10" height="10" fill="#c7d0de"/><rect x="18" y="11" width="4" height="4" fill="#151920"/>
+    <rect x="35" y="8" width="10" height="10" fill="#c7d0de"/><rect x="38" y="11" width="4" height="4" fill="#151920"/>
+    <rect x="24" y="19" width="12" height="3" fill="#e5a952"/>
+  `
+};
+
+/** 根据轨道精确解析对应的像素乐器插画 ID */
+export function trackInstrumentArtId(track, family = 'piano') {
+  if (!track) return 'grand-piano';
+  if (track.kind === 'vocal') return 'vocal';
+  if (track.kind === 'sampler') return 'sampler';
+  if (track.kind === 'audio') return 'audio';
+  if (track.synth) return 'synth';
+  if (track.instrument === 'drums') return 'drums';
+  const id = track.voice?.instrumentId || '';
+  if (id === 'grand-piano') return 'grand-piano';
+  if (id === 'electric-piano') return 'electric-piano';
+  if (id === 'drawbar-organ' || id === 'church-organ') return 'organ';
+  if (id === 'nylon-guitar' || id === 'steel-guitar') return 'acoustic-guitar';
+  if (id === 'clean-guitar' || id === 'distortion-guitar') return 'electric-guitar';
+  if (id === 'fingered-bass' || id === 'synth-bass') return 'bass';
+  if (id === 'violin' || id === 'strings') return 'violin';
+  if (id === 'trumpet' || id === 'brass-section') return 'trumpet';
+  if (id === 'alto-sax') return 'sax';
+  if (id === 'flute') return 'flute';
+  if (id === 'standard-kit') return 'drums';
+  if (id === 'square-lead' || id === 'saw-lead' || id === 'warm-pad' || id === 'polysynth') return 'synth';
+  // 兼容仅含 voice.name / program 的工程
+  const label = `${track.voice?.name || ''} ${track.name || ''}`.toLowerCase();
+  if (/电吉他|失真吉他|electric guitar|distortion/i.test(label)) return 'electric-guitar';
+  if (/吉他|guitar|nylon|steel/i.test(label)) return 'acoustic-guitar';
+  if (/贝斯|bass/i.test(label)) return 'bass';
+  if (/鼓|drum|kit|镲/i.test(label)) return 'drums';
+  if (/提琴|弦乐|violin|string|cello/i.test(label)) return 'violin';
+  if (/萨克斯|sax/i.test(label)) return 'sax';
+  if (/长笛|flute/i.test(label)) return 'flute';
+  if (/小号|铜管|trumpet|brass/i.test(label)) return 'trumpet';
+  if (/风琴|organ/i.test(label)) return 'organ';
+  if (/电钢|rhodes/i.test(label)) return 'electric-piano';
+  if (/合成|方波|锯齿|synth|lead|pad/i.test(label)) return 'synth';
+  if (/钢琴|piano|键琴/i.test(label)) return 'grand-piano';
+  // fallback by family
+  const map = {
+    piano: 'grand-piano',
+    bass: 'bass',
+    guitar: 'acoustic-guitar',
+    drums: 'drums',
+    strings: 'violin',
+    wind: 'trumpet',
+    synth: 'synth',
+    vocal: 'vocal',
+    sampler: 'sampler',
+    audio: 'audio'
+  };
+  return map[family] || 'grand-piano';
+}
+
+export function trackSlotInstrumentSvg(track, family = 'piano') {
+  const artId = trackInstrumentArtId(track, family);
+  const body = TRACK_INSTRUMENT_SPRITES[artId] || TRACK_INSTRUMENT_SPRITES['grand-piano'];
+  return `<svg class="track-slot-art-svg" data-art="${artId}" viewBox="0 0 60 28" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+}
