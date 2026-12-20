@@ -14,7 +14,13 @@ export async function buildDiffSingerSegments(project, render, context, { should
     const expression = {
       portamento: style?.portamento ?? 0.06,
       vibrato: style?.vibratoDepth ?? 0.22,
-      vibratoRate: style?.vibratoRate ?? 5.4
+      vibratoRate: style?.vibratoRate ?? 5.4,
+      autoScoop: Boolean(style?.autoScoop),
+      scoopSemis: style?.scoopSemis ?? 0,
+      scoopSec: style?.scoopSec ?? 0,
+      overshoot: style?.overshoot ?? 0,
+      fallSemis: style?.fallSemis ?? 0,
+      tensionBoost: style?.tensionBoost ?? 0
     };
     for (const clip of track.clips) {
       const pattern = track.patterns.find(item => item.id === clip.patternId);
@@ -24,10 +30,13 @@ export async function buildDiffSingerSegments(project, render, context, { should
       }).sort((a, b) => a.start - b.start);
       const phrases = [];
       for (const note of notes) {
-        let phrase = phrases.find(item => Math.abs(item.end - note.start) < 1e-5 && item.notes.length < 300 && item.end - item.start < 30);
+        let phrase = phrases.find(item => note.start - item.end >= -1e-4 && note.start - item.end <= 0.45 && item.notes.length < 280 && item.end - item.start < 28);
         if (!phrase) {
           phrase = { start: note.start, end: note.start, notes: [] };
           phrases.push(phrase);
+        } else if (note.start - phrase.end > 0.015) {
+          // OpenUtau 连贯分句：短气口（<= 0.45s）内插入 SP 休止音符，避免每个音符孤立推理产生断层
+          phrase.notes.push({ lyric: 'SP', rest: true, pitch: note.pitch, duration: note.start - phrase.end });
         }
         phrase.end = note.start + note.duration;
         phrase.notes.push(diffSingerNote(note, note.duration));

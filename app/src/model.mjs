@@ -177,7 +177,7 @@ export function validateProject(data) {
   for(const track of data.tracks) {
     addId(track.id);
     if(typeof track.name!=='string'||track.name.length>160||!INSTRUMENTS[track.instrument]||!Array.isArray(track.patterns)||!track.patterns.length||!Array.isArray(track.clips)||!/^#[0-9a-fA-F]{6}$/.test(track.color))throw new Error('轨道格式无效。');
-    if(!Number.isFinite(track.gain)||track.gain<0||track.gain>1||!Number.isFinite(track.pan)||Math.abs(track.pan)>1)throw new Error('轨道音量或声像无效。');
+    if(!Number.isFinite(track.gain)||track.gain<0||track.gain>2||!Number.isFinite(track.pan)||Math.abs(track.pan)>1)throw new Error('轨道音量或声像无效。');
     if(track.kind!==undefined&&!['midi','vocal','audio','sampler'].includes(track.kind))throw new Error('轨道类型无效。');
     if(track.kind==='sampler'){
       const sampler=track.sampler;
@@ -308,7 +308,7 @@ export function validateProject(data) {
   if(count>30000)throw new Error('工程音符数量过多。');
   if(data.soundfont!==undefined&&typeof data.soundfont!=='boolean')throw new Error('音色库开关无效。');
   if(data.soundfontTone!==undefined&&!['faithful','bright'].includes(data.soundfontTone))throw new Error('音色明亮度设置无效。');
-  if(data.masterGain!==undefined&&(!Number.isFinite(data.masterGain)||data.masterGain<0||data.masterGain>1.5))throw new Error('总线音量无效。');
+  if(data.masterGain!==undefined&&(!Number.isFinite(data.masterGain)||data.masterGain<0||data.masterGain>2))throw new Error('总线音量无效。');
   if(data.reverb!==undefined){
     if(!data.reverb||typeof data.reverb!=='object')throw new Error('混响设置无效。');
     const limits={seconds:[0.2,6],decay:[0.5,8],damping:[0,1],predelay:[0,0.12],width:[0,1],level:[0,1.5],metallic:[0,1],gate:[0,1]};

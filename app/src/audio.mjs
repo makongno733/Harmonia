@@ -3,7 +3,7 @@ import { buildDiffSingerSegments } from './vocal/diffsinger.mjs';
 import { spawnSynthVoice } from './synth.mjs';
 import { eventsForProject, clamp, programForTrack, bankForTrack } from './model.mjs';
 import { scheduleNote } from './sf2/player.mjs';
-import { buildMixGraph, meterValue, scheduleAutomation } from './mix.mjs';
+import { buildMixGraph, meterValue, masterTelemetry, scheduleAutomation } from './mix.mjs';
 import { pieceForPitch } from './drums.mjs';
 import { ensureCompressorWorklet } from './compressor.mjs';
 import { programTrim } from './soundfont.mjs';
@@ -29,44 +29,71 @@ function zunSaturationCurve(){
   return curve;
 }
 
-/** 东方 Project 标志性 ZUN号（ZUNpet）专用合成器：双锯齿+脉冲铜管核、唇音上滑起音、延迟大颤音与鼻音共振峰。 */
+/** 东方 Project 慷慨激昂版 ZUN号（SC-88 Pro ZUNpet 专用合成器）：
+ * 4 振荡器交响铜管核（双主锯齿 + 鼻音方波 + 高八度铜管辉光）、-95 cents 爆发唇音上冲、
+ * 双峰铜管号口共振峰、6.3Hz 狂浪颤音与内置交响大厅早期反射。 */
 export function spawnZunpetVoice(ctx, event, when, duration, destination) {
   const now = Math.max(when, ctx.currentTime);
   const dur = Math.max(0.06, duration);
   const freq = 440 * 2 ** (((event.pitch ?? 69) - 69) / 12);
-  const vel = Math.max(0.15, Math.min(1, event.velocity ?? 0.85));
+  const vel = Math.max(0.2, Math.min(1, event.velocity ?? 0.9));
   const bend = event.pitchBend ?? 0;
   const targetFreq = freq * 2 ** (bend / 12);
 
-  // 音色总线：鼻音共振峰 -> 铜管饱和 -> 动态低通 -> 包络增益
+  // 音色总线：双铜管共振峰 -> 非对称铜管饱和 -> 爆发号口动态低通 -> 早期厅堂反射 -> 包络增益
   const outGain = ctx.createGain();
   outGain.connect(destination);
 
+  // 交响大厅双路早期反射（让 ZUN 号一响就有东方 BOSS 战的宏大空间感）
+  const slapL = ctx.createDelay(0.12);
+  slapL.delayTime.value = 0.036;
+  const slapR = ctx.createDelay(0.12);
+  slapR.delayTime.value = 0.064;
+  const slapGain = ctx.createGain();
+  slapGain.gain.value = 0.24;
+  const slapTone = ctx.createBiquadFilter();
+  slapTone.type = 'lowpass';
+  slapTone.frequency.value = 3600;
+  outGain.connect(slapL);
+  outGain.connect(slapR);
+  slapL.connect(slapTone);
+  slapR.connect(slapTone);
+  slapTone.connect(slapGain);
+  slapGain.connect(destination);
+
   const lpf = ctx.createBiquadFilter();
   lpf.type = 'lowpass';
-  lpf.Q.value = 3.2;
-  lpf.frequency.setValueAtTime(Math.min(620, targetFreq * 1.4), now);
-  lpf.frequency.exponentialRampToValueAtTime(Math.min(6200, Math.max(2800, targetFreq * 7.5)), now + 0.032);
-  lpf.frequency.exponentialRampToValueAtTime(Math.min(4200, Math.max(2100, targetFreq * 4.8)), now + Math.min(0.22, dur));
+  lpf.Q.value = 2.9;
+  lpf.frequency.setValueAtTime(Math.min(780, targetFreq * 1.5), now);
+  lpf.frequency.exponentialRampToValueAtTime(Math.min(8600, Math.max(3800, targetFreq * 9.5)), now + 0.028);
+  lpf.frequency.exponentialRampToValueAtTime(Math.min(5400, Math.max(2600, targetFreq * 6.0)), now + Math.min(0.20, dur));
 
-  const formant = ctx.createBiquadFilter();
-  formant.type = 'peaking';
-  formant.frequency.value = 2250;
-  formant.Q.value = 2.1;
-  formant.gain.value = 6.5;
+  // SC-88 Pro Trumpet 2 双峰号口共振：1.28kHz 铜管鼻音 + 2.75kHz 穿透激昂高频
+  const formantLow = ctx.createBiquadFilter();
+  formantLow.type = 'peaking';
+  formantLow.frequency.value = 1280;
+  formantLow.Q.value = 2.2;
+  formantLow.gain.value = 5.2;
+
+  const formantHigh = ctx.createBiquadFilter();
+  formantHigh.type = 'peaking';
+  formantHigh.frequency.value = 2750;
+  formantHigh.Q.value = 1.9;
+  formantHigh.gain.value = 7.5;
 
   const shaper = ctx.createWaveShaper();
   shaper.curve = zunSaturationCurve();
   shaper.oversample = '2x';
 
   const mixBus = ctx.createGain();
-  mixBus.gain.value = 0.85;
-  mixBus.connect(formant);
-  formant.connect(shaper);
+  mixBus.gain.value = 0.96;
+  mixBus.connect(formantLow);
+  formantLow.connect(formantHigh);
+  formantHigh.connect(shaper);
   shaper.connect(lpf);
   lpf.connect(outGain);
 
-  // 三振荡器狂放铜管核
+  // 4 振荡器慷慨激昂铜管核
   const osc1 = ctx.createOscillator();
   osc1.type = 'sawtooth';
   osc1.frequency.setValueAtTime(targetFreq, now);
@@ -79,39 +106,57 @@ export function spawnZunpetVoice(ctx, event, when, duration, destination) {
   osc3.type = 'square';
   osc3.frequency.setValueAtTime(targetFreq, now);
   const g3 = ctx.createGain();
-  g3.gain.value = 0.28;
+  g3.gain.value = 0.34;
 
-  // 放荡不羁的唇音上滑（-28 cents -> 0）
-  osc1.detune.setValueAtTime(-28, now);
-  osc1.detune.linearRampToValueAtTime(0, now + 0.028);
-  osc2.detune.setValueAtTime(-17, now);
-  osc2.detune.linearRampToValueAtTime(11, now + 0.028);
-  osc3.detune.setValueAtTime(-37, now);
-  osc3.detune.linearRampToValueAtTime(-9, now + 0.028);
+  // 高八度铜管辉光层：还原神主曲中撕裂空气的英雄高音金属感
+  const osc4 = ctx.createOscillator();
+  osc4.type = 'sawtooth';
+  osc4.frequency.setValueAtTime(Math.min(12000, targetFreq * 2), now);
+  const g4 = ctx.createGain();
+  g4.gain.value = 0.19;
 
-  // 延迟狂浪 ZUN 颤音（6.1 Hz，起音 110ms 后张开到 ±26 cents）
+  // 爆发力铜管唇音上冲（-95 cents -> +12 cents 过冲 -> 锁稳音高！）
+  const rip = (osc, finalDetune) => {
+    osc.detune.setValueAtTime(-95 + finalDetune, now);
+    osc.detune.linearRampToValueAtTime(12 + finalDetune, now + 0.026);
+    osc.detune.linearRampToValueAtTime(finalDetune, now + 0.055);
+  };
+  rip(osc1, 0);
+  rip(osc2, 11);
+  rip(osc3, -9);
+  rip(osc4, 5);
+
+  // 狂浪 ZUN 延迟大颤音（6.3 Hz，95ms 后迅速张开到 ±30 cents + 铜管亮度同步颤动）
   const lfo = ctx.createOscillator();
   lfo.type = 'sine';
-  lfo.frequency.setValueAtTime(6.1, now);
+  lfo.frequency.setValueAtTime(6.3, now);
   const lfoDepth = ctx.createGain();
   lfoDepth.gain.setValueAtTime(0, now);
-  lfoDepth.gain.setValueAtTime(0, now + 0.11);
-  lfoDepth.gain.linearRampToValueAtTime(26, now + 0.34);
+  lfoDepth.gain.setValueAtTime(0, now + 0.095);
+  lfoDepth.gain.linearRampToValueAtTime(30, now + 0.28);
   lfo.connect(lfoDepth);
   lfoDepth.connect(osc1.detune);
   lfoDepth.connect(osc2.detune);
   lfoDepth.connect(osc3.detune);
+  lfoDepth.connect(osc4.detune);
 
-  // 吐音铜管气声瞬态（PFF-TAA!）
+  const lfoFilterDepth = ctx.createGain();
+  lfoFilterDepth.gain.setValueAtTime(0, now);
+  lfoFilterDepth.gain.setValueAtTime(0, now + 0.10);
+  lfoFilterDepth.gain.linearRampToValueAtTime(420, now + 0.30);
+  lfo.connect(lfoFilterDepth);
+  lfoFilterDepth.connect(lpf.frequency);
+
+  // 强吐音金属气浪瞬态（BRR-TAA!!）
   const breath = ctx.createBufferSource();
-  breath.buffer = noise(ctx, 0.05, Math.floor((event.pitch || 60) * 31));
+  breath.buffer = noise(ctx, 0.06, Math.floor((event.pitch || 60) * 31));
   const breathBp = ctx.createBiquadFilter();
   breathBp.type = 'bandpass';
-  breathBp.frequency.value = 2600;
-  breathBp.Q.value = 1.6;
+  breathBp.frequency.value = 2850;
+  breathBp.Q.value = 1.4;
   const breathGain = ctx.createGain();
-  breathGain.gain.setValueAtTime(0.22 * vel, now);
-  breathGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+  breathGain.gain.setValueAtTime(0.32 * vel, now);
+  breathGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.042);
   breath.connect(breathBp);
   breathBp.connect(breathGain);
   breathGain.connect(mixBus);
@@ -120,30 +165,32 @@ export function spawnZunpetVoice(ctx, event, when, duration, destination) {
   osc2.connect(mixBus);
   osc3.connect(g3);
   g3.connect(mixBus);
+  osc4.connect(g4);
+  g4.connect(mixBus);
 
-  // 爆发力铜管包络
-  const peak = 0.34 * vel;
-  const sustain = peak * 0.84;
-  const release = 0.14;
+  // 慷慨激昂铜管包络：猛烈起音 + 高能量饱满持续 + 厅堂自然余韵
+  const peak = 0.44 * vel;
+  const sustain = peak * 0.88;
+  const release = 0.18;
   const end = now + dur;
   outGain.gain.setValueAtTime(0.0001, now);
-  outGain.gain.linearRampToValueAtTime(peak, now + 0.014);
-  outGain.gain.exponentialRampToValueAtTime(Math.max(0.0002, sustain), now + Math.min(0.09, dur));
+  outGain.gain.linearRampToValueAtTime(peak, now + 0.011);
+  outGain.gain.exponentialRampToValueAtTime(Math.max(0.0002, sustain), now + Math.min(0.085, dur));
   outGain.gain.setValueAtTime(Math.max(0.0002, sustain), end);
   outGain.gain.exponentialRampToValueAtTime(0.0001, end + release);
 
-  const stopAt = end + release + 0.03;
-  [osc1, osc2, osc3, lfo, breath].forEach((s) => { s.start(now); s.stop(stopAt); });
+  const stopAt = end + release + 0.12;
+  [osc1, osc2, osc3, osc4, lfo, breath].forEach((s) => { s.start(now); s.stop(stopAt); });
 
-  const allNodes = [osc1, osc2, osc3, lfo, breath, g3, lfoDepth, breathBp, breathGain, mixBus, formant, shaper, lpf, outGain];
+  const allNodes = [osc1, osc2, osc3, osc4, lfo, breath, g3, g4, lfoDepth, lfoFilterDepth, breathBp, breathGain, mixBus, formantLow, formantHigh, shaper, lpf, outGain, slapL, slapR, slapTone, slapGain];
   return {
     stop() {
       const t = ctx.currentTime;
       try {
         outGain.gain.cancelScheduledValues(t);
         outGain.gain.setValueAtTime(Math.max(0.0001, outGain.gain.value), t);
-        outGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-        [osc1, osc2, osc3, lfo, breath].forEach((s) => { try { s.stop(t + 0.04); } catch {} });
+        outGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+        [osc1, osc2, osc3, osc4, lfo, breath].forEach((s) => { try { s.stop(t + 0.05); } catch {} });
       } catch {}
     },
     disconnect() {
@@ -425,6 +472,12 @@ export class AudioEngine {
     if (!this.graph || !track) return;
     const channel = this.graph.channels.get(track.id);
     if (channel) channel.applyTrack(track);
+  }
+
+  updateMasterLive(gain) {
+    if (!this.graph) return;
+    if (typeof this.graph.setMasterGain === 'function') this.graph.setMasterGain(gain);
+    else if (this.graph.master) this.graph.master.gain.value = Math.max(0, Math.min(2.0, Number(gain) || 0));
   }
 
   setProject(project) {
@@ -742,10 +795,31 @@ export class AudioEngine {
 
   /** 每轨与总线的实时电平，0..1，供混音台表头使用。 */
   levels() {
-    if (!this.graph) return { master: 0, tracks: {} };
+    if (!this.graph) return { master: 0, masterL: 0, masterR: 0, tracks: {}, stereo: {} };
     const tracks = {};
-    for (const [id, channel] of this.graph.channels) tracks[id] = meterValue(channel.analyser);
-    return { master: meterValue(this.graph.masterAnalyser), tracks };
+    const stereo = {};
+    for (const [id, channel] of this.graph.channels) {
+      const mono = meterValue(channel.analyser);
+      const l = channel.analyserL ? meterValue(channel.analyserL) : mono;
+      const r = channel.analyserR ? meterValue(channel.analyserR) : mono;
+      tracks[id] = Math.max(mono, l, r);
+      stereo[id] = { l, r };
+    }
+    const masterMono = meterValue(this.graph.masterAnalyser);
+    const masterL = this.graph.masterAnalyserL ? meterValue(this.graph.masterAnalyserL) : masterMono;
+    const masterR = this.graph.masterAnalyserR ? meterValue(this.graph.masterAnalyserR) : masterMono;
+    const telemetry = masterTelemetry(this.graph.masterAnalyserL || this.graph.masterAnalyser, this.graph.masterAnalyserR || this.graph.masterAnalyser);
+    return { master: Math.max(masterMono, masterL, masterR), masterL, masterR, tracks, stereo, telemetry, polyphony: this.voices.length };
+  }
+
+  /** 读取单轨或主总线的实时 FFT 频谱数据（0..255），供 FabFilter Pro-Q 60fps 实时频谱背景使用。 */
+  channelFft(trackId) {
+    if (!this.graph) return null;
+    const analyser = (trackId && this.graph.channels.get(trackId)?.analyser) || this.graph.masterAnalyser;
+    if (!analyser) return null;
+    const bins = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(bins);
+    return { bins, sampleRate: this.context?.sampleRate || 44100 };
   }
 
   stopPreviewVowel() {

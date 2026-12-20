@@ -150,7 +150,7 @@ export async function renderVocalClip({ voicebank, notes, patternLength, clipSta
 }
 
 /** 缓存键：声库指纹 + 段落内容。歌词、音高、时值、调音高任一变化都会失效。 */
-export const VOCAL_ENGINE_VERSION = 'openutau-psola-9';
+export const VOCAL_ENGINE_VERSION = 'openutau-psola-10';
 
 export function vocalCacheKey({ voicebank, notes, patternLength, clipLength, bpm, bankPitch, language = 'ja', style = null, sampleRate = VOCAL_SAMPLE_RATE }) {
   return JSON.stringify([

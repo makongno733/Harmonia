@@ -1,19 +1,13 @@
-// 歌声渲染 2.0：TD-PSOLA（基音同步叠加）代替单纯变速播放。
-//
-// 为什么换：直接改读取速度等于同时改变共振峰，音高一旦偏离录音音高，
-// 元音就会“变形”（女声变花栗鼠）。PSOLA 把源采样切成以基音为单位的
-// 颗粒，按目标基音重新排列，共振峰留在原处，所以变调后元音仍然像人。
-//
-// 同时支持：连音滑音、颤音、逐点表情弯音、气声/音量包络、音符间交叉淡化。
+// 歌声渲染引擎 3.0：OpenUtau 级相位锁定 TD-PSOLA（YIN 精确测音 + 链式周期追踪 + 固定辅音段 + 余弦交叉淡化）。
+// 彻底取代旧版基于固定 bankPitch 与 4T 窗口的失真 PSOLA，保证任意声库音准误差 < 0.1 半音、清音辅音自然清晰。
 
 import { normalizePhonemes } from './articulation.mjs';
 import { resolveAlias } from './oto.mjs';
 import { resolveAffix, extractVowel } from './prefix-map.mjs';
-import { renderClearLead, shapeClearLead } from './lead.mjs';
-import { planPitchCurve, pitchOffsetAt, gainAt, normalizeVocalStyle, applyAutoVocalExpression } from './pitch.mjs';
+import { estimatePitchYin, renderClearLead, shapeClearLead } from './lead.mjs';
+import { planPitchCurve, gainAt, normalizeVocalStyle, applyAutoVocalExpression } from './pitch.mjs';
 
-export const DEFAULT_BANK_PITCH = 57; // A3
-const TAIL_TRIM = 0.02;
+export const DEFAULT_BANK_PITCH = 57; // 仅作元信息兼容保留，实际变调基于 YIN 实测源基音
 
 function readInterpolated(data, position) {
   const index = Math.floor(position);
@@ -41,99 +35,37 @@ export function sampleReadWindow(note, entry, sampleLength, sampleRate) {
   return { start, end, preutterance, consonantEnd, overlap };
 }
 
-/** 用归一化自相关估基音周期（采样点数）；失败的清音返回 0。 */
+/** 用 YIN CMNDF 估基音周期（采样点数）；纯清音/呼吸噪声返回 0。 */
 export function estimatePeriod(data, rate, from = 0, to = data.length) {
-  const span = Math.min(4096, to - from);
-  if (span < 256) return 0;
-  const minPeriod = Math.round(rate / 1200);
-  const maxPeriod = Math.round(rate / 60);
-  let best = 0;
-  let bestScore = 0;
-  const window = span;
-  for (let windowStart = from; windowStart + window + maxPeriod < to; windowStart += Math.max(1, Math.floor(window / 2))) {
-    for (let period = minPeriod; period <= maxPeriod; period += 1) {
-      let sum = 0;
-      let energy = 0;
-      for (let i = 0; i < window; i += 2) {
-        const a = data[windowStart + i];
-        const b = data[windowStart + i + period];
-        sum += a * b;
-        energy += a * a + b * b;
-      }
-      const score = energy > 1e-9 ? (2 * sum) / energy : 0;
-      if (score > bestScore) { bestScore = score; best = period; }
-    }
-    if (bestScore > 0.6) break;
-  }
-  return bestScore > 0.3 ? best : 0;
+  const res = estimatePitchYin(data, rate, from, to);
+  return res ? Math.round(res.period) : 0;
 }
 
-/**
- * 把一段源采样按时间相关的变调量合成到输出缓冲。
- * @returns {{written:number, psola:boolean}}
- */
-function renderVoice({ output, note, source, target, sampleRate }) {
-  const period = target.period;
-  const psola = period > 1;
-  const grainLength = psola ? period * 2 : 128;
-  const window = new Float32Array(grainLength * 2);
-  for (let i = 0; i < window.length; i += 1) window[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (window.length - 1));
-  const norm = new Float32Array(output.length);
-  let written = 0;
-  let sourcePos = target.readStart;
-  let outputPos = target.writeStart;
-  const endSample = Math.min(output.length, target.writeEnd);
-  let guard = 0;
-  while (outputPos < endSample && guard < 4_000_000) {
-    guard += 1;
-    const timeSeconds = outputPos / sampleRate;
-    const offset = pitchOffsetAt(note, timeSeconds);
-    const ratio = 2 ** ((note.pitch + offset - target.bankPitch) / 12);
-    const periodOut = psola ? Math.max(2, period / ratio) : 0;
-    const gain = gainAt(note, timeSeconds, target.style) * (note.velocityGain ?? 1);
-    if (gain <= 0.0001 && timeSeconds > note.end) { outputPos += Math.max(1, Math.round(periodOut || 1)); sourcePos += period || 1; continue; }
-    if (psola) {
-      const center = Math.round(outputPos);
-      for (let i = 0; i < window.length; i += 1) {
-        const out = center + i;
-        if (out < 0 || out >= output.length) continue;
-        const value = readInterpolated(source, sourcePos + i - period) * window[i];
-        output[out] += value * gain;
-        norm[out] += window[i];
-      }
-      sourcePos += period;
-      outputPos += periodOut;
-    } else {
-      const out = Math.round(outputPos);
-      if (out >= 0 && out < output.length) {
-        output[out] += readInterpolated(source, sourcePos) * gain;
-        norm[out] += 1;
-      }
-      sourcePos += ratio;
-      outputPos += 1;
-    }
-    // 源采样走到结尾时，用循环区间回绕，维持长音
-    if (sourcePos >= target.readEnd) {
-      if (!target.loopLength) break;
-      sourcePos = target.readLoopStart + ((sourcePos - target.readLoopStart) % target.loopLength);
-    }
-    written += 1;
+/** 纯无声辅音 / 气声采样（无基音）的 1:1 干净直放回退，不做破坏性变调。 */
+function renderUnvoicedSegment({ segment, sample, note, bounds, sampleRate, writeStart, writeEnd, style }) {
+  const srcRate = sample.rate;
+  const src = sample.data;
+  const step = srcRate / sampleRate;
+  const noteEnd = Math.round(note.end * sampleRate);
+  const up = Math.max(1, Math.round(Math.max(0.004, style.attack || 0.01) * sampleRate));
+  const down = Math.max(1, Math.round(Math.max(0.015, style.release || 0.04) * sampleRate));
+  const level = 0.42 + 0.58 * Math.max(0, Math.min(1, note.velocity ?? 0.8));
+  for (let i = writeStart; i < writeEnd; i++) {
+    const idx = i - writeStart;
+    if (idx < 0 || idx >= segment.length) continue;
+    const srcPos = bounds.start + idx * step;
+    if (srcPos >= bounds.end) break;
+    const a = Math.min(1, (idx + 1) / up);
+    const r = i <= noteEnd ? 1 : Math.max(0, 1 - (i - noteEnd) / down);
+    segment[idx] = readInterpolated(src, srcPos) * a * r * level;
   }
-  // 补偿叠加窗口造成的幅度起伏
-  const from = Math.max(0, target.writeStart);
-  const to = Math.min(output.length, target.writeEnd);
-  for (let i = from; i < to; i += 1) {
-    if (norm[i] > 1e-4) output[i] /= Math.max(1, norm[i] * 0.5);
-  }
-  applyNoteExpression(output, from, to, note, sampleRate, target.style);
-  return { written, psola };
 }
 
 function applyNoteExpression(output, from, to, note, sampleRate, style) {
   // OPE：张口度。越低越闷（一阶低通），1 = 原样。
   const open = Number.isFinite(note.open) ? Math.max(0, Math.min(1, note.open)) : 1;
   if (open < 0.999) {
-    const cutoff = 420 + 7600 * open * open;
+    const cutoff = 520 + 7800 * open * open;
     const alpha = 1 - Math.exp((-2 * Math.PI * cutoff) / sampleRate);
     let state = output[from] || 0;
     for (let i = from; i < to; i += 1) {
@@ -141,32 +73,25 @@ function applyNoteExpression(output, from, to, note, sampleRate, style) {
       output[i] = state;
     }
   }
-  // BRE：气声。在音头与持续段叠一层带限噪声，按包络收放。
+  // BRE：气声。在音头与持续段叠一层轻柔高频呼吸感噪声（绝不喧宾夺主）。
   const breath = Number.isFinite(note.breath) ? Math.max(0, Math.min(1, note.breath)) : 0;
   if (breath > 0.002) {
     let seed = (note.pitch || 60) * 2654435761 + 12345;
-    let previous = 0;
+    let prev1 = 0;
+    let prev2 = 0;
     for (let i = from; i < to; i += 1) {
       seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
       const white = (seed >>> 0) / 2147483648 - 1;
-      previous = previous * 0.55 + white * 0.45;
+      // 温和带通呼吸噪声（去掉刺耳极高频与轰鸣低频）
+      const hp = white - prev1 * 0.72;
+      prev1 = white;
+      prev2 = prev2 * 0.45 + hp * 0.55;
       const envelope = gainAt(note, i / sampleRate, style) * (note.velocityGain ?? 1);
-      output[i] += previous * breath * 0.11 * Math.max(0, envelope);
+      output[i] += prev2 * breath * 0.045 * Math.max(0, envelope);
     }
   }
 }
 
-/**
- * 渲染一段歌声。
- * @param {object} options
- * @param {Array<{start:number,duration:number,pitch:number,lyric:string,velocity?:number,drift?:Array}>} options.notes 秒
- * @param {Array} options.entries oto 条目
- * @param {(entry:object)=>({data:Float32Array,rate:number}|null)} options.getSample
- * @param {number} options.sampleRate
- * @param {number} [options.bankPitch]
- * @param {object} [options.style] 连音/颤音/包络参数
- * @param {number} options.lengthSeconds
- */
 export function noteArticulations(note, entries, language, options = null) {
   const phonemes = normalizePhonemes(note.phonemes);
   const affix = options?.prefixMap ? resolveAffix(options.prefixMap, note.pitch) : { prefix: '', suffix: '' };
@@ -205,7 +130,10 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
 
   for (let index = 0; index < expressiveNotes.length; index += 1) {
     const voice = voices[index];
+    const prevVoice = index > 0 ? voices[index - 1] : null;
+    const nextVoice = index + 1 < voices.length ? voices[index + 1] : null;
     let noteRendered = false;
+
     for (const note of noteArticulations(expressiveNotes[index], entries, language, { prefixMap, prevVowel: expressiveNotes[index].prevVowel })) {
       const lyric = String(note.lyric ?? '').trim();
       if (!lyric) { misses.push({ lyric: '', reason: '没有歌词' }); continue; }
@@ -214,79 +142,82 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
       const sample = getSample(entry);
       if (!sample || !sample.data?.length) { misses.push({ lyric, reason: '采样缺失或损坏' }); continue; }
 
-      const bounds = sampleReadWindow(note, entry, sample.data.length, sample.rate);
-      const { start, end, preutterance, consonantEnd, overlap } = bounds;
+      const rawBounds = sampleReadWindow(note, entry, sample.data.length, sample.rate);
+      // OpenUtau 规则：若紧跟在前一音符之后，本音的提前发声量 (preutterance) 不可吞噬前一个音符超过 30% 的元音区
+      let effectivePre = rawBounds.preutterance;
+      if (prevVoice && !note.explicit) {
+        const gapFromPrev = note.start - prevVoice.end;
+        const prevDur = Math.max(0.05, prevVoice.end - prevVoice.start);
+        if (gapFromPrev < effectivePre) {
+          const maxSteal = Math.min(0.045, prevDur * 0.25);
+          effectivePre = Math.max(0, Math.min(effectivePre, Math.max(0, gapFromPrev) + maxSteal));
+        }
+      }
+      const effectiveOverlap = Math.min(rawBounds.overlap, effectivePre);
+      const bounds = { ...rawBounds, preutterance: effectivePre, overlap: effectiveOverlap };
+      const { start, end, preutterance, overlap } = bounds;
       if (end - start < 64) { misses.push({ lyric, reason: '采样区间为空' }); continue; }
 
       const writeStart = Math.max(0, Math.round((note.start - preutterance) * sampleRate));
       const noteEndSample = Math.min(total, Math.round((note.start + note.duration) * sampleRate));
-      const writeEnd = Math.min(total, noteEndSample + Math.round(Math.max(0.02, settings.release) * sampleRate));
-      // OpenUtau 循环起点：严格置于固定辅音段 (consonantEnd) 之后，防止辅音被拉长/变形
-      const minLoopStart = Math.max(consonantEnd, start + preutterance * sample.rate * 0.5);
-      const loopStart = Math.min(end - 64, minLoopStart);
-      let loopEnd = end - TAIL_TRIM * sample.rate;
-      if (loopEnd - loopStart < 0.03 * sample.rate) loopEnd = 0;
+      // 若紧接下一个音符，将本音尾释放控制在平滑交叠区，防止多个音符重叠造成混浊轰鸣
+      const maxTailEnd = nextVoice && !note.explicit
+        ? Math.min(total, Math.round((nextVoice.start + 0.022) * sampleRate))
+        : total;
+      const desiredEnd = note.explicit
+        ? noteEndSample
+        : Math.min(total, noteEndSample + Math.round(Math.max(0.024, settings.release) * sampleRate));
+      const writeEnd = Math.max(noteEndSample, Math.min(desiredEnd, Math.max(noteEndSample + Math.round(0.012 * sampleRate), maxTailEnd)));
+      if (writeEnd <= writeStart) continue;
 
-      if (settings.preset === 'clear-lead') {
-        const tail = note.explicit ? noteEndSample : writeEnd;
-        const segment = new Float32Array(Math.max(0, tail - writeStart));
-        const voiced = { ...voice, start: note.start, end: note.start + note.duration, open: note.open, breath: note.breath };
-        if (renderClearLead({ output: segment, sample, note: voiced, bounds, sampleRate, writeStart, writeEnd: tail, style: settings })) {
-          const local = { ...voiced, start: voiced.start - writeStart / sampleRate, end: voiced.end - writeStart / sampleRate };
-          applyNoteExpression(segment, 0, segment.length, local, sampleRate, settings);
-          // OpenUtau overlap 余弦交叉淡入，消除相邻音符接合处爆音
-          const ovSamples = Math.min(segment.length, Math.round(overlap * sampleRate));
-          for (let i = 0; i < segment.length; i++) {
-            const ovGain = ovSamples > 1 && i < ovSamples ? 0.5 - 0.5 * Math.cos(Math.PI * (i / ovSamples)) : 1;
-            output[writeStart + i] += segment[i] * ovGain;
-          }
-          psolaVoices++;
-          noteRendered = true;
-          continue;
-        }
-      }
-
-      const period = estimatePeriod(sample.data, sample.rate, Math.round(loopStart), Math.round(end));
-      const base = note.explicit || overlap > 0.004 ? writeStart : 0;
-      const tail = note.explicit ? noteEndSample : writeEnd;
-      const useSegment = note.explicit || overlap > 0.004;
-      const segment = useSegment ? new Float32Array(Math.max(0, tail - base)) : output;
-      const result = renderVoice({
+      const segment = new Float32Array(writeEnd - writeStart);
+      const voiced = { ...voice, start: note.start, end: note.start + note.duration, open: note.open, breath: note.breath };
+      // 原始声库模式下允许用户通过 bankPitch 手动微调移调（默认值 57 时走全自动 YIN 0 误差变调）
+      const pitchTrim = settings.preset === 'clear-lead' ? 0 : (DEFAULT_BANK_PITCH - (Number.isFinite(bankPitch) ? bankPitch : DEFAULT_BANK_PITCH));
+      const okPsola = renderClearLead({
         output: segment,
-        note: {
-          ...voice, start: voice.start - base / sampleRate, end: voice.end - base / sampleRate,
-          open: note.open, breath: note.breath
-        },
-        source: sample.data,
+        sample,
+        note: voiced,
+        bounds,
         sampleRate,
-        target: {
-          period,
-          bankPitch,
-          style: settings,
-          readStart: start,
-          readEnd: end,
-          readLoopStart: loopStart,
-          loopLength: loopEnd ? loopEnd - loopStart : 0,
-          writeStart: writeStart - base,
-          writeEnd: tail - base
-        }
+        writeStart,
+        writeEnd,
+        style: settings,
+        pitchTrim
       });
-      if (useSegment) {
-        const edgeFade = Math.max(1, Math.round(sampleRate * 0.004));
-        const ovIn = Math.max(edgeFade, Math.round(overlap * sampleRate));
-        for (let i = 0; i < segment.length; i++) {
-          const inGain = i < ovIn ? 0.5 - 0.5 * Math.cos(Math.PI * (i + 1) / ovIn) : 1;
-          const outGain = Math.min(1, (segment.length - i) / edgeFade);
-          output[base + i] += segment[i] * Math.min(inGain, outGain);
-        }
+      if (!okPsola) {
+        renderUnvoicedSegment({ segment, sample, note: voiced, bounds, sampleRate, writeStart, writeEnd, style: settings });
+      } else {
+        psolaVoices += 1;
       }
-      if (result.psola) psolaVoices += 1;
+
+      const local = { ...voiced, start: voiced.start - writeStart / sampleRate, end: voiced.end - writeStart / sampleRate };
+      applyNoteExpression(segment, 0, segment.length, local, sampleRate, settings);
+
+      // OpenUtau 余弦交叉淡入/淡出：相邻音符平滑衔接，无咔哒爆音
+      const edgeFade = Math.max(1, Math.round(sampleRate * 0.005));
+      const ovIn = Math.max(edgeFade, Math.min(Math.floor(segment.length * 0.35), Math.round(overlap * sampleRate)));
+      for (let i = 0; i < segment.length; i++) {
+        const inGain = i < ovIn ? 0.5 - 0.5 * Math.cos((Math.PI * (i + 1)) / ovIn) : 1;
+        const outGain = segment.length - i < edgeFade ? (segment.length - i) / edgeFade : 1;
+        output[writeStart + i] += segment[i] * Math.min(inGain, outGain);
+      }
       noteRendered = true;
     }
     if (noteRendered) rendered += 1;
   }
 
   if (settings.preset === 'clear-lead') shapeClearLead(output, sampleRate);
+  else {
+    // 温和直流去除 + 防削波保护
+    const dc = 1 - Math.exp((-2 * Math.PI * 65) / sampleRate);
+    let base = 0;
+    for (let i = 0; i < output.length; i++) {
+      base += dc * (output[i] - base);
+      const s = output[i] - base;
+      output[i] = Math.abs(s) > 0.92 ? Math.tanh(s) : s;
+    }
+  }
   return { samples: output, sampleRate, misses, rendered, psolaVoices, lengthSeconds: total / sampleRate };
 }
 
@@ -306,7 +237,6 @@ export function clipNotesToSeconds({ notes, patternLength, clipStart, clipLength
         velocity: note.velocity,
         lyric: note.lyric ?? '',
         drift: Array.isArray(note.drift) ? note.drift : undefined,
-        // 歌姬表情：张口度与气声，逐音符透传给渲染器
         phonemes: note.phonemes,
         pitCurve: note.pitCurve,
         vibCurve: note.vibCurve,

@@ -1,0 +1,3115 @@
+{
+  "format": "museline",
+  "version": 1,
+  "id": "b5e9ac38-f5a2-496a-a3aa-f5cdab85e381",
+  "name": "清澈人声试听 · Chiaki (OpenUtau DiffSinger)",
+  "bpm": 116,
+  "bars": 16,
+  "root": 0,
+  "scale": "major",
+  "tracks": [
+    {
+      "id": "1df973ea-4cd9-44ba-a2ef-0f79a6411a6a",
+      "name": "Chiaki · 清澈主唱 (DiffSinger)",
+      "instrument": "keys",
+      "color": "#f06292",
+      "gain": 1,
+      "pan": 0,
+      "mute": false,
+      "solo": false,
+      "locked": false,
+      "kind": "vocal",
+      "patterns": [
+        {
+          "id": "d03842dd-6991-43cd-83be-ee11b6a23e0a",
+          "name": "Pattern A",
+          "length": 64,
+          "notes": [
+            {
+              "id": "27600f1d-7bb7-4e48-b2c3-b23458f616ed",
+              "velocity": 0.72,
+              "start": 0,
+              "duration": 0.5,
+              "pitch": 64,
+              "lyric": "き"
+            },
+            {
+              "id": "c625ee50-75a2-4f3e-88aa-a510dad13f1b",
+              "velocity": 0.76,
+              "start": 0.5,
+              "duration": 0.5,
+              "pitch": 65,
+              "lyric": "み"
+            },
+            {
+              "id": "23dbd4a0-12e6-491a-8308-5d8e304c7b41",
+              "velocity": 0.8,
+              "start": 1,
+              "duration": 0.5,
+              "pitch": 67,
+              "lyric": "の"
+            },
+            {
+              "id": "5613510c-d7a6-43e6-bd69-71dc10c17256",
+              "velocity": 0.84,
+              "start": 1.5,
+              "duration": 1,
+              "pitch": 69,
+              "lyric": "こ"
+            },
+            {
+              "id": "69ec413e-65f9-40fa-8452-a505eca97c1d",
+              "velocity": 0.82,
+              "start": 2.5,
+              "duration": 2,
+              "pitch": 67,
+              "lyric": "え"
+            },
+            {
+              "id": "493eddf1-4aea-4918-8d03-610647843810",
+              "velocity": 0.74,
+              "start": 5,
+              "duration": 0.5,
+              "pitch": 64,
+              "lyric": "か"
+            },
+            {
+              "id": "5d9552f9-2cce-46f5-97f6-e63036cf44fb",
+              "velocity": 0.78,
+              "start": 5.5,
+              "duration": 0.5,
+              "pitch": 65,
+              "lyric": "ぜ"
+            },
+            {
+              "id": "ea43b0da-1c3e-4ef1-a908-3409321fdf4a",
+              "velocity": 0.82,
+              "start": 6,
+              "duration": 0.5,
+              "pitch": 67,
+              "lyric": "に"
+            },
+            {
+              "id": "b83e59a1-b3cb-4b18-ac1b-c27218571d14",
+              "velocity": 0.86,
+              "start": 6.5,
+              "duration": 1,
+              "pitch": 69,
+              "lyric": "の"
+            },
+            {
+              "id": "768399e2-60a8-4dbe-809a-1a7c47ac7a6e",
+              "velocity": 0.88,
+              "start": 7.5,
+              "duration": 2,
+              "pitch": 72,
+              "lyric": "り"
+            },
+            {
+              "id": "6b22bf84-a4c0-44f5-b21d-6240c9b85d3f",
+              "velocity": 0.84,
+              "start": 10,
+              "duration": 0.5,
+              "pitch": 71,
+              "lyric": "ゆ"
+            },
+            {
+              "id": "6ef013fa-7de4-4844-817b-c18a1310267a",
+              "velocity": 0.8,
+              "start": 10.5,
+              "duration": 0.5,
+              "pitch": 69,
+              "lyric": "め"
+            },
+            {
+              "id": "6dd78801-b68d-4fab-9438-bd80295c9152",
+              "velocity": 0.78,
+              "start": 11,
+              "duration": 0.5,
+              "pitch": 67,
+              "lyric": "の"
+            },
+            {
+              "id": "6acb7feb-b4ec-4fe4-8854-34a270f405d2",
+              "velocity": 0.76,
+              "start": 11.5,
+              "duration": 1,
+              "pitch": 65,
+              "lyric": "ま"
+            },
+            {
+              "id": "8f7c54d7-38b0-418a-aecc-7f1e54e84ecd",
+              "velocity": 0.74,
+              "start": 12.5,
+              "duration": 2.5,
+              "pitch": 64,
+              "lyric": "ち"
+            },
+            {
+              "id": "2c11f548-5056-4895-ac2c-fe7a6b41062f",
+              "velocity": 0.8,
+              "start": 16,
+              "duration": 0.5,
+              "pitch": 65,
+              "lyric": "あ"
+            },
+            {
+              "id": "bf680ad4-a2ca-4a3f-bab3-a960ab9787d2",
+              "velocity": 0.84,
+              "start": 16.5,
+              "duration": 0.5,
+              "pitch": 67,
+              "lyric": "お"
+            },
+            {
+              "id": "44a9ce16-7637-4537-94cc-d16f5706104e",
+              "velocity": 0.86,
+              "start": 17,
+              "duration": 0.5,
+              "pitch": 69,
+              "lyric": "い"
+            },
+            {
+              "id": "e22f4d66-6f8a-4367-a2b1-93c8f215be7d",
+              "velocity": 0.9,
+              "start": 17.5,
+              "duration": 1,
+              "pitch": 71,
+              "lyric": "そ"
+            },
+            {
+              "id": "95a5cc84-fddb-450e-a5b4-bdd6e37a3146",
+              "velocity": 0.92,
+              "start": 18.5,
+              "duration": 2,
+              "pitch": 72,
+              "lyric": "ら"
+            },
+            {
+              "id": "04f2d9cd-f833-410b-86d4-6b64d67b276e",
+              "velocity": 0.84,
+              "start": 21,
+              "duration": 0.5,
+              "pitch": 69,
+              "lyric": "ひ"
+            },
+            {
+              "id": "8e1799eb-19a0-41cf-9daa-ad0f812a526b",
+              "velocity": 0.86,
+              "start": 21.5,
+              "duration": 0.5,
+              "pitch": 71,
+              "lyric": "か"
+            },
+            {
+              "id": "9a93ccfc-3212-43a3-b091-ba682f5ecd21",
+              "velocity": 0.9,
+              "start": 22,
+              "duration": 0.5,
+              "pitch": 72,
+              "lyric": "り"
+            },
+            {
+              "id": "595baedf-fc48-4303-90b6-7156a8f00dd5",
+              "velocity": 0.94,
+              "start": 22.5,
+              "duration": 1,
+              "pitch": 74,
+              "lyric": "さ"
+            },
+            {
+              "id": "6f417ee1-0f04-47e6-903f-6feb3bb5ca90",
+              "velocity": 0.9,
+              "start": 23.5,
+              "duration": 2,
+              "pitch": 72,
+              "lyric": "す"
+            },
+            {
+              "id": "01e518bd-4138-47b6-b5c3-1c776343b1b3",
+              "velocity": 0.86,
+              "start": 26,
+              "duration": 0.5,
+              "pitch": 71,
+              "lyric": "と"
+            },
+            {
+              "id": "8bc768fd-a09f-4f25-a4c0-ac3bd46d40cb",
+              "velocity": 0.84,
+              "start": 26.5,
+              "duration": 0.5,
+              "pitch": 69,
+              "lyric": "き"
+            },
+            {
+              "id": "b231bf71-8383-45aa-8996-1cf8186b3bc7",
+              "velocity": 0.82,
+              "start": 27,
+              "duration": 0.5,
+              "pitch": 67,
+              "lyric": "を"
+            },
+            {
+              "id": "88ed8408-3a0e-40aa-903b-8458bc1befb6",
+              "velocity": 0.88,
+              "start": 27.5,
+              "duration": 1,
+              "pitch": 69,
+              "lyric": "こ"
+            },
+            {
+              "id": "0ed4f4c3-23b2-4ab6-a949-fd4004d26db2",
+              "velocity": 0.92,
+              "start": 28.5,
+              "duration": 2.5,
+              "pitch": 71,
+              "lyric": "え"
+            },
+            {
+              "id": "d39ca2a6-6ce6-44ba-9132-17b1f2151abd",
+              "velocity": 0.92,
+              "start": 32,
+              "duration": 0.5,
+              "pitch": 72,
+              "lyric": "う"
+            },
+            {
+              "id": "c0152ad9-d95e-4025-bc77-7b76da444207",
+              "velocity": 0.95,
+              "start": 32.5,
+              "duration": 0.5,
+              "pitch": 74,
+              "lyric": "た"
+            },
+            {
+              "id": "38b19f57-684c-4e31-b597-eb233b7ee3e9",
+              "velocity": 0.98,
+              "start": 33,
+              "duration": 0.5,
+              "pitch": 76,
+              "lyric": "え"
+            },
+            {
+              "id": "54fdedd8-3c46-4116-88fa-75cb101aafe8",
+              "velocity": 0.94,
+              "start": 33.5,
+              "duration": 1,
+              "pitch": 74,
+              "lyric": "い"
+            },
+            {
+              "id": "a8b25839-10d0-41f9-b364-df8513cdfc7e",
+              "velocity": 0.92,
+              "start": 34.5,
+              "duration": 2,
+              "pitch": 72,
+              "lyric": "ま"
+            },
+            {
+              "id": "2ba78188-4d84-4fb9-b49a-04f75daeea10",
+              "velocity": 0.88,
+              "start": 37,
+              "duration": 0.5,
+              "pitch": 71,
+              "lyric": "き"
+            },
+            {
+              "id": "6f877324-cada-4235-9d1e-b36d30b6e6b4",
+              "velocity": 0.92,
+              "start": 37.5,
+              "duration": 0.5,
+              "pitch": 72,
+              "lyric": "み"
+            },
+            {
+              "id": "4534d669-940b-42fc-a426-fbf7c510f91d",
+              "velocity": 0.95,
+              "start": 38,
+              "duration": 0.5,
+              "pitch": 74,
+              "lyric": "と"
+            },
+            {
+              "id": "08337d5a-bb2b-484c-b939-944a2e3e2656",
+              "velocity": 0.98,
+              "start": 38.5,
+              "duration": 1,
+              "pitch": 76,
+              "lyric": "あ"
+            },
+            {
+              "id": "01d54a38-b924-46e2-abc5-eb2aef52837e",
+              "velocity": 0.94,
+              "start": 39.5,
+              "duration": 2,
+              "pitch": 74,
+              "lyric": "す"
+            },
+            {
+              "id": "56dddf35-e05c-4051-9a39-1302eb8f6e4c",
+              "velocity": 0.9,
+              "start": 42,
+              "duration": 0.5,
+              "pitch": 72,
+              "lyric": "ひ"
+            },
+            {
+              "id": "4675d458-6061-4616-bf51-684fa6352e7e",
+              "velocity": 0.88,
+              "start": 42.5,
+              "duration": 0.5,
+              "pitch": 71,
+              "lyric": "び"
+            },
+            {
+              "id": "3d5ba458-ce55-44d8-a858-a8f8c0340cd4",
+              "velocity": 0.86,
+              "start": 43,
+              "duration": 0.5,
+              "pitch": 69,
+              "lyric": "き"
+            },
+            {
+              "id": "34b0b69f-4420-404d-8817-b3fe78f9fd7d",
+              "velocity": 0.84,
+              "start": 43.5,
+              "duration": 1,
+              "pitch": 67,
+              "lyric": "あ"
+            },
+            {
+              "id": "193a9a6d-9a70-46cf-8cfb-9db090bfc7a6",
+              "velocity": 0.88,
+              "start": 44.5,
+              "duration": 2.5,
+              "pitch": 69,
+              "lyric": "う"
+            },
+            {
+              "id": "bc3f3c30-a3d7-4fb3-a5b7-af5810b6ed39",
+              "velocity": 0.92,
+              "start": 48,
+              "duration": 0.5,
+              "pitch": 72,
+              "lyric": "は"
+            },
+            {
+              "id": "a8070c77-db2c-4619-9593-ba6f12107984",
+              "velocity": 0.95,
+              "start": 48.5,
+              "duration": 0.5,
+              "pitch": 74,
+              "lyric": "る"
+            },
+            {
+              "id": "8c231a16-0b61-4230-a711-e743b7f5705a",
+              "velocity": 0.98,
+              "start": 49,
+              "duration": 0.5,
+              "pitch": 76,
+              "lyric": "か"
+            },
+            {
+              "id": "bcb10012-3bc9-4fe1-8c2a-3acebdca485c",
+              "velocity": 1,
+              "start": 49.5,
+              "duration": 1,
+              "pitch": 77,
+              "lyric": "な"
+            },
+            {
+              "id": "9e8d42c7-c897-41b2-b23d-74f7e99c52e3",
+              "velocity": 0.96,
+              "start": 50.5,
+              "duration": 2,
+              "pitch": 76,
+              "lyric": "る"
+            },
+            {
+              "id": "dae3546d-e1ea-45c5-b55d-e2f449c4ac1a",
+              "velocity": 0.92,
+              "start": 53,
+              "duration": 0.5,
+              "pitch": 74,
+              "lyric": "ゆ"
+            },
+            {
+              "id": "21a9e109-c1e5-4218-bd0f-2c166c35601d",
+              "velocity": 0.9,
+              "start": 53.5,
+              "duration": 0.5,
+              "pitch": 72,
+              "lyric": "め"
+            },
+            {
+              "id": "50c035f2-e8d5-4d86-87b0-f57e3c9811bd",
+              "velocity": 0.88,
+              "start": 54,
+              "duration": 0.5,
+              "pitch": 71,
+              "lyric": "の"
+            },
+            {
+              "id": "9aee52c8-821a-4a9a-8a47-6e425d6bd6f9",
+              "velocity": 0.94,
+              "start": 54.5,
+              "duration": 1,
+              "pitch": 74,
+              "lyric": "ね"
+            },
+            {
+              "id": "941ffd2b-b203-4768-96ef-af2cb113d09a",
+              "velocity": 0.92,
+              "start": 55.5,
+              "duration": 2,
+              "pitch": 72,
+              "lyric": "へ"
+            },
+            {
+              "id": "2f5f9e5e-f0a9-40f5-8f08-b3a38ed80327",
+              "velocity": 0.88,
+              "start": 58,
+              "duration": 0.75,
+              "pitch": 69,
+              "lyric": "あ"
+            },
+            {
+              "id": "f87aa86f-e10d-4b39-869f-b594ad3aae01",
+              "velocity": 0.92,
+              "start": 58.75,
+              "duration": 0.75,
+              "pitch": 71,
+              "lyric": "い"
+            },
+            {
+              "id": "aaa79cf3-3940-48b2-a9fc-e56a723c343d",
+              "velocity": 0.95,
+              "start": 59.5,
+              "duration": 1,
+              "pitch": 72,
+              "lyric": "を"
+            },
+            {
+              "id": "e39412fe-7f18-47a8-a7cf-cc6a602cbd38",
+              "velocity": 0.96,
+              "start": 60.5,
+              "duration": 3,
+              "pitch": 72,
+              "lyric": "う"
+            },
+            {
+              "id": "89a3d122-db48-455e-a2ba-26bcd8d758d2",
+              "start": 43,
+              "pitch": 121,
+              "duration": 0.5,
+              "velocity": 0.72,
+              "lyric": "あ"
+            }
+          ]
+        }
+      ],
+      "clips": [
+        {
+          "id": "bbe237df-d7c0-4c5f-b6db-461a9d77d1a0",
+          "patternId": "d03842dd-6991-43cd-83be-ee11b6a23e0a",
+          "start": 0,
+          "length": 64
+        }
+      ],
+      "mix": {
+        "compThreshold": -18,
+        "compRatio": 3.2,
+        "compMakeup": 4.5,
+        "compMix": 1,
+        "send": 0.14,
+        "eq": [
+          {
+            "type": "lowcut",
+            "freq": 110,
+            "gain": 0,
+            "q": 0.7,
+            "enabled": true
+          },
+          {
+            "type": "bell",
+            "freq": 240,
+            "gain": -2.5,
+            "q": 1.2,
+            "enabled": true
+          },
+          {
+            "type": "bell",
+            "freq": 2900,
+            "gain": 3.8,
+            "q": 1,
+            "enabled": true
+          }
+        ]
+      },
+      "vocal": {
+        "language": "ja",
+        "engine": "diffsinger",
+        "style": {
+          "preset": "deco27",
+          "portamento": 0.032,
+          "vibratoRate": 6.1,
+          "vibratoDepth": 0.17,
+          "vibratoDelay": 0.22,
+          "attack": 0.007,
+          "release": 0.036,
+          "autoVibrato": true,
+          "autoBreath": true,
+          "autoOpen": true,
+          "autoScoop": true,
+          "scoopSemis": -2.1,
+          "scoopSec": 0.038,
+          "overshoot": 0.28,
+          "fallSemis": -0.35,
+          "tensionBoost": 2.8
+        }
+      }
+    },
+    {
+      "id": "0ae3226b-83bc-406d-8552-f471ef436ef0",
+      "name": "电钢琴 · 和声",
+      "instrument": "keys",
+      "color": "#cbd6a0",
+      "gain": 0.44,
+      "pan": 0,
+      "mute": false,
+      "solo": false,
+      "locked": false,
+      "kind": "midi",
+      "voice": {
+        "instrumentId": "electric-piano",
+        "bank": 0,
+        "program": 4,
+        "name": "电钢琴",
+        "libraryId": "core"
+      },
+      "patterns": [
+        {
+          "id": "2b34352d-582d-4687-9317-97b1d059a71d",
+          "name": "Pattern A",
+          "length": 64,
+          "notes": [
+            {
+              "id": "bcb13810-2122-4230-9ae8-87c6c196fd9e",
+              "velocity": 0.56,
+              "start": 0,
+              "duration": 3.8,
+              "pitch": 53,
+              "articulation": "sustain"
+            },
+            {
+              "id": "20b78606-a87e-4b61-aa79-f84d4745b58d",
+              "velocity": 0.56,
+              "start": 0,
+              "duration": 3.8,
+              "pitch": 57,
+              "articulation": "sustain"
+            },
+            {
+              "id": "b4672291-a7cc-42c4-8e8f-32ac1eb8487a",
+              "velocity": 0.56,
+              "start": 0,
+              "duration": 3.8,
+              "pitch": 60,
+              "articulation": "sustain"
+            },
+            {
+              "id": "dae1eb35-66e7-40df-85b0-0b3d9b1adc75",
+              "velocity": 0.56,
+              "start": 0,
+              "duration": 3.8,
+              "pitch": 64,
+              "articulation": "sustain"
+            },
+            {
+              "id": "c361fbca-857e-410c-a651-23647b397d6c",
+              "velocity": 0.56,
+              "start": 4,
+              "duration": 3.8,
+              "pitch": 55,
+              "articulation": "sustain"
+            },
+            {
+              "id": "ca771090-0bde-4b7b-8929-96e336db397b",
+              "velocity": 0.56,
+              "start": 4,
+              "duration": 3.8,
+              "pitch": 59,
+              "articulation": "sustain"
+            },
+            {
+              "id": "c1f7530f-f27f-4288-8947-1fc4d0816879",
+              "velocity": 0.56,
+              "start": 4,
+              "duration": 3.8,
+              "pitch": 62,
+              "articulation": "sustain"
+            },
+            {
+              "id": "45cee9ce-7f1f-4fce-9957-f80391ba78c1",
+              "velocity": 0.56,
+              "start": 4,
+              "duration": 3.8,
+              "pitch": 65,
+              "articulation": "sustain"
+            },
+            {
+              "id": "e8f828bf-3264-49f3-918f-2b041fd4e998",
+              "velocity": 0.56,
+              "start": 8,
+              "duration": 3.8,
+              "pitch": 52,
+              "articulation": "sustain"
+            },
+            {
+              "id": "7cd89aa6-b0c6-4365-a38a-dfc79fb555ea",
+              "velocity": 0.56,
+              "start": 8,
+              "duration": 3.8,
+              "pitch": 55,
+              "articulation": "sustain"
+            },
+            {
+              "id": "f8b87206-7e9e-4be8-a336-9d9bef639d68",
+              "velocity": 0.56,
+              "start": 8,
+              "duration": 3.8,
+              "pitch": 59,
+              "articulation": "sustain"
+            },
+            {
+              "id": "13165ea0-1079-47c4-815a-468e578c1be7",
+              "velocity": 0.56,
+              "start": 8,
+              "duration": 3.8,
+              "pitch": 62,
+              "articulation": "sustain"
+            },
+            {
+              "id": "841d7ef3-670d-4349-aea0-ae0d5c5d2021",
+              "velocity": 0.56,
+              "start": 12,
+              "duration": 3.8,
+              "pitch": 57,
+              "articulation": "sustain"
+            },
+            {
+              "id": "b35d3b84-1ff3-462b-9312-5554fc0bda8f",
+              "velocity": 0.56,
+              "start": 12,
+              "duration": 3.8,
+              "pitch": 60,
+              "articulation": "sustain"
+            },
+            {
+              "id": "7223f5ea-7400-433a-9628-a976a720305a",
+              "velocity": 0.56,
+              "start": 12,
+              "duration": 3.8,
+              "pitch": 64,
+              "articulation": "sustain"
+            },
+            {
+              "id": "7695b342-d861-47c8-a0f8-f47f09b3b85b",
+              "velocity": 0.56,
+              "start": 12,
+              "duration": 3.8,
+              "pitch": 67,
+              "articulation": "sustain"
+            },
+            {
+              "id": "724f389c-7387-4b60-909d-cd3732938012",
+              "velocity": 0.56,
+              "start": 16,
+              "duration": 3.8,
+              "pitch": 53,
+              "articulation": "sustain"
+            },
+            {
+              "id": "1911ea3c-c5ef-473f-8bed-21918a827ec2",
+              "velocity": 0.56,
+              "start": 16,
+              "duration": 3.8,
+              "pitch": 57,
+              "articulation": "sustain"
+            },
+            {
+              "id": "46ea295a-db4f-4369-8fb0-e7e845256460",
+              "velocity": 0.56,
+              "start": 16,
+              "duration": 3.8,
+              "pitch": 60,
+              "articulation": "sustain"
+            },
+            {
+              "id": "0415baad-292d-4832-a5be-96b1d4a75ce8",
+              "velocity": 0.56,
+              "start": 16,
+              "duration": 3.8,
+              "pitch": 64,
+              "articulation": "sustain"
+            },
+            {
+              "id": "ca46048a-b207-4b06-be44-81c882d812ac",
+              "velocity": 0.56,
+              "start": 20,
+              "duration": 3.8,
+              "pitch": 55,
+              "articulation": "sustain"
+            },
+            {
+              "id": "131ce8f7-591a-4984-a916-7c81d51fcffe",
+              "velocity": 0.56,
+              "start": 20,
+              "duration": 3.8,
+              "pitch": 59,
+              "articulation": "sustain"
+            },
+            {
+              "id": "3ae30fce-ed08-46ae-9186-c6cfdb8d99ff",
+              "velocity": 0.56,
+              "start": 20,
+              "duration": 3.8,
+              "pitch": 62,
+              "articulation": "sustain"
+            },
+            {
+              "id": "a4a95267-a4d6-4662-adcf-1af29cae1403",
+              "velocity": 0.56,
+              "start": 20,
+              "duration": 3.8,
+              "pitch": 65,
+              "articulation": "sustain"
+            },
+            {
+              "id": "a805916b-4049-479c-82e1-7d99c57b2b9e",
+              "velocity": 0.56,
+              "start": 24,
+              "duration": 3.8,
+              "pitch": 52,
+              "articulation": "sustain"
+            },
+            {
+              "id": "fe2448d2-1283-4726-8e47-3e0d139ef1f4",
+              "velocity": 0.56,
+              "start": 24,
+              "duration": 3.8,
+              "pitch": 55,
+              "articulation": "sustain"
+            },
+            {
+              "id": "9329d1fc-5684-4631-9c4f-dfdb1aab17f2",
+              "velocity": 0.56,
+              "start": 24,
+              "duration": 3.8,
+              "pitch": 59,
+              "articulation": "sustain"
+            },
+            {
+              "id": "78ceaacb-69b3-4d0d-a345-60a8ad882f24",
+              "velocity": 0.56,
+              "start": 24,
+              "duration": 3.8,
+              "pitch": 62,
+              "articulation": "sustain"
+            },
+            {
+              "id": "f7624424-42d0-4fe8-ac3c-e95897de1946",
+              "velocity": 0.56,
+              "start": 28,
+              "duration": 3.8,
+              "pitch": 57,
+              "articulation": "sustain"
+            },
+            {
+              "id": "f2c70da4-cb8f-4900-9d2e-26a75b9f51d6",
+              "velocity": 0.56,
+              "start": 28,
+              "duration": 3.8,
+              "pitch": 60,
+              "articulation": "sustain"
+            },
+            {
+              "id": "19952dd8-0f5c-4b67-846a-f6daef7a9403",
+              "velocity": 0.56,
+              "start": 28,
+              "duration": 3.8,
+              "pitch": 64,
+              "articulation": "sustain"
+            },
+            {
+              "id": "638ea76c-70ae-4d7e-9dab-f2592a1e6383",
+              "velocity": 0.56,
+              "start": 28,
+              "duration": 3.8,
+              "pitch": 67,
+              "articulation": "sustain"
+            },
+            {
+              "id": "8d2dc270-0779-4f00-a45f-1c179a55d3a7",
+              "velocity": 0.56,
+              "start": 32,
+              "duration": 3.8,
+              "pitch": 53,
+              "articulation": "sustain"
+            },
+            {
+              "id": "0a22630e-d376-4e85-8d9d-8f35bdf5ce66",
+              "velocity": 0.56,
+              "start": 32,
+              "duration": 3.8,
+              "pitch": 57,
+              "articulation": "sustain"
+            },
+            {
+              "id": "42383d7b-15a3-4eca-87c0-a4505b81dfd6",
+              "velocity": 0.56,
+              "start": 32,
+              "duration": 3.8,
+              "pitch": 60,
+              "articulation": "sustain"
+            },
+            {
+              "id": "89e290c3-88f1-44f0-a06d-2692da40bbf0",
+              "velocity": 0.56,
+              "start": 32,
+              "duration": 3.8,
+              "pitch": 64,
+              "articulation": "sustain"
+            },
+            {
+              "id": "2575b87d-87a8-4781-900e-f39038e17946",
+              "velocity": 0.56,
+              "start": 36,
+              "duration": 3.8,
+              "pitch": 55,
+              "articulation": "sustain"
+            },
+            {
+              "id": "c8a7e7e4-45ec-4b5c-827a-67396fbb9b38",
+              "velocity": 0.56,
+              "start": 36,
+              "duration": 3.8,
+              "pitch": 59,
+              "articulation": "sustain"
+            },
+            {
+              "id": "a7317b35-709d-476c-ae3e-d24502f9814b",
+              "velocity": 0.56,
+              "start": 36,
+              "duration": 3.8,
+              "pitch": 62,
+              "articulation": "sustain"
+            },
+            {
+              "id": "fef0ea87-aff2-42db-8820-2227340ffb13",
+              "velocity": 0.56,
+              "start": 36,
+              "duration": 3.8,
+              "pitch": 65,
+              "articulation": "sustain"
+            },
+            {
+              "id": "b5c0d664-798c-463b-95f1-dabf0e7a82be",
+              "velocity": 0.56,
+              "start": 40,
+              "duration": 3.8,
+              "pitch": 52,
+              "articulation": "sustain"
+            },
+            {
+              "id": "7698c301-f300-434d-8f09-bd019a2c7a18",
+              "velocity": 0.56,
+              "start": 40,
+              "duration": 3.8,
+              "pitch": 55,
+              "articulation": "sustain"
+            },
+            {
+              "id": "e69c318f-b1c0-44a9-b960-06ac8169dbda",
+              "velocity": 0.56,
+              "start": 40,
+              "duration": 3.8,
+              "pitch": 59,
+              "articulation": "sustain"
+            },
+            {
+              "id": "87c2f9cd-17c2-45f2-93de-550bacb45fb4",
+              "velocity": 0.56,
+              "start": 40,
+              "duration": 3.8,
+              "pitch": 62,
+              "articulation": "sustain"
+            },
+            {
+              "id": "8fa41959-bc20-43a3-8bb8-117e05284825",
+              "velocity": 0.56,
+              "start": 44,
+              "duration": 3.8,
+              "pitch": 57,
+              "articulation": "sustain"
+            },
+            {
+              "id": "568aa2c6-2899-415d-8210-124b2462d6b0",
+              "velocity": 0.56,
+              "start": 44,
+              "duration": 3.8,
+              "pitch": 60,
+              "articulation": "sustain"
+            },
+            {
+              "id": "df0c6ac5-b117-4fc3-846d-062dfa22f98e",
+              "velocity": 0.56,
+              "start": 44,
+              "duration": 3.8,
+              "pitch": 64,
+              "articulation": "sustain"
+            },
+            {
+              "id": "52ce89e8-1cae-4ca0-b4d4-c12fe80c2c0f",
+              "velocity": 0.56,
+              "start": 44,
+              "duration": 3.8,
+              "pitch": 67,
+              "articulation": "sustain"
+            },
+            {
+              "id": "ef86a396-931f-4687-8dde-44c225aefc0e",
+              "velocity": 0.56,
+              "start": 48,
+              "duration": 3.8,
+              "pitch": 53,
+              "articulation": "sustain"
+            },
+            {
+              "id": "188513c4-3b2b-4b3d-801c-ca1b9484b9bb",
+              "velocity": 0.56,
+              "start": 48,
+              "duration": 3.8,
+              "pitch": 57,
+              "articulation": "sustain"
+            },
+            {
+              "id": "cb81ccc3-eb42-4111-9b06-d262c715eb50",
+              "velocity": 0.56,
+              "start": 48,
+              "duration": 3.8,
+              "pitch": 60,
+              "articulation": "sustain"
+            },
+            {
+              "id": "461c490d-b158-4c57-b5be-169435c50d65",
+              "velocity": 0.56,
+              "start": 48,
+              "duration": 3.8,
+              "pitch": 64,
+              "articulation": "sustain"
+            },
+            {
+              "id": "7053e5b3-1ebc-47ab-853b-953b4470c38d",
+              "velocity": 0.56,
+              "start": 52,
+              "duration": 3.8,
+              "pitch": 55,
+              "articulation": "sustain"
+            },
+            {
+              "id": "f21c3f05-9890-4379-9253-c3508cbd3a48",
+              "velocity": 0.56,
+              "start": 52,
+              "duration": 3.8,
+              "pitch": 59,
+              "articulation": "sustain"
+            },
+            {
+              "id": "e141adc3-5aa3-4064-90e0-95e2e0d8ff90",
+              "velocity": 0.56,
+              "start": 52,
+              "duration": 3.8,
+              "pitch": 62,
+              "articulation": "sustain"
+            },
+            {
+              "id": "7e2f59b8-a19b-49e4-aef2-6d823c450658",
+              "velocity": 0.56,
+              "start": 52,
+              "duration": 3.8,
+              "pitch": 65,
+              "articulation": "sustain"
+            },
+            {
+              "id": "11584fae-667b-424c-a13f-95a88906f502",
+              "velocity": 0.56,
+              "start": 56,
+              "duration": 3.8,
+              "pitch": 52,
+              "articulation": "sustain"
+            },
+            {
+              "id": "f68b8ce3-5f12-464a-9698-d20d5e7fae90",
+              "velocity": 0.56,
+              "start": 56,
+              "duration": 3.8,
+              "pitch": 55,
+              "articulation": "sustain"
+            },
+            {
+              "id": "f6ca1ebc-b37f-4f91-998b-43183fb6150d",
+              "velocity": 0.56,
+              "start": 56,
+              "duration": 3.8,
+              "pitch": 59,
+              "articulation": "sustain"
+            },
+            {
+              "id": "20b4d024-22de-46b5-9532-39fa0d4ec523",
+              "velocity": 0.56,
+              "start": 56,
+              "duration": 3.8,
+              "pitch": 62,
+              "articulation": "sustain"
+            },
+            {
+              "id": "90c4da31-6378-4d3d-b57d-73c713659a4b",
+              "velocity": 0.56,
+              "start": 60,
+              "duration": 3.8,
+              "pitch": 57,
+              "articulation": "sustain"
+            },
+            {
+              "id": "10c2cbaa-54d1-4d4d-a6d0-14ca4ba8721d",
+              "velocity": 0.56,
+              "start": 60,
+              "duration": 3.8,
+              "pitch": 60,
+              "articulation": "sustain"
+            },
+            {
+              "id": "cccd63b4-8e8d-4ff9-ab12-c940ca7459d2",
+              "velocity": 0.56,
+              "start": 60,
+              "duration": 3.8,
+              "pitch": 64,
+              "articulation": "sustain"
+            },
+            {
+              "id": "cca07160-471b-4b1c-8529-454b43b10e16",
+              "velocity": 0.56,
+              "start": 60,
+              "duration": 3.8,
+              "pitch": 67,
+              "articulation": "sustain"
+            }
+          ]
+        }
+      ],
+      "clips": [
+        {
+          "id": "4c1acefd-85c5-44a6-9b52-2d6e0e4d3d66",
+          "patternId": "2b34352d-582d-4687-9317-97b1d059a71d",
+          "start": 0,
+          "length": 64
+        }
+      ]
+    },
+    {
+      "id": "87d28e4c-ca6c-475d-ac80-fb8a592e351e",
+      "name": "无品贝斯 · 融合律动",
+      "instrument": "bass",
+      "color": "#38c7b8",
+      "gain": 0.419736842105263,
+      "pan": -0.163429054054054,
+      "mute": false,
+      "solo": false,
+      "locked": false,
+      "kind": "midi",
+      "voice": {
+        "instrumentId": "fretless-bass",
+        "bank": 0,
+        "program": 35,
+        "name": "无品贝斯",
+        "libraryId": "core"
+      },
+      "patterns": [
+        {
+          "id": "1fb9260a-c469-4654-9b50-4b2863fc679b",
+          "name": "Pattern A",
+          "length": 64,
+          "notes": [
+            {
+              "id": "a23a5b01-7c36-446d-8f2f-49605163c2e6",
+              "velocity": 0.72,
+              "start": 0,
+              "duration": 1.6,
+              "pitch": 41,
+              "articulation": "slide"
+            },
+            {
+              "id": "80885c1e-a341-48e5-ab9b-8016da548132",
+              "velocity": 0.66,
+              "start": 2,
+              "duration": 1.4,
+              "pitch": 41,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "f238f441-fccd-42da-b94e-020a5797aa17",
+              "velocity": 0.72,
+              "start": 4,
+              "duration": 1.6,
+              "pitch": 43,
+              "articulation": "slide"
+            },
+            {
+              "id": "5a491b59-7578-49c8-b0b7-8289c485aa42",
+              "velocity": 0.66,
+              "start": 6,
+              "duration": 1.4,
+              "pitch": 43,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "6b2a0901-081d-4c2c-bd3d-cc62b7af979d",
+              "velocity": 0.72,
+              "start": 8,
+              "duration": 1.6,
+              "pitch": 40,
+              "articulation": "slide"
+            },
+            {
+              "id": "b7b8230f-b46d-474b-bbc7-95097eef2d4d",
+              "velocity": 0.66,
+              "start": 10,
+              "duration": 1.4,
+              "pitch": 40,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "ebca89a2-a3e8-4cf4-93c7-ff01de2e4219",
+              "velocity": 0.72,
+              "start": 12,
+              "duration": 1.6,
+              "pitch": 45,
+              "articulation": "slide"
+            },
+            {
+              "id": "cf778074-03b3-4f8c-834c-d1fd2283bfde",
+              "velocity": 0.66,
+              "start": 14,
+              "duration": 1.4,
+              "pitch": 45,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "2d20f031-f271-46f2-aaf0-3e1c12b72015",
+              "velocity": 0.72,
+              "start": 16,
+              "duration": 1.6,
+              "pitch": 41,
+              "articulation": "slide"
+            },
+            {
+              "id": "4f67586f-eb11-4b87-925f-c87afff28264",
+              "velocity": 0.66,
+              "start": 18,
+              "duration": 1.4,
+              "pitch": 41,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "41e4130d-aedb-484c-a0d9-339ed0a3dbc1",
+              "velocity": 0.72,
+              "start": 20,
+              "duration": 1.6,
+              "pitch": 43,
+              "articulation": "slide"
+            },
+            {
+              "id": "ac3719cf-fcb2-43b9-9200-bc6eb8346635",
+              "velocity": 0.66,
+              "start": 22,
+              "duration": 1.4,
+              "pitch": 43,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "32b92dcc-ef4b-4015-b40d-3f0391f4bb41",
+              "velocity": 0.72,
+              "start": 24,
+              "duration": 1.6,
+              "pitch": 40,
+              "articulation": "slide"
+            },
+            {
+              "id": "94b04d5c-abed-4dc5-b593-4dff84cf4b29",
+              "velocity": 0.66,
+              "start": 26,
+              "duration": 1.4,
+              "pitch": 40,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "abb61959-82d7-4a84-b097-d4875164f13d",
+              "velocity": 0.72,
+              "start": 28,
+              "duration": 1.6,
+              "pitch": 45,
+              "articulation": "slide"
+            },
+            {
+              "id": "0a0a9a9e-3625-474e-b76c-4927d7ce2d57",
+              "velocity": 0.66,
+              "start": 30,
+              "duration": 1.4,
+              "pitch": 45,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "5aaaf7f6-91ba-4317-8b29-075c94675895",
+              "velocity": 0.72,
+              "start": 32,
+              "duration": 1.6,
+              "pitch": 41,
+              "articulation": "slide"
+            },
+            {
+              "id": "3bbf35d7-a9f6-485c-959d-66a8436f89c9",
+              "velocity": 0.66,
+              "start": 34,
+              "duration": 1.4,
+              "pitch": 41,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "558e28a1-4f27-49db-bc72-e21059667386",
+              "velocity": 0.72,
+              "start": 36,
+              "duration": 1.6,
+              "pitch": 43,
+              "articulation": "slide"
+            },
+            {
+              "id": "9d5d205d-6c90-4773-9ba1-391e811382b4",
+              "velocity": 0.66,
+              "start": 38,
+              "duration": 1.4,
+              "pitch": 43,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "63f86229-0657-44eb-9001-3d7735846f84",
+              "velocity": 0.72,
+              "start": 40,
+              "duration": 1.6,
+              "pitch": 40,
+              "articulation": "slide"
+            },
+            {
+              "id": "69fd1ace-140c-4f12-bcf3-eb04276fce55",
+              "velocity": 0.66,
+              "start": 42,
+              "duration": 1.4,
+              "pitch": 40,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "44f0a103-ec85-4855-844b-f97bc1515ccc",
+              "velocity": 0.72,
+              "start": 44,
+              "duration": 1.6,
+              "pitch": 45,
+              "articulation": "slide"
+            },
+            {
+              "id": "0f455a79-08e1-45e6-824e-072840b60dd7",
+              "velocity": 0.66,
+              "start": 46,
+              "duration": 1.4,
+              "pitch": 45,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "0db1a37b-0b6e-4b0a-8bc9-b397683447ee",
+              "velocity": 0.72,
+              "start": 48,
+              "duration": 1.6,
+              "pitch": 41,
+              "articulation": "slide"
+            },
+            {
+              "id": "60f95032-c221-4695-a593-31352e889569",
+              "velocity": 0.66,
+              "start": 50,
+              "duration": 1.4,
+              "pitch": 41,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "2e7d2153-78f3-4820-aa20-e80f1672c115",
+              "velocity": 0.72,
+              "start": 52,
+              "duration": 1.6,
+              "pitch": 43,
+              "articulation": "slide"
+            },
+            {
+              "id": "c340b71e-64ba-4426-b052-b8e3a173cc8c",
+              "velocity": 0.66,
+              "start": 54,
+              "duration": 1.4,
+              "pitch": 43,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "8aac9909-29d3-4e9e-a1d2-556f7961a748",
+              "velocity": 0.72,
+              "start": 56,
+              "duration": 1.6,
+              "pitch": 40,
+              "articulation": "slide"
+            },
+            {
+              "id": "27184498-1485-4143-80c9-2842ba673519",
+              "velocity": 0.66,
+              "start": 58,
+              "duration": 1.4,
+              "pitch": 40,
+              "articulation": "palm-mute"
+            },
+            {
+              "id": "a24b979c-aa72-4888-bd23-8a4962614e1f",
+              "velocity": 0.72,
+              "start": 60,
+              "duration": 1.6,
+              "pitch": 45,
+              "articulation": "slide"
+            },
+            {
+              "id": "9174c02a-b975-456c-b2b3-81fe65fdfafa",
+              "velocity": 0.66,
+              "start": 62,
+              "duration": 1.4,
+              "pitch": 45,
+              "articulation": "palm-mute"
+            }
+          ]
+        }
+      ],
+      "clips": [
+        {
+          "id": "59551e33-09ca-4c54-b9d1-90355affa3cd",
+          "patternId": "1fb9260a-c469-4654-9b50-4b2863fc679b",
+          "start": 0,
+          "length": 64
+        }
+      ]
+    },
+    {
+      "id": "f022c889-2749-4817-81f0-a5e8d2445e4c",
+      "name": "融合爵士鼓组 · Fusion",
+      "instrument": "drums",
+      "color": "#c8aee2",
+      "gain": 0.46,
+      "pan": 0,
+      "mute": false,
+      "solo": false,
+      "locked": false,
+      "kind": "midi",
+      "drums": {
+        "pieces": {
+          "kick": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "snare": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "rim": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "clap": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "hat": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "openhat": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "tom": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "ride": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "crash": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "perc": {
+            "gain": 1,
+            "pan": 0,
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          }
+        }
+      },
+      "voice": {
+        "instrumentId": "fusion-kit",
+        "bank": 128,
+        "program": 32,
+        "name": "融合爵士鼓组",
+        "libraryId": "core"
+      },
+      "patterns": [
+        {
+          "id": "b060a376-eef8-4701-b4c3-32c5c374d257",
+          "name": "Pattern A",
+          "length": 64,
+          "notes": [
+            {
+              "id": "ff7d1c03-622b-49f9-afd5-e105b55d3255",
+              "velocity": 0.78,
+              "start": 0,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "5c9bde2e-f5b1-4d87-8e1d-ef5cfccd6b1f",
+              "velocity": 0.74,
+              "start": 1,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "779984be-8ce7-4950-8b64-dd5d2ff689fa",
+              "velocity": 0.42,
+              "start": 1.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "6bd66f71-e1f3-4303-8bf9-c8d13a1c58fa",
+              "velocity": 0.72,
+              "start": 2.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "38dbb644-44ae-4eed-82eb-a65ef9c67998",
+              "velocity": 0.76,
+              "start": 3,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "e15c77ae-48ee-4c75-94e0-586e31e616c9",
+              "velocity": 0.52,
+              "start": 0,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "3f477735-166a-4073-9967-401f51c9d8c1",
+              "velocity": 0.36,
+              "start": 0.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "67d3f330-2e57-4baf-b89d-03e6e6487555",
+              "velocity": 0.52,
+              "start": 1,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "693fdebf-e2fc-4bfa-aadb-79512db07b13",
+              "velocity": 0.36,
+              "start": 1.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "43382208-d060-4159-93f5-0d3d988b946d",
+              "velocity": 0.52,
+              "start": 2,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "f8fe2b7d-1f76-49cb-bd97-b66134ab924a",
+              "velocity": 0.36,
+              "start": 2.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "11dce28f-5c93-42ff-b4f8-b492d1c714d5",
+              "velocity": 0.52,
+              "start": 3,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "452dff8f-210e-442b-8e07-2120a03bb926",
+              "velocity": 0.36,
+              "start": 3.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "9cac06ed-7d3d-4898-bbaf-063943a04b6f",
+              "velocity": 0.78,
+              "start": 4,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "b8f5ed97-a757-4eed-8632-07a562cdc425",
+              "velocity": 0.74,
+              "start": 5,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "5d1d4cf8-fda3-40e2-b579-98b084528b2d",
+              "velocity": 0.42,
+              "start": 5.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "8eb6e3f9-00fb-4a2b-9c72-513361efd2f9",
+              "velocity": 0.72,
+              "start": 6.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "fdbbe2de-4943-44b1-821b-aee970d56af1",
+              "velocity": 0.76,
+              "start": 7,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "531af6c6-34c7-41ba-b27a-2f7c03c3d5ac",
+              "velocity": 0.52,
+              "start": 4,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "0642c89e-b1b3-4776-b4e5-fb510e4c2405",
+              "velocity": 0.36,
+              "start": 4.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "fa32d36c-3a26-4821-b6b3-7ea9d2d1fc7f",
+              "velocity": 0.52,
+              "start": 5,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "c00a35f4-d9fb-40d2-b34d-27f385294ddd",
+              "velocity": 0.36,
+              "start": 5.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "34057308-8728-4edc-bcd7-db0b1792ad07",
+              "velocity": 0.52,
+              "start": 6,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "eaf0ae3a-4089-458d-89ea-e8c3653c57a5",
+              "velocity": 0.36,
+              "start": 6.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "d131cc74-5f8a-4e17-9046-6a1fe733f6b1",
+              "velocity": 0.52,
+              "start": 7,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "1c5a3d58-8828-4741-9faf-876ec60f4c80",
+              "velocity": 0.36,
+              "start": 7.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "7bafc27b-0644-405e-b057-c00b4e872f14",
+              "velocity": 0.78,
+              "start": 8,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "25b31616-64a9-4f15-b10e-b1c3274d8075",
+              "velocity": 0.74,
+              "start": 9,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "d980b6d7-b3f3-4671-acf2-2e45d60f5daa",
+              "velocity": 0.42,
+              "start": 9.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "7cf9598c-3fa8-4b13-a027-96471a78688b",
+              "velocity": 0.72,
+              "start": 10.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "279d65b6-f77e-48fb-ab60-2dcd103fcce9",
+              "velocity": 0.76,
+              "start": 11,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "aff91bd8-cef7-4ca4-b81c-3deb196fc3ca",
+              "velocity": 0.52,
+              "start": 8,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "e26bce7e-394b-4283-a6da-e17951820b52",
+              "velocity": 0.36,
+              "start": 8.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "0417b70b-0192-498d-beba-7af894c86562",
+              "velocity": 0.52,
+              "start": 9,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "0a4437e9-c7a6-46e1-aeb6-3aebe87b4543",
+              "velocity": 0.36,
+              "start": 9.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "7d9fecd9-041c-4c35-b8b4-7eb73aeac1ff",
+              "velocity": 0.52,
+              "start": 10,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "98e64ee0-e9a6-47fe-9211-5002a0137973",
+              "velocity": 0.36,
+              "start": 10.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "2f05840f-6fda-45ed-87d7-62025cc7b392",
+              "velocity": 0.52,
+              "start": 11,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "893abd7f-8003-47e8-975f-2d49a6a223ea",
+              "velocity": 0.36,
+              "start": 11.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "c5bd0f5e-5c8b-419d-9588-bb1f7cb30fc4",
+              "velocity": 0.78,
+              "start": 12,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "9880f082-3679-47f6-a413-0d43f0e85a94",
+              "velocity": 0.74,
+              "start": 13,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "5296763b-d75b-4e63-9727-385a4a58833b",
+              "velocity": 0.42,
+              "start": 13.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "b10016d9-5dfb-4ffe-9fad-38f587241d6c",
+              "velocity": 0.72,
+              "start": 14.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "ae244f37-9d6e-49a6-a464-9870be3809cc",
+              "velocity": 0.76,
+              "start": 15,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "0df4a128-8842-49b8-9428-dd46190426d8",
+              "velocity": 0.52,
+              "start": 12,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "a6651c55-3c8a-4350-b9f7-04657c18f943",
+              "velocity": 0.36,
+              "start": 12.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "a3bb102e-77d1-453f-9aa6-290aee2a28b6",
+              "velocity": 0.52,
+              "start": 13,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "9680ee40-81b2-4d11-b4aa-fa66a98e5a97",
+              "velocity": 0.36,
+              "start": 13.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "45534088-b7c2-4267-9346-410a60f88b92",
+              "velocity": 0.52,
+              "start": 14,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "1b053371-02fc-4d45-9840-3f14de845a58",
+              "velocity": 0.36,
+              "start": 14.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "36419f7f-4ae8-402a-a7bc-05cd2f85629c",
+              "velocity": 0.52,
+              "start": 15,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "361ff683-b188-40fa-8e6f-d5609e0f76bf",
+              "velocity": 0.36,
+              "start": 15.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "ef866034-0f6a-4127-997d-e38df498d8e9",
+              "velocity": 0.78,
+              "start": 16,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "7e98cfe8-1669-4925-90e9-f73afe5adc49",
+              "velocity": 0.74,
+              "start": 17,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "ef395875-59da-4b1f-8d08-ffd678d27a17",
+              "velocity": 0.42,
+              "start": 17.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "dc3fad1f-ce0b-4fb8-a9bd-6b25540c8cb9",
+              "velocity": 0.72,
+              "start": 18.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "cafbd542-24f2-4ded-bbbd-a23f011b7798",
+              "velocity": 0.76,
+              "start": 19,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "c30fef5a-b889-47ff-9e1a-78d56644935c",
+              "velocity": 0.52,
+              "start": 16,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "f5c74c12-9456-4069-aa1b-131b0835e466",
+              "velocity": 0.36,
+              "start": 16.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "107329d3-fc0f-4ffe-9944-8540f4881762",
+              "velocity": 0.52,
+              "start": 17,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "8c50801d-7ef5-4ced-b7df-56ed66c0a48f",
+              "velocity": 0.36,
+              "start": 17.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "bfca2fb3-e832-491b-ab46-93db17992b75",
+              "velocity": 0.52,
+              "start": 18,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "a7c68ed8-3a20-4674-aa38-5fdcf19a8085",
+              "velocity": 0.36,
+              "start": 18.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "9bf31454-0366-4505-8cc5-4615c9520c75",
+              "velocity": 0.52,
+              "start": 19,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "3dd43d3f-77a9-411b-ab5a-cca20535971a",
+              "velocity": 0.36,
+              "start": 19.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "08a6db91-0e08-4575-bd25-8136ff525bc5",
+              "velocity": 0.78,
+              "start": 20,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "364b938b-26a8-427e-90df-4e7d8cc894c0",
+              "velocity": 0.74,
+              "start": 21,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "122a304d-9452-4351-897b-93c04d4c7d7c",
+              "velocity": 0.42,
+              "start": 21.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "c5878b82-4df5-4cfa-b8f3-1be216040035",
+              "velocity": 0.72,
+              "start": 22.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "8fba59b8-59dd-4254-8cc4-53ea18edc8cd",
+              "velocity": 0.76,
+              "start": 23,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "6bb05c75-143d-4dd1-b86d-d46c25cd2251",
+              "velocity": 0.52,
+              "start": 20,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "a1f777b6-a1aa-41aa-8ba2-778b1749eb37",
+              "velocity": 0.36,
+              "start": 20.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "92532ae2-142a-4e88-9c05-1a9cea67e678",
+              "velocity": 0.52,
+              "start": 21,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "513163e8-6c15-4b0d-83ec-abfc51f624d1",
+              "velocity": 0.36,
+              "start": 21.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "81d249a3-94cd-4bed-8e25-390d14367771",
+              "velocity": 0.52,
+              "start": 22,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "770b0c18-0bb4-4fbb-acac-292acffc7a4f",
+              "velocity": 0.36,
+              "start": 22.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "8430e1ef-d700-402d-813d-8b395cb761cc",
+              "velocity": 0.52,
+              "start": 23,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "99df8271-0bcb-4bd0-81dc-0da41e9478d1",
+              "velocity": 0.36,
+              "start": 23.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "89290e3c-809d-4d62-990b-390d31ca094a",
+              "velocity": 0.78,
+              "start": 24,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "8309c824-3c6b-496b-873a-26351580d129",
+              "velocity": 0.74,
+              "start": 25,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "81c8ddf9-2ef2-46e4-91f2-3a321ecf4bb8",
+              "velocity": 0.42,
+              "start": 25.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "66fd831e-0896-44a5-b1bd-efa18fa47dd3",
+              "velocity": 0.72,
+              "start": 26.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "666e6208-bfd2-4ccd-bae5-45359ac84582",
+              "velocity": 0.76,
+              "start": 27,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "2d499c81-1550-4466-a580-d2d51be70d78",
+              "velocity": 0.52,
+              "start": 24,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "fc902443-b947-48f5-8c4f-6c2e974ec7c0",
+              "velocity": 0.36,
+              "start": 24.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "dd5dfeab-1d5c-44cb-b4e9-ce983d128c05",
+              "velocity": 0.52,
+              "start": 25,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "c2e36220-cbcf-4068-88bb-15ff8458f61d",
+              "velocity": 0.36,
+              "start": 25.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "7b168341-60e5-4e59-93e1-c54a45111bce",
+              "velocity": 0.52,
+              "start": 26,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "47c08130-7a5a-4e72-8108-9a0054132d8b",
+              "velocity": 0.36,
+              "start": 26.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "0af6feb9-67a5-4771-b79d-8e633239c5d9",
+              "velocity": 0.52,
+              "start": 27,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "1ad2ce5b-6a07-46cc-9fda-8f1a3995cf86",
+              "velocity": 0.36,
+              "start": 27.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "bac072a3-a7b7-49b9-8ff7-3f516e91e3be",
+              "velocity": 0.78,
+              "start": 28,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "4a39be7c-1e95-43c5-825d-ac73cc26c8e0",
+              "velocity": 0.74,
+              "start": 29,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "5dcac051-20e9-44f5-852a-f4090dc2a8f9",
+              "velocity": 0.42,
+              "start": 29.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "15b3d424-71b3-459b-ab2f-75f17e975a76",
+              "velocity": 0.72,
+              "start": 30.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "77fd8439-36ea-4c33-9fa7-6adc69f933f7",
+              "velocity": 0.76,
+              "start": 31,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "12b53ae6-8558-40a0-95d6-76dd51a21ebf",
+              "velocity": 0.52,
+              "start": 28,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "4894b59b-d074-4b89-aa37-9447b5622828",
+              "velocity": 0.36,
+              "start": 28.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "06600e4c-4014-4245-b96e-a631f995fea0",
+              "velocity": 0.52,
+              "start": 29,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "9854ef2c-cf85-4bf6-891b-caeb7a2e323d",
+              "velocity": 0.36,
+              "start": 29.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "4f4b5026-707d-47c5-9b33-01cc3b065800",
+              "velocity": 0.52,
+              "start": 30,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "e1e39aad-80cb-45eb-b510-665864f62592",
+              "velocity": 0.36,
+              "start": 30.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "b994a0cd-1df2-4f51-a4de-4de34ea3fb66",
+              "velocity": 0.52,
+              "start": 31,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "9aa77918-d3fd-49f2-a674-58a6420a7a00",
+              "velocity": 0.36,
+              "start": 31.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "e24ec1b2-abfc-4650-a495-d847209d6f1b",
+              "velocity": 0.78,
+              "start": 32,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "7d73aae8-4d01-494f-81a7-768555efcb88",
+              "velocity": 0.74,
+              "start": 33,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "9472d620-ec3b-4e12-ae9a-a4ee2238a9b9",
+              "velocity": 0.42,
+              "start": 33.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "f78d756e-1b3d-4af1-a00d-dc051d609696",
+              "velocity": 0.72,
+              "start": 34.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "96cbf4c8-904c-4e66-8bcc-846ae8f4d30c",
+              "velocity": 0.76,
+              "start": 35,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "b3680fe5-9e35-4d7d-b101-4e000221cc23",
+              "velocity": 0.52,
+              "start": 32,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "35827273-1df1-49a7-9633-e4b08f7d9a9c",
+              "velocity": 0.36,
+              "start": 32.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "1cbec6de-e2bc-47d4-ade9-d44190215d3e",
+              "velocity": 0.52,
+              "start": 33,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "5d188272-b5d2-4b76-8ca4-24827a5de062",
+              "velocity": 0.36,
+              "start": 33.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "b6c02847-cbe8-468a-a3a9-a6985ff90f0b",
+              "velocity": 0.52,
+              "start": 34,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "68ce40d9-85bf-4954-962c-0c236d454d22",
+              "velocity": 0.36,
+              "start": 34.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "c30e4414-6310-45ea-8bd2-58e07f52658e",
+              "velocity": 0.52,
+              "start": 35,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "d2293df6-8c52-4f27-be55-89b46f05bd8b",
+              "velocity": 0.36,
+              "start": 35.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "4430160f-86ef-4a1b-ba27-185e26c9766c",
+              "velocity": 0.78,
+              "start": 36,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "844dcc7f-c989-4431-8da7-5aa6cc385488",
+              "velocity": 0.74,
+              "start": 37,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "4f51db96-27fd-41e8-b880-d2867b7501a4",
+              "velocity": 0.42,
+              "start": 37.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "b67c54bb-2151-4e21-9fd9-da35fe6f1249",
+              "velocity": 0.72,
+              "start": 38.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "97d7b29f-dc63-493e-b38a-1a73ea5dd299",
+              "velocity": 0.76,
+              "start": 39,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "a3885278-72d5-4d72-9dd8-f8c6118c6740",
+              "velocity": 0.52,
+              "start": 36,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "33dd4d1a-9801-4e01-b65e-75d8e1aacae9",
+              "velocity": 0.36,
+              "start": 36.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "574464bd-1b21-4e27-ba34-781f415467f6",
+              "velocity": 0.52,
+              "start": 37,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "8559cd12-21f0-489b-953e-81ff3cecd44f",
+              "velocity": 0.36,
+              "start": 37.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "4f7d22a3-6854-4986-ae54-783208df84d3",
+              "velocity": 0.52,
+              "start": 38,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "dd63d22d-a997-4450-85a3-a5b8e688bc77",
+              "velocity": 0.36,
+              "start": 38.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "ccf1c7c4-0e59-4b30-a638-0c8ecccaa87a",
+              "velocity": 0.52,
+              "start": 39,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "fd832ae7-3aa8-4560-98f3-e9d425070fbe",
+              "velocity": 0.36,
+              "start": 39.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "bc6e3556-bfc4-478b-ad8c-daa8b5350252",
+              "velocity": 0.78,
+              "start": 40,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "a3efbf3f-e31f-4d2e-b890-b8b7de67fab0",
+              "velocity": 0.74,
+              "start": 41,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "8f5d13f7-2862-4502-8ad4-44c866fa5432",
+              "velocity": 0.42,
+              "start": 41.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "9aa55113-cf8e-4610-9394-3b4c2acaee6d",
+              "velocity": 0.72,
+              "start": 42.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "9a44a8a1-5f82-444e-98b2-d9017ddcb7b9",
+              "velocity": 0.76,
+              "start": 43,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "5951bd1f-4655-407d-97a4-aae515529e60",
+              "velocity": 0.52,
+              "start": 40,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "6935f43e-5c17-432f-a68e-75f683812d0a",
+              "velocity": 0.36,
+              "start": 40.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "7faafb90-2f1d-4827-b667-1ec0864c68dd",
+              "velocity": 0.52,
+              "start": 41,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "776c77a6-2287-4991-bf4c-6610e37ad5da",
+              "velocity": 0.36,
+              "start": 41.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "b89962e7-ddc7-4318-ae6c-230ff31ee390",
+              "velocity": 0.52,
+              "start": 42,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "dcb6fb0f-30fd-41ac-85b5-484beda4a8f0",
+              "velocity": 0.36,
+              "start": 42.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "62280de1-d7dd-4afa-9038-d4b018a096c1",
+              "velocity": 0.52,
+              "start": 43,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "cd6b086a-689c-4559-8b4a-f0325812e647",
+              "velocity": 0.36,
+              "start": 43.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "4a5e1692-82ef-4980-a336-00aabc15b774",
+              "velocity": 0.78,
+              "start": 44,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "40c5e4b9-f69d-41d6-8176-6b3002d147c8",
+              "velocity": 0.74,
+              "start": 45,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "f39dde19-6f0c-4a50-91db-f020f9639a0a",
+              "velocity": 0.42,
+              "start": 45.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "5df502cb-fbf5-4717-811a-2ce79d80bc1e",
+              "velocity": 0.72,
+              "start": 46.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "bc4cc205-b067-4e57-a32d-62a7f87a4ca4",
+              "velocity": 0.76,
+              "start": 47,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "72e252c4-490e-4005-9cbf-20588851e085",
+              "velocity": 0.52,
+              "start": 44,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "76269bb4-e247-4901-a5a9-b5b0bbece1aa",
+              "velocity": 0.36,
+              "start": 44.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "3b886b1a-5807-4396-9f84-373403a02461",
+              "velocity": 0.52,
+              "start": 45,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "1d6e788e-9967-4c8a-b525-e910ce6e928e",
+              "velocity": 0.36,
+              "start": 45.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "bf3735d3-0ca4-41a5-aa54-cf8a27a1875c",
+              "velocity": 0.52,
+              "start": 46,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "290fec83-d9d3-4d84-84ba-5c2970febef6",
+              "velocity": 0.36,
+              "start": 46.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "46f16aac-521f-4055-9861-90c5b3bd97cc",
+              "velocity": 0.52,
+              "start": 47,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "cb5b9716-278a-4fac-a848-0b38d09cd0f2",
+              "velocity": 0.36,
+              "start": 47.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "c318ff9b-8de2-4394-aeba-5801015cc1fc",
+              "velocity": 0.78,
+              "start": 48,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "374ff732-50b6-498f-8eee-60a0d56406b3",
+              "velocity": 0.74,
+              "start": 49,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "0321caf2-e5ea-4cb2-bf57-a634a826b972",
+              "velocity": 0.42,
+              "start": 49.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "83d56c5b-313d-443b-b35b-c3ab1c61316e",
+              "velocity": 0.72,
+              "start": 50.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "9086e04e-61e6-4c6d-9957-ff6329b6ab6d",
+              "velocity": 0.76,
+              "start": 51,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "07143a88-2e43-4d09-98e2-ad161c3a9efa",
+              "velocity": 0.52,
+              "start": 48,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "f5f68a96-2576-485f-a37b-f1bbc125f508",
+              "velocity": 0.36,
+              "start": 48.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "2792ecff-f5e5-4df1-a980-6a496a815c43",
+              "velocity": 0.52,
+              "start": 49,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "fbad59d3-2de2-4c88-a5df-10201b1ab091",
+              "velocity": 0.36,
+              "start": 49.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "ff68e61f-db1e-4490-853c-d2cd04e8cd20",
+              "velocity": 0.52,
+              "start": 50,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "146337b3-a0bb-434e-b203-7b415d867098",
+              "velocity": 0.36,
+              "start": 50.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "bbd082c2-3b72-4788-b7a2-8da3c0e6d5e1",
+              "velocity": 0.52,
+              "start": 51,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "dfcc9903-0b30-49e4-aca2-c3ada7a00739",
+              "velocity": 0.36,
+              "start": 51.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "a011ab52-4a8c-4661-9f6c-8f3b8ec95984",
+              "velocity": 0.78,
+              "start": 52,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "3cfb0ea4-e4bd-4228-a836-4d2ac24cdfa1",
+              "velocity": 0.74,
+              "start": 53,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "421efc81-3f5a-4feb-b111-57d6dc6b5e5d",
+              "velocity": 0.42,
+              "start": 53.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "b9cff469-1641-4ddf-a272-d33cd982e2c3",
+              "velocity": 0.72,
+              "start": 54.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "24e63ed1-1e54-4e10-8bd3-34089d4cfd93",
+              "velocity": 0.76,
+              "start": 55,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "fdfd718c-2233-48dd-84c2-a6767bd0fb2f",
+              "velocity": 0.52,
+              "start": 52,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "3058088c-3a2f-41cb-a280-7021812d79d1",
+              "velocity": 0.36,
+              "start": 52.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "57b17311-eb97-41a0-844b-4fd159e2157f",
+              "velocity": 0.52,
+              "start": 53,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "2a92ff83-a3bc-4eb7-ad3c-5860eb63f11b",
+              "velocity": 0.36,
+              "start": 53.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "dcc35f6e-9925-4039-9adf-77d88866b0b5",
+              "velocity": 0.52,
+              "start": 54,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "60809120-0720-4f1d-982f-cf2306e25461",
+              "velocity": 0.36,
+              "start": 54.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "d473b643-6f47-4c72-9194-7f7e75fe8890",
+              "velocity": 0.52,
+              "start": 55,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "71d52896-c873-48f4-b148-80e01ae3c720",
+              "velocity": 0.36,
+              "start": 55.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "bb8e4738-0243-4d57-aa02-f08500346edc",
+              "velocity": 0.78,
+              "start": 56,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "6ae49514-8a22-4c37-9ce8-2b010e3af079",
+              "velocity": 0.74,
+              "start": 57,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "e106cbfb-ef02-46d0-b230-af07664e6e5e",
+              "velocity": 0.42,
+              "start": 57.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "b43ba318-04eb-464c-bf7a-e09812cb699c",
+              "velocity": 0.72,
+              "start": 58.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "130a932f-8826-4c34-b495-346a5e7cb6bc",
+              "velocity": 0.76,
+              "start": 59,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "e0bca669-a5fc-4008-8d17-844b598c202c",
+              "velocity": 0.52,
+              "start": 56,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "61f4516f-10b6-43c0-a901-ff6b52e437c3",
+              "velocity": 0.36,
+              "start": 56.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "bec1cc90-2020-4259-a7da-b5634cc42b59",
+              "velocity": 0.52,
+              "start": 57,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "22c17531-8af3-4eb1-9742-c344924292d5",
+              "velocity": 0.36,
+              "start": 57.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "7a974fea-203f-4774-a63f-1b8e2bb4c464",
+              "velocity": 0.52,
+              "start": 58,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "bf56bd3e-2798-471d-adcd-59d5943c48d1",
+              "velocity": 0.36,
+              "start": 58.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "07101981-5369-43fd-9f07-803de0a8425a",
+              "velocity": 0.52,
+              "start": 59,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "82b6d89a-3e4b-4bac-9a58-97d9f0b1c2d3",
+              "velocity": 0.36,
+              "start": 59.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "4e801042-3705-4b03-8fbb-28ba41b22a5e",
+              "velocity": 0.78,
+              "start": 60,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "80922487-0cad-483e-89d5-a829687f4549",
+              "velocity": 0.74,
+              "start": 61,
+              "pitch": 38,
+              "duration": 0.25,
+              "articulation": "accent"
+            },
+            {
+              "id": "ad955401-4639-4be4-8ad0-96616b5566c8",
+              "velocity": 0.42,
+              "start": 61.75,
+              "pitch": 38,
+              "duration": 0.2,
+              "articulation": "ghost"
+            },
+            {
+              "id": "aa1e8974-662f-470d-ab04-b6d82a47aaa9",
+              "velocity": 0.72,
+              "start": 62.5,
+              "pitch": 36,
+              "duration": 0.25
+            },
+            {
+              "id": "619d64d6-6744-4ca3-951b-c8a8a38fdfb8",
+              "velocity": 0.76,
+              "start": 63,
+              "pitch": 38,
+              "duration": 0.25
+            },
+            {
+              "id": "6624b4d3-da86-40f0-ad4d-1aad94579180",
+              "velocity": 0.52,
+              "start": 60,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "5c88ceaa-09b7-4ffb-b4a5-169b4179c70d",
+              "velocity": 0.36,
+              "start": 60.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "529416a8-02f2-4e2d-afb8-18b7c1819da1",
+              "velocity": 0.52,
+              "start": 61,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "332322d5-3e71-41e5-8a55-eed094e69cd6",
+              "velocity": 0.36,
+              "start": 61.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "2f2b8a46-689e-4c36-b335-32b4199355ac",
+              "velocity": 0.52,
+              "start": 62,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "587e46fa-985a-4eff-bd0a-18cbba4c32ab",
+              "velocity": 0.36,
+              "start": 62.5,
+              "pitch": 42,
+              "duration": 0.2
+            },
+            {
+              "id": "09e5101b-8a92-4013-bfdd-064a1b77c107",
+              "velocity": 0.52,
+              "start": 63,
+              "pitch": 51,
+              "duration": 0.2
+            },
+            {
+              "id": "468f1e43-60d9-4449-ac53-dff3be4bab13",
+              "velocity": 0.36,
+              "start": 63.5,
+              "pitch": 42,
+              "duration": 0.2
+            }
+          ]
+        }
+      ],
+      "clips": [
+        {
+          "id": "7c137c07-b215-453f-9974-e5f7faa27bc8",
+          "patternId": "b060a376-eef8-4701-b4c3-32c5c374d257",
+          "start": 0,
+          "length": 64
+        }
+      ],
+      "pedals": {
+        "adsr": {
+          "on": true,
+          "attack": 0.01,
+          "decay": 0.3,
+          "sustain": 0.7,
+          "release": 0.4
+        },
+        "gate": {
+          "on": false,
+          "threshold": -46,
+          "release": 0.05
+        },
+        "amp": {
+          "on": true,
+          "drive": 0.05,
+          "bass": 0,
+          "mid": 0,
+          "treble": 0,
+          "level": 0.9,
+          "cab": "direct"
+        },
+        "eq3": {
+          "on": true,
+          "low": 2,
+          "mid": -2,
+          "high": 3
+        },
+        "chorus": {
+          "on": false,
+          "rate": 0.8,
+          "depth": 0.35,
+          "mix": 0.45
+        },
+        "phaser": {
+          "on": false,
+          "rate": 0.45,
+          "depth": 0.6,
+          "mix": 0.5
+        },
+        "tremolo": {
+          "on": false,
+          "rate": 5,
+          "depth": 0.55
+        },
+        "delay": {
+          "on": false,
+          "time": 0.32,
+          "feedback": 0.35,
+          "mix": 0.3
+        },
+        "reverb": {
+          "on": true
+        }
+      },
+      "pedalPreset": "ambient",
+      "mix": {
+        "compThreshold": -26,
+        "compRatio": 1.6,
+        "compAttack": 0.008,
+        "compRelease": 0.18,
+        "compKnee": 6,
+        "compMakeup": 1,
+        "compMix": 1,
+        "send": 0.55,
+        "eq": [
+          {
+            "type": "lowshelf",
+            "freq": 200,
+            "gain": 2,
+            "q": 0.7
+          },
+          {
+            "type": "bell",
+            "freq": 1200,
+            "gain": -2,
+            "q": 0.9
+          },
+          {
+            "type": "highshelf",
+            "freq": 6000,
+            "gain": 3,
+            "q": 0.7
+          }
+        ],
+        "bypassEq": false
+      }
+    }
+  ],
+  "createdAt": "2026-12-20T14:37:17.819Z",
+  "soundfont": true,
+  "soundfontTone": "faithful",
+  "reverb": {
+    "model": "hall",
+    "size": "medium",
+    "seconds": 3.2,
+    "decay": 2.3,
+    "damping": 0.3,
+    "predelay": 0.028,
+    "width": 1,
+    "level": 0.8,
+    "metallic": 0,
+    "gate": 0,
+    "reflectionModel": "image"
+  },
+  "masterGain": 0.66
+}

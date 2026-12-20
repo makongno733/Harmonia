@@ -147,18 +147,22 @@ app.whenReady().then(async () => {
     })()`);
     record('Ctrl/Cmd+wheel zoom anchors pointer beat', zoomResult.bwAfter > zoomResult.bwBefore && zoomResult.drift < 0.2, JSON.stringify(zoomResult));
 
-    // 6. Mixer fader immediate parameter update + compact mode at 1024x700
+    // 6. Pro console fader immediate dB taper update (760 = 0.0 dB unity = 1.0, 580 = -6 dB ≈ 0.50) + compact mode at 1024x700
     await run(`document.getElementById('toggle-mixer')?.click();`);
     await pause(300);
     const faderResult = await run(`(() => {
       const fader = document.querySelector('.mixer .strip:not(.master) .fader');
       if (!fader) return { ok: false };
-      fader.value = '62';
+      fader.value = '580';
       fader.dispatchEvent(new Event('input', { bubbles: true }));
       const track = window.__kithara.project.tracks[0];
-      return { ok: true, gain: +track.gain.toFixed(2) };
+      const gainMinus6 = +track.gain.toFixed(3);
+      fader.value = '760';
+      fader.dispatchEvent(new Event('input', { bubbles: true }));
+      const gainUnity = +track.gain.toFixed(3);
+      return { ok: true, gainMinus6, gainUnity };
     })()`);
-    record('Mixer fader updates audio gain immediately', faderResult.ok && Math.abs(faderResult.gain - 0.62) < 0.02, JSON.stringify(faderResult));
+    record('Pro console fader updates calibrated dB gain immediately (-6dB & 0dB unity)', faderResult.ok && Math.abs(faderResult.gainMinus6 - 0.501) < 0.03 && Math.abs(faderResult.gainUnity - 1.0) < 0.02, JSON.stringify(faderResult));
 
     // 7. Responsive overflow check across 1440x930, 1100x740, 1024x700
     for (const [w, h] of [[1440, 930], [1100, 740], [1024, 700]]) {

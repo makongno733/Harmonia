@@ -7,7 +7,7 @@
 import { createReverbBus } from './reverb.mjs';
 import { createTrackCompressor } from './compressor.mjs';
 import { normalizeBands } from './eq.mjs';
-import { normalizePedals } from './pedals.mjs';
+import { normalizePedals, GOODIZER_MODES } from './pedals.mjs';
 import { DRUM_PIECES, normalizeDrums } from './drums.mjs';
 
 export const DEFAULT_TRACK_MIX = Object.freeze({
@@ -20,14 +20,25 @@ export const DEFAULT_TRACK_MIX = Object.freeze({
   compKnee: 6,       // 拐点宽度 dB
   compMakeup: 0,     // 手动补偿增益 dB
   compMix: 1,        // 干湿比（1 = 全湿）
-  send: 0            // 混响发送量（0..1）
+  send: 0,           // 混响发送量（0..1）
+  stereoWidth: 1,    // 立体声宽度（0 = 单声道, 1 = 原声, 2 = 展宽）
+  phaseInvert: false // 极性反相 Ø
 });
 
 export const MIX_LIMITS = Object.freeze({
   compThreshold: [-60, 0], compRatio: [1, 20],
   compAttack: [0.0005, 0.5], compRelease: [0.01, 2], compKnee: [0, 24],
-  compMakeup: [-12, 24], compMix: [0, 1], send: [0, 1]
+  compMakeup: [-12, 24], compMix: [0, 1], send: [0, 1], stereoWidth: [0, 2]
 });
+
+function setSmoothParam(ctx, param, value) {
+  if (!param) return;
+  const isRealtime = typeof ctx?.startRendering !== 'function' && Number.isFinite(ctx?.currentTime) && typeof param.setTargetAtTime === 'function';
+  if (isRealtime) {
+    try { param.setTargetAtTime(value, ctx.currentTime, 0.012); return; } catch {}
+  }
+  param.value = value;
+}
 
 export const DEFAULT_REVERB = Object.freeze({ seconds: 2.2, decay: 2.4, damping: 0.3, predelay: 0.012, width: 1, level: 0.8 });
 
@@ -62,6 +73,8 @@ export function normalizeMix(mix) {
     if (mix[key] !== undefined) output[key] = clampMixValue(key, Number(mix[key]));
   }
   output.bypassEq = mix.bypassEq === true;
+  output.phaseInvert = mix.phaseInvert === true;
+  if (mix.stereoWidth !== undefined) output.stereoWidth = clampMixValue('stereoWidth', Number(mix.stereoWidth));
   if (Array.isArray(mix.eq)) {
     output.eq = normalizeBands(mix.eq);
   } else if (mix.lowGain !== undefined || mix.midGain !== undefined || mix.highGain !== undefined) {
@@ -245,8 +258,82 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
     delayFeedback.gain.value = p.delay.on ? p.delay.feedback : 0;
   };
 
+  // —— FL Studio Soundgoodizer 一键好听器（多段激励 + 并联温暖饱和 + 增益补偿）——
+  const sgIn = ctx.createGain();
+  const sgOut = ctx.createGain();
+  const sgDry = ctx.createGain();
+  const sgWet = ctx.createGain();
+  const sgLow = ctx.createBiquadFilter(); sgLow.type = 'lowshelf'; sgLow.frequency.value = 110;
+  const sgMid = ctx.createBiquadFilter(); sgMid.type = 'peaking'; sgMid.frequency.value = 360; sgMid.Q.value = 0.9;
+  const sgHigh = ctx.createBiquadFilter(); sgHigh.type = 'highshelf'; sgHigh.frequency.value = 8500;
+  const sgExciter = ctx.createWaveShaper();
+  sgExciter.oversample = '2x';
+  const sgCurve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) {
+    const x = (i / 1023) * 2 - 1;
+    sgCurve[i] = Math.tanh(x * 1.85 + 0.06 * x * x) / Math.tanh(1.85);
+  }
+  sgExciter.curve = sgCurve;
+  const sgDrive = ctx.createGain();
+  const sgTrim = ctx.createGain();
+  sgIn.connect(sgDry).connect(sgOut);
+  sgIn.connect(sgLow).connect(sgMid).connect(sgHigh).connect(sgDrive).connect(sgExciter).connect(sgTrim).connect(sgWet).connect(sgOut);
+
+  const applyGoodizer = (g) => {
+    const on = g?.on === true && (g?.amount || 0) > 0.005;
+    const amt = on ? Math.max(0, Math.min(1, Number(g.amount) || 0)) : 0;
+    const cfg = GOODIZER_MODES[g?.mode] || GOODIZER_MODES.A;
+    sgLow.frequency.value = cfg.lowFreq;
+    sgLow.gain.value = cfg.low * amt;
+    sgMid.frequency.value = cfg.midFreq;
+    sgMid.gain.value = cfg.mid * amt;
+    sgHigh.frequency.value = cfg.highFreq;
+    sgHigh.gain.value = cfg.high * amt;
+    const drv = 1 + cfg.drive * amt * 1.9;
+    sgDrive.gain.value = drv;
+    sgTrim.gain.value = 1 / Math.sqrt(drv);
+    sgDry.gain.value = 1 - amt * 0.65;
+    sgWet.gain.value = amt * 0.85;
+  };
+
+  // 极性反相 (Ø) + M/S 立体声宽度矩阵（支持 0% 单声道 → 100% 原始 → 200% 展宽）
+  const phaseNode = ctx.createGain();
+  phaseNode.gain.value = mix.phaseInvert ? -1 : 1;
+  const widthIn = ctx.createGain();
+  const widthOut = ctx.createGain();
+  let widthNodes = [];
+  let wMidL = null, wMidR = null, wSideL = null, wSideR = null, wCrossL = null, wCrossR = null;
+  if (typeof ctx.createChannelSplitter === 'function' && typeof ctx.createChannelMerger === 'function') {
+    const splitter = ctx.createChannelSplitter(2);
+    const merger = ctx.createChannelMerger(2);
+    wMidL = ctx.createGain(); wMidR = ctx.createGain();
+    wSideL = ctx.createGain(); wSideR = ctx.createGain();
+    wCrossL = ctx.createGain(); wCrossR = ctx.createGain();
+    widthIn.connect(splitter);
+    // L_out = ((1+w)/2)*L + ((1-w)/2)*R ; R_out = ((1-w)/2)*L + ((1+w)/2)*R
+    splitter.connect(wMidL, 0); wMidL.connect(merger, 0, 0);
+    splitter.connect(wCrossR, 1); wCrossR.connect(merger, 0, 0);
+    splitter.connect(wMidR, 1); wMidR.connect(merger, 0, 1);
+    splitter.connect(wCrossL, 0); wCrossL.connect(merger, 0, 1);
+    merger.connect(widthOut);
+    widthNodes = [splitter, merger, wMidL, wMidR, wSideL, wSideR, wCrossL, wCrossR];
+  } else {
+    widthIn.connect(widthOut);
+  }
+  const applyStereoWidth = (wVal) => {
+    if (!wMidL) return;
+    const w = Math.max(0, Math.min(2, Number.isFinite(wVal) ? wVal : 1));
+    const same = (1 + w) * 0.5;
+    const cross = (1 - w) * 0.5;
+    setSmoothParam(ctx, wMidL.gain, same);
+    setSmoothParam(ctx, wMidR.gain, same);
+    setSmoothParam(ctx, wCrossL.gain, cross);
+    setSmoothParam(ctx, wCrossR.gain, cross);
+  };
+  applyStereoWidth(mix.stereoWidth);
+
   const fader = ctx.createGain();
-  fader.gain.value = Math.max(0.0001, Math.min(1, Number.isFinite(track.gain) ? track.gain : 0.72));
+  fader.gain.value = Math.max(0, Math.min(2.0, Number.isFinite(track.gain) ? track.gain : 0.72));
 
   const panner = ctx.createStereoPanner();
   panner.pan.value = Math.max(-1, Math.min(1, Number.isFinite(track.pan) ? track.pan : 0));
@@ -254,6 +341,15 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 256;
   analyser.smoothingTimeConstant = 0.6;
+  let meterSplitter = null, analyserL = null, analyserR = null;
+  if (typeof ctx.createChannelSplitter === 'function') {
+    meterSplitter = ctx.createChannelSplitter(2);
+    analyserL = ctx.createAnalyser(); analyserL.fftSize = 256; analyserL.smoothingTimeConstant = 0.55;
+    analyserR = ctx.createAnalyser(); analyserR.fftSize = 256; analyserR.smoothingTimeConstant = 0.55;
+    analyser.connect(meterSplitter);
+    meterSplitter.connect(analyserL, 0);
+    meterSplitter.connect(analyserR, 1);
+  }
 
   const send = ctx.createGain();
   send.gain.value = mix.send;
@@ -270,7 +366,7 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
   compMix.connect(ampPre); ampPre.connect(shaper); shaper.connect(ampBass); ampBass.connect(ampMid); ampMid.connect(ampTreble);
   ampTreble.connect(cabLow); cabLow.connect(cabHigh); cabHigh.connect(ampOut);
   ampOut.connect(chorusIn); chorusOut.connect(phaserIn); phaserOut.connect(tremoloIn); tremoloIn.connect(tremoloGain);
-  tremoloOut.connect(delayIn); delayOut.connect(fader);
+  tremoloOut.connect(delayIn); delayOut.connect(sgIn); sgOut.connect(phaseNode); phaseNode.connect(widthIn); widthOut.connect(fader);
   fader.connect(panner);
   panner.connect(analyser);
   analyser.connect(master);
@@ -295,8 +391,10 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
     input,
     output: panner,
     analyser,
+    analyserL,
+    analyserR,
     mix,
-    eqNodes, comp, fader, panner, send, shaper, ampBass, ampMid, ampTreble, cabLow, cabHigh, ampOut,
+    eqNodes, comp, fader, panner, send, shaper, ampBass, ampMid, ampTreble, cabLow, cabHigh, ampOut, phaseNode,
     compressorMode: compressor.mode,
     /** 鼓件输入：鼓组轨道按部件取总线，其它轨道回落到轨道输入。 */
     pieceInput(pieceId) {
@@ -327,18 +425,22 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
       applyAmp(nextPedals.amp);
       applyDrums(nextTrack.drums);
       applyModPedals(nextPedals);
-      fader.gain.value = Math.max(0.0001, Math.min(1, Number.isFinite(nextTrack.gain) ? nextTrack.gain : 0.72));
-      panner.pan.value = Math.max(-1, Math.min(1, Number.isFinite(nextTrack.pan) ? nextTrack.pan : 0));
-      send.gain.value = next.send;
+      applyGoodizer(nextPedals.goodizer);
+      setSmoothParam(ctx, phaseNode.gain, next.phaseInvert ? -1 : 1);
+      applyStereoWidth(next.stereoWidth);
+      const targetGain = Math.max(0, Math.min(2.0, Number.isFinite(nextTrack.gain) ? nextTrack.gain : 0.72));
+      setSmoothParam(ctx, fader.gain, targetGain <= 0.00015 ? 0 : targetGain);
+      setSmoothParam(ctx, panner.pan, Math.max(-1, Math.min(1, Number.isFinite(nextTrack.pan) ? nextTrack.pan : 0)));
+      setSmoothParam(ctx, send.gain, next.send);
       const audible = includeMuted || (!nextTrack.mute && (!solo || nextTrack.solo));
-      input.gain.value = audible ? 1 : 0;
+      setSmoothParam(ctx, input.gain, audible ? 1 : 0);
       channel.mix = next;
       return audible;
     },
     dispose() {
       for (const osc of [chorusLfo, phaserLfo, tremoloLfo]) { try { osc.stop(); } catch {} }
       for (const bus of drumBuses.values()) { for (const node of [bus.gain, bus.pan, bus.low, bus.mid, bus.high]) { try { node.disconnect(); } catch {} } }
-      for (const node of [input, ...eqNodes, comp, makeup, wet, dry, compMix, ampPre, shaper, ampBass, ampMid, ampTreble, cabLow, cabHigh, ampOut, chorusIn, chorusOut, chorusDry, chorusWet, chorusDelayA, chorusDelayB, chorusDepthA, chorusDepthB, phaserIn, phaserOut, phaserDry, phaserWet, ...phaserStages, phaserDepth, tremoloIn, tremoloOut, tremoloGain, tremoloDepth, delayIn, delayOut, delayDry, delayWet, delayNode, delayFeedback, delayTone, fader, panner, analyser, send]) {
+      for (const node of [input, ...eqNodes, comp, makeup, wet, dry, compMix, ampPre, shaper, ampBass, ampMid, ampTreble, cabLow, cabHigh, ampOut, chorusIn, chorusOut, chorusDry, chorusWet, chorusDelayA, chorusDelayB, chorusDepthA, chorusDepthB, phaserIn, phaserOut, phaserDry, phaserWet, ...phaserStages, phaserDepth, tremoloIn, tremoloOut, tremoloGain, tremoloDepth, delayIn, delayOut, delayDry, delayWet, delayNode, delayFeedback, delayTone, sgIn, sgOut, sgDry, sgWet, sgLow, sgMid, sgHigh, sgDrive, sgExciter, sgTrim, phaseNode, widthIn, widthOut, ...widthNodes, fader, panner, analyser, meterSplitter, analyserL, analyserR, send].filter(Boolean)) {
         try { node.disconnect(); } catch {}
       }
     }
@@ -377,6 +479,15 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
   const masterAnalyser = ctx.createAnalyser();
   masterAnalyser.fftSize = 512;
   masterAnalyser.smoothingTimeConstant = 0.55;
+  let masterSplitter = null, masterAnalyserL = null, masterAnalyserR = null;
+  if (typeof ctx.createChannelSplitter === 'function') {
+    masterSplitter = ctx.createChannelSplitter(2);
+    masterAnalyserL = ctx.createAnalyser(); masterAnalyserL.fftSize = 256; masterAnalyserL.smoothingTimeConstant = 0.55;
+    masterAnalyserR = ctx.createAnalyser(); masterAnalyserR.fftSize = 256; masterAnalyserR.smoothingTimeConstant = 0.55;
+    masterAnalyser.connect(masterSplitter);
+    masterSplitter.connect(masterAnalyserL, 0);
+    masterSplitter.connect(masterAnalyserR, 1);
+  }
 
   masterGain.connect(masterHpf);
   masterHpf.connect(masterAir);
@@ -403,6 +514,12 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
     channels,
     reverb,
     masterAnalyser,
+    masterAnalyserL,
+    masterAnalyserR,
+    setMasterGain(level) {
+      const clamped = Math.max(0, Math.min(2.0, Number.isFinite(level) ? level : DEFAULT_MASTER_GAIN));
+      setSmoothParam(ctx, masterGain.gain, clamped <= 0.00015 ? 0 : clamped);
+    },
     compressorMode: [...channels.values()][0]?.compressorMode || 'none',
     /** 输入节点；鼓组可按部件取总线；未知轨道回退到总线，避免丢音。 */
     inputFor(trackId, pieceId) {
@@ -422,12 +539,12 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
         channel.input.gain.value = audible ? 1 : 0;
       }
       const level = Number.isFinite(nextProject.masterGain) ? nextProject.masterGain : DEFAULT_MASTER_GAIN;
-      masterGain.gain.value = Math.max(0.0001, Math.min(1.5, level));
+      setSmoothParam(ctx, masterGain.gain, Math.max(0, Math.min(2.0, level)));
     },
     dispose() {
       for (const channel of channels.values()) channel.dispose();
       reverb.dispose();
-      for (const node of [masterGain, limiter, masterAnalyser]) {
+      for (const node of [masterGain, masterHpf, masterAir, limiter, masterAnalyser, masterSplitter, masterAnalyserL, masterAnalyserR].filter(Boolean)) {
         try { node.disconnect(); } catch {}
       }
     }
@@ -493,4 +610,35 @@ export function meterValue(analyser) {
   // -60 dB..0 dB 映射到 0..1
   const db = 20 * Math.log10(Math.max(1e-5, rms));
   return Math.max(0, Math.min(1, (db + 60) / 60));
+}
+
+/** 实时广播级主总线遥测：瞬时 LUFS、Peak dB、立体声相位相关性 (-1..+1)。 */
+export function masterTelemetry(analyserL, analyserR) {
+  if (!analyserL) return { lufs: -60, peakDb: -60, correlation: 1 };
+  const n = analyserL.fftSize || 256;
+  const bufL = new Uint8Array(n);
+  const bufR = analyserR ? new Uint8Array(n) : bufL;
+  analyserL.getByteTimeDomainData(bufL);
+  if (analyserR) analyserR.getByteTimeDomainData(bufR);
+  let sumSq = 0;
+  let peak = 0;
+  let corrNum = 0;
+  let corrL = 0;
+  let corrR = 0;
+  for (let i = 0; i < n; i++) {
+    const l = (bufL[i] - 128) / 128;
+    const r = (bufR[i] - 128) / 128;
+    const m = 0.5 * (l + r);
+    sumSq += m * m;
+    const ap = Math.max(Math.abs(l), Math.abs(r));
+    if (ap > peak) peak = ap;
+    corrNum += l * r;
+    corrL += l * l;
+    corrR += r * r;
+  }
+  const rms = Math.sqrt(sumSq / n);
+  const lufs = rms > 1e-5 ? Math.max(-60, Math.min(3, 20 * Math.log10(rms) - 0.691)) : -60;
+  const peakDb = peak > 1e-5 ? Math.max(-60, Math.min(6, 20 * Math.log10(peak))) : -60;
+  const correlation = corrL > 1e-7 && corrR > 1e-7 ? Math.max(-1, Math.min(1, corrNum / Math.sqrt(corrL * corrR))) : 1;
+  return { lufs, peakDb, correlation };
 }

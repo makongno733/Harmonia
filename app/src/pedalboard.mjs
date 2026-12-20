@@ -1,5 +1,7 @@
-// HARMONIA 像素实体单块效果器工作台（Harmonia 原创 BOSS 启发单块外壳 + 像素跳线信号链 + 统一均衡入口 + 真实多型号混响 + 底部 ADSR 包络坞）
-import { PEDAL_PRESETS, normalizePedals, readAdsr } from './pedals.mjs';
+// HARMONIA 像素实体单块效果器工作台
+// BOSS 工业设计压铸单块（CHECK 指示灯 / 滚花铝盖旋钮 / 两侧 1/4" 螺母 / 橡胶防滑脚踏与底部大拇指螺钉）
+// + FabFilter Pro-Q 风格实时交互式曲线均衡坞 + FL Studio 风格 Soundgoodizer (A/B/C/D) + 底部 ADSR 包络坞
+import { PEDAL_PRESETS, GOODIZER_MODES, normalizePedals, readAdsr } from './pedals.mjs';
 import { REVERB_MODELS, REVERB_SIZES } from './reverb.mjs';
 import {
   PEDAL_THEMES,
@@ -9,9 +11,10 @@ import {
   pixelJackTerminalSvg
 } from './pixel-art.mjs';
 
-const knob = (label, path, value, min, max, step, unit = '') => {
+const knob = (label, path, value, min, max, step, unit = '', reset = null) => {
   const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
-  return `<label class="pedal-knob"><span>${label}</span><input type="number" data-pedal-path="${path}" value="${Number(value).toFixed(digits)}" min="${min}" max="${max}" step="${step}" aria-label="${label}" data-unit="${unit}"></label>`;
+  const resetAttr = reset !== null ? ` data-reset="${reset}"` : '';
+  return `<label class="pedal-knob"><span>${label}</span><input type="number" data-pedal-path="${path}" value="${Number(value).toFixed(digits)}" min="${min}" max="${max}" step="${step}" aria-label="${label}" data-unit="${unit}"${resetAttr}></label>`;
 };
 
 function stompBox({ id, switchId = id, on, knobsHtml, extraHtml = '', statusText, actionHtml = '' }) {
@@ -21,34 +24,108 @@ function stompBox({ id, switchId = id, on, knobsHtml, extraHtml = '', statusText
     `--stomp-light:${theme.bodyLight}`,
     `--stomp-dark:${theme.bodyDark}`,
     `--stomp-deck:${theme.deck}`,
+    `--stomp-plate:${theme.plateBg || theme.bodyDark}`,
     `--stomp-accent:${theme.accent}`,
     `--stomp-led:${theme.led}`
   ].join(';');
 
-  return `<section class="pedal stomp-box pedal-${id} ${on ? 'on' : ''}" data-pedal="${id}" style="${style}">
+  return `<section class="pedal stomp-box pedal-${id} ${theme.lightBody ? 'is-light-body' : ''} ${on ? 'on' : ''}" data-pedal="${id}" style="${style}">
+    <i class="stomp-jack stomp-jack-l" aria-hidden="true"></i>
+    <i class="stomp-jack stomp-jack-r" aria-hidden="true"></i>
     <div class="stomp-deck">
       <div class="stomp-deck-top">
         <span class="stomp-code">${theme.code}</span>
-        <span class="stomp-led-wrap" title="${on ? '已启用' : '旁通'}"><i class="pedal-led"></i></span>
+        <span class="stomp-check-bay" title="${on ? 'CHECK · 效果已激活' : 'CHECK · 旁通'}">
+          <span class="stomp-led-wrap"><i class="pedal-led"></i></span>
+          <em class="stomp-check-txt">CHECK</em>
+        </span>
         <span class="stomp-cn">${theme.cn}</span>
       </div>
       <div class="pedal-knobs">${knobsHtml}</div>
       ${extraHtml}
     </div>
+    <div class="stomp-ridge" aria-hidden="true"><i class="stomp-thumbscrew"></i></div>
     <div class="stomp-plate">
       <div class="stomp-plate-left">
         ${pedalBadgeSvg(id)}
         <div class="stomp-titles">
           <b>${theme.name}</b>
-          <code>${statusText || (on ? 'ACTIVE' : 'BYPASS')}</code>
+          <code>${statusText || theme.series || (on ? 'ACTIVE' : 'BYPASS')}</code>
         </div>
       </div>
       ${actionHtml ? `<div class="stomp-plate-action">${actionHtml}</div>` : ''}
     </div>
     <button type="button" class="pedal-switch stomp-footswitch ${on ? 'on' : ''}" data-pedal-switch="${switchId}" aria-pressed="${on}" title="踩下切换 ${theme.cn}（${on ? '当前开启' : '当前旁通'}）" aria-label="${theme.cn} 脚踏开关">
-      ${stompFootswitchSvg(id, on)}
-      <span class="stomp-foot-label">${on ? 'ON' : 'BYPASS'}</span>
+      <span class="stomp-rubber-pad">
+        ${stompFootswitchSvg(id, on)}
+        <span class="stomp-foot-label">HARMONIA · ${on ? 'ON' : 'OFF'}</span>
+      </span>
     </button>
+  </section>`;
+}
+
+const FAB_QUICK_PRESETS = [
+  ['vocal', '人声通透'],
+  ['warm', '温暖低频'],
+  ['air', '空气提亮'],
+  ['deMud', '去闷浑'],
+  ['flat', '平直']
+];
+
+function fabFilterDockMarkup(track, icon, eqActive, eqBandCount) {
+  return `<section class="fabfilter-dock ${eqActive ? 'on' : ''}" aria-label="FabFilter Pro-Q 风格可视化曲线均衡">
+    <div class="ff-head">
+      <div class="ff-title">
+        <i class="ff-dot"></i>
+        <b>PRO-Q CURVE EQ</b>
+        <span class="ff-sub">${eqActive ? `${eqBandCount} 频段生效` : '已旁通'}</span>
+      </div>
+      <div class="ff-presets" role="group" aria-label="快捷均衡曲线">
+        ${FAB_QUICK_PRESETS.map(([key, label]) => `<button type="button" class="ff-chip" data-ff-preset="${key}">${label}</button>`).join('')}
+      </div>
+      <button type="button" class="ff-expand-btn" data-pedal-detail="eq" title="打开完整 Pro-Q 8 段均衡器">${icon('eq')}<span>全屏精调</span></button>
+    </div>
+    <div class="ff-stage">
+      <canvas id="pedal-fabfilter-canvas" class="fabfilter-canvas"></canvas>
+      <span class="ff-tip">拖节点调频点/增益 · 滚轮调 Q · 单击空白加点 · 双击删除</span>
+    </div>
+  </section>`;
+}
+
+function soundgoodizerDockMarkup(goodizer) {
+  const activeMode = GOODIZER_MODES[goodizer.mode] || GOODIZER_MODES.A;
+  const pct = Math.round((goodizer.amount ?? 0.45) * 100);
+  return `<section class="pedal soundgoodizer-dock sg-flagship ${goodizer.on ? 'on' : ''}" data-pedal="goodizer" style="--sg-glow:${(goodizer.on ? 0.25 + (goodizer.amount ?? 0.45) * 0.75 : 0).toFixed(2)}" aria-label="Soundgoodizer 听感魔术师">
+    <div class="sg-head">
+      <div class="sg-brand">
+        <span class="sg-badge">FL-STYLE</span>
+        <b>SOUNDGOODIZER</b>
+      </div>
+      <button type="button" class="pedal-switch sg-power ${goodizer.on ? 'on' : ''}" data-pedal-switch="goodizer" aria-pressed="${goodizer.on}" title="${goodizer.on ? '关闭 Soundgoodizer' : '开启 Soundgoodizer'}">
+        <i class="sg-led"></i><span>${goodizer.on ? 'ON' : 'OFF'}</span>
+      </button>
+    </div>
+    <div class="sg-body sg-centered">
+      <div class="sg-modes sg-modes-left" role="group" aria-label="Soundgoodizer 预设 A B">
+        ${['A', 'B'].map((code) => {
+          const m = GOODIZER_MODES[code];
+          return `<button type="button" class="sg-mode-btn ${goodizer.mode === code ? 'active' : ''}" data-goodizer-mode="${code}" title="${code} · ${m.name} (${m.en})"><b>${code}</b><small>${m.name}</small></button>`;
+        }).join('')}
+      </div>
+      <div class="pedal-knobs sg-dial-knobs sg-giant-dial">
+        ${knob('激励强度', 'goodizer.amount', goodizer.amount ?? 0.45, 0, 1, 0.01, '', 0.45)}
+      </div>
+      <div class="sg-modes sg-modes-right" role="group" aria-label="Soundgoodizer 预设 C D">
+        ${['C', 'D'].map((code) => {
+          const m = GOODIZER_MODES[code];
+          return `<button type="button" class="sg-mode-btn ${goodizer.mode === code ? 'active' : ''}" data-goodizer-mode="${code}" title="${code} · ${m.name} (${m.en})"><b>${code}</b><small>${m.name}</small></button>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="sg-readout">
+      <span class="sg-mode-pill">${activeMode.id} · ${activeMode.name}</span>
+      <em class="sg-pct">${goodizer.on ? `${pct}% 激励中` : '转动金旋钮或点 A/B/C/D 启用'}</em>
+    </div>
   </section>`;
 }
 
@@ -88,15 +165,16 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
   const currentRevSize = projectReverb.size || 'medium';
 
   const flowNodes = [
-    { id: 'gate', label: 'GATE', on: pedals.gate.on },
-    { id: 'comp', label: 'COMP', on: compActive },
-    { id: 'amp', label: 'AMP', on: pedals.amp.on },
-    { id: 'chorus', label: 'CHORUS', on: pedals.chorus.on },
-    { id: 'phaser', label: 'PHASER', on: pedals.phaser.on },
-    { id: 'tremolo', label: 'TREMOLO', on: pedals.tremolo.on },
-    { id: 'delay', label: 'DELAY', on: pedals.delay.on },
-    { id: 'eq', label: 'EQ', on: eqActive },
-    { id: 'reverb', label: 'REVERB', on: revActive }
+    { id: 'gate', label: 'HN-2', on: pedals.gate.on },
+    { id: 'comp', label: 'HC-3', on: compActive },
+    { id: 'amp', label: 'HD-1', on: pedals.amp.on },
+    { id: 'chorus', label: 'HCE-2', on: pedals.chorus.on },
+    { id: 'phaser', label: 'HPH-3', on: pedals.phaser.on },
+    { id: 'tremolo', label: 'HTR-2', on: pedals.tremolo.on },
+    { id: 'delay', label: 'HDM-2', on: pedals.delay.on },
+    { id: 'eq', label: 'PRO-Q', on: eqActive },
+    { id: 'goodizer', label: 'GOODIZER', on: pedals.goodizer.on },
+    { id: 'reverb', label: 'HRV-6', on: revActive }
   ];
 
   const flowHtml = `<div class="pedal-flow" aria-label="音频信号流向">
@@ -175,7 +253,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
         switchId: 'eq3',
         on: eqActive,
         knobsHtml: `${knob('低频', 'eq3.low', pedals.eq3.low, -18, 18, 0.5, 'dB')}${knob('中频', 'eq3.mid', pedals.eq3.mid, -18, 18, 0.5, 'dB')}${knob('高频', 'eq3.high', pedals.eq3.high, -18, 18, 0.5, 'dB')}`,
-        statusText: `${eqBands.length} 段 EQ`,
+        statusText: `${eqBands.length} 段 PRO-Q`,
         actionHtml: `<button type="button" class="small-btn pedal-eq-open" data-pedal-detail="eq" title="打开交互式参数均衡曲线" aria-label="打开参数均衡器">${icon('eq')}曲线</button>`
       })
     },
@@ -215,6 +293,11 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
     <div class="pedal-top-bar">
       <div class="pedal-presets" role="group" aria-label="音色预设">${PEDAL_PRESETS.map((preset) => `<button type="button" class="pedal-preset ${preset.id === presetId ? 'active' : ''}" data-pedal-preset="${preset.id}" title="${preset.name} · ${preset.en}">${preset.name}</button>`).join('')}</div>
       ${flowHtml}
+    </div>
+
+    <div class="pedal-studio-rack">
+      ${fabFilterDockMarkup(track, icon, eqActive, eqBands.length)}
+      ${soundgoodizerDockMarkup(pedals.goodizer)}
     </div>
 
     <div class="pedal-board-deck">

@@ -9,36 +9,41 @@
  */
 export const PEDAL_THEMES = Object.freeze({
   gate: {
-    code: 'HG-1',
+    code: 'HN-2',
+    series: 'Noise Suppressor',
     name: 'GATE',
     cn: '降噪门',
-    body: '#3b434f',
-    bodyLight: '#566171',
-    bodyDark: '#232830',
-    deck: '#1c2028',
-    accent: '#94b8d8',
-    led: '#5cd6ff',
+    body: '#c8d0dc',
+    bodyLight: '#eef3fa',
+    bodyDark: '#6c7686',
+    deck: '#161920',
+    plateBg: '#1c2028',
+    accent: '#7cd8ff',
+    led: '#ff3b30',
+    lightBody: true,
     badge: `
-      <rect x="2" y="2" width="2" height="10" fill="#94b8d8"/>
-      <rect x="20" y="2" width="2" height="10" fill="#94b8d8"/>
+      <rect x="2" y="2" width="2" height="10" fill="#7cd8ff"/>
+      <rect x="20" y="2" width="2" height="10" fill="#7cd8ff"/>
       <rect x="4" y="3" width="16" height="1" fill="#566171"/>
       <rect x="6" y="6" width="2" height="4" fill="#5cd6ff"/>
-      <rect x="9" y="4" width="2" height="6" fill="#94b8d8"/>
+      <rect x="9" y="4" width="2" height="6" fill="#eef3fa"/>
       <rect x="12" y="7" width="2" height="3" fill="#5cd6ff"/>
       <rect x="15" y="9" width="3" height="1" fill="#566171"/>
       <rect x="4" y="10" width="16" height="1" fill="#232830"/>
     `
   },
   comp: {
-    code: 'HC-2',
+    code: 'HC-3',
+    series: 'Compression Sustainer',
     name: 'COMP',
     cn: '压缩器',
-    body: '#265c96',
-    bodyLight: '#3e81c9',
-    bodyDark: '#16385e',
-    deck: '#162438',
-    accent: '#7ec4ff',
-    led: '#47b8ff',
+    body: '#1e5ba8',
+    bodyLight: '#4389e0',
+    bodyDark: '#0f3363',
+    deck: '#111d30',
+    plateBg: '#0d2242',
+    accent: '#8cd0ff',
+    led: '#ff3b30',
     badge: `
       <rect x="2" y="10" width="20" height="1" fill="#7ec4ff" opacity=".5"/>
       <rect x="3" y="9" width="2" height="1" fill="#7ec4ff"/>
@@ -51,35 +56,39 @@ export const PEDAL_THEMES = Object.freeze({
     `
   },
   amp: {
-    code: 'HD-3',
-    name: 'AMP',
+    code: 'HD-1',
+    series: 'Distortion / Amp',
+    name: 'DISTORTION',
     cn: '失真音箱',
-    body: '#c85a17',
-    bodyLight: '#f08238',
-    bodyDark: '#7a3108',
-    deck: '#261710',
-    accent: '#ffd080',
-    led: '#ff5232',
+    body: '#e66314',
+    bodyLight: '#ff9040',
+    bodyDark: '#8c3504',
+    deck: '#17110d',
+    plateBg: '#24140a',
+    accent: '#ffd584',
+    led: '#ff3224',
     badge: `
       <rect x="2" y="2" width="20" height="10" fill="#1b110c"/>
       <rect x="3" y="3" width="18" height="8" fill="#3a2417"/>
-      <rect x="5" y="4" width="2" height="2" fill="#f08238"/><rect x="9" y="4" width="2" height="2" fill="#f08238"/>
-      <rect x="13" y="4" width="2" height="2" fill="#f08238"/><rect x="17" y="4" width="2" height="2" fill="#f08238"/>
-      <rect x="5" y="8" width="2" height="2" fill="#c85a17"/><rect x="9" y="8" width="2" height="2" fill="#c85a17"/>
-      <rect x="13" y="8" width="2" height="2" fill="#c85a17"/><rect x="17" y="8" width="2" height="2" fill="#c85a17"/>
-      <rect x="10" y="6" width="4" height="2" fill="#ffd080"/>
+      <rect x="5" y="4" width="2" height="2" fill="#ff9040"/><rect x="9" y="4" width="2" height="2" fill="#ff9040"/>
+      <rect x="13" y="4" width="2" height="2" fill="#ff9040"/><rect x="17" y="4" width="2" height="2" fill="#ff9040"/>
+      <rect x="5" y="8" width="2" height="2" fill="#e66314"/><rect x="9" y="8" width="2" height="2" fill="#e66314"/>
+      <rect x="13" y="8" width="2" height="2" fill="#e66314"/><rect x="17" y="8" width="2" height="2" fill="#e66314"/>
+      <rect x="10" y="6" width="4" height="2" fill="#ffd584"/>
     `
   },
   chorus: {
-    code: 'HR-4',
+    code: 'HCE-2',
+    series: 'Super Chorus',
     name: 'CHORUS',
     cn: '立体合唱',
-    body: '#177c8f',
-    bodyLight: '#2eb2c9',
-    bodyDark: '#0d4a57',
-    deck: '#11262c',
-    accent: '#8cf2ff',
-    led: '#40f0ff',
+    body: '#178fb2',
+    bodyLight: '#45c3e6',
+    bodyDark: '#0b4f66',
+    deck: '#0e2028',
+    plateBg: '#0b2f3d',
+    accent: '#9cf5ff',
+    led: '#ff3b30',
     badge: `
       <rect x="2" y="7" width="3" height="2" fill="#8cf2ff"/><rect x="5" y="5" width="3" height="2" fill="#8cf2ff"/>
       <rect x="8" y="3" width="3" height="2" fill="#ffffff"/><rect x="11" y="5" width="3" height="2" fill="#8cf2ff"/>
@@ -90,15 +99,17 @@ export const PEDAL_THEMES = Object.freeze({
     `
   },
   phaser: {
-    code: 'HP-5',
+    code: 'HPH-3',
+    series: 'Phase Shifter',
     name: 'PHASER',
     cn: '全通相位',
-    body: '#1e7852',
-    bodyLight: '#36ad7b',
-    bodyDark: '#104730',
-    deck: '#11251d',
-    accent: '#8df5c3',
-    led: '#4dff9a',
+    body: '#1c9154',
+    bodyLight: '#41c782',
+    bodyDark: '#0d4f2c',
+    deck: '#0e2117',
+    plateBg: '#0a301c',
+    accent: '#98f7c7',
+    led: '#ff3b30',
     badge: `
       <rect x="8" y="2" width="8" height="1" fill="#8df5c3"/>
       <rect x="6" y="3" width="2" height="2" fill="#8df5c3"/><rect x="16" y="3" width="2" height="2" fill="#8df5c3"/>
@@ -110,15 +121,17 @@ export const PEDAL_THEMES = Object.freeze({
     `
   },
   tremolo: {
-    code: 'HT-6',
+    code: 'HTR-2',
+    series: 'Super Tremolo',
     name: 'TREMOLO',
     cn: '振幅颤音',
-    body: '#a67b1b',
-    bodyLight: '#d9a938',
-    bodyDark: '#63460b',
-    deck: '#251e10',
-    accent: '#ffe38a',
-    led: '#ffd24d',
+    body: '#d69d18',
+    bodyLight: '#f7c948',
+    bodyDark: '#7d5606',
+    deck: '#211909',
+    plateBg: '#302206',
+    accent: '#fff0a8',
+    led: '#ff3b30',
     badge: `
       <rect x="2" y="6" width="2" height="2" fill="#ffe38a"/>
       <rect x="5" y="4" width="2" height="6" fill="#ffd24d"/>
@@ -130,15 +143,17 @@ export const PEDAL_THEMES = Object.freeze({
     `
   },
   delay: {
-    code: 'HE-7',
+    code: 'HDM-2',
+    series: 'Analog Delay',
     name: 'DELAY',
     cn: '磁带延迟',
-    body: '#9c2d48',
-    bodyLight: '#d14b6a',
-    bodyDark: '#5e1628',
-    deck: '#261218',
-    accent: '#ff9eb5',
-    led: '#ff4f79',
+    body: '#b5223e',
+    bodyLight: '#e64968',
+    bodyDark: '#660e20',
+    deck: '#210f15',
+    plateBg: '#360d18',
+    accent: '#ffb3c4',
+    led: '#ff3b30',
     badge: `
       <rect x="3" y="3" width="4" height="8" fill="#ffffff"/>
       <rect x="9" y="4" width="3" height="6" fill="#ff9eb5"/>
@@ -147,15 +162,18 @@ export const PEDAL_THEMES = Object.freeze({
     `
   },
   eq: {
-    code: 'HQ-8',
-    name: 'EQ',
+    code: 'HGE-7',
+    series: 'Graphic Equalizer',
+    name: 'EQUALIZER',
     cn: '参数均衡',
-    body: '#556070',
-    bodyLight: '#7b899e',
-    bodyDark: '#303742',
-    deck: '#1a1e24',
-    accent: '#e8effa',
-    led: '#f0b857',
+    body: '#bfc7d4',
+    bodyLight: '#e5ebf5',
+    bodyDark: '#646e7d',
+    deck: '#161a21',
+    plateBg: '#1c2029',
+    accent: '#f5be58',
+    led: '#ff3b30',
+    lightBody: true,
     badge: `
       <rect x="3" y="2" width="2" height="10" fill="#232830"/><rect x="2" y="4" width="4" height="2" fill="#f0b857"/>
       <rect x="9" y="2" width="2" height="10" fill="#232830"/><rect x="8" y="7" width="4" height="2" fill="#e8effa"/>
@@ -164,21 +182,41 @@ export const PEDAL_THEMES = Object.freeze({
     `
   },
   reverb: {
-    code: 'HV-9',
+    code: 'HRV-6',
+    series: 'Studio Reverb',
     name: 'REVERB',
     cn: '空间混响',
-    body: '#5b3f99',
-    bodyLight: '#8363cc',
-    bodyDark: '#352261',
-    deck: '#1c152e',
-    accent: '#cbb5ff',
-    led: '#b285ff',
+    body: '#55468f',
+    bodyLight: '#806ec7',
+    bodyDark: '#2c2254',
+    deck: '#161229',
+    plateBg: '#1f183d',
+    accent: '#d6c4ff',
+    led: '#ff3b30',
     badge: `
       <rect x="3" y="10" width="18" height="2" fill="#cbb5ff"/>
       <rect x="5" y="5" width="2" height="5" fill="#8363cc"/><rect x="17" y="5" width="2" height="5" fill="#8363cc"/>
       <rect x="7" y="3" width="10" height="2" fill="#cbb5ff"/>
       <rect x="9" y="6" width="6" height="4" fill="#352261"/>
       <rect x="11" y="7" width="2" height="2" fill="#ffffff"/>
+    `
+  },
+  goodizer: {
+    code: 'HSG-1',
+    series: 'Maximus Exciter',
+    name: 'SOUNDGOODIZER',
+    cn: '听感魔术师',
+    body: '#b87d1a',
+    bodyLight: '#f5c656',
+    bodyDark: '#593906',
+    deck: '#1b150c',
+    plateBg: '#261b0b',
+    accent: '#ffe28f',
+    led: '#ffcc44',
+    badge: `
+      <rect x="8" y="2" width="8" height="10" fill="#f5c656"/>
+      <rect x="10" y="4" width="4" height="6" fill="#1b150c"/>
+      <rect x="11" y="5" width="2" height="4" fill="#fff2b8"/>
     `
   }
 });
@@ -206,37 +244,44 @@ export function pixelPatchCableSvg(active = false) {
   </svg>`;
 }
 
-/** 像素风格 BOSS 灵感单块脚踏胶垫 + 金属铰链 + 锁定旋钮螺钉 */
+/** 像素风格 BOSS 灵感单块脚踏胶垫 + 金属铰链 + 中央凹雕徽牌 + 标志性底部防滑银色大拇指螺钉 */
 export function stompFootswitchSvg(pedalId, on) {
   const theme = PEDAL_THEMES[pedalId] || PEDAL_THEMES.eq;
-  const ledFill = on ? theme.led : '#332b2b';
-  const ledCore = on ? '#ffffff' : '#4a3d3d';
-  return `<svg class="stomp-treadle-svg" viewBox="0 0 96 42" shape-rendering="crispEdges" aria-hidden="true">
-    <!-- 顶部金属转轴与锁紧螺钉 -->
-    <rect x="2" y="0" width="92" height="4" fill="#181b21"/>
-    <rect x="6" y="1" width="84" height="2" fill="#2e3440"/>
-    <rect x="42" y="0" width="12" height="5" fill="#8e99aa"/>
-    <rect x="44" y="1" width="8" height="2" fill="#d7e0ec"/>
-    <rect x="46" y="2" width="4" height="1" fill="#444d5c"/>
-    <!-- 脚踏胶垫外框 -->
-    <rect x="4" y="5" width="88" height="35" fill="#111318"/>
-    <rect x="6" y="7" width="84" height="31" fill="#1d2129"/>
-    <!-- 橡胶防滑棱纹 -->
-    <rect x="10" y="10" width="76" height="2" fill="#292f3a"/>
-    <rect x="10" y="14" width="76" height="2" fill="#292f3a"/>
-    <rect x="10" y="18" width="76" height="2" fill="#292f3a"/>
-    <!-- Harmonia 原创脚踏铭牌凹槽 -->
-    <rect x="14" y="22" width="68" height="11" fill="#14171d"/>
-    <rect x="16" y="23" width="64" height="9" fill="${theme.bodyDark}"/>
-    <rect x="17" y="24" width="62" height="1" fill="${theme.bodyLight}" opacity=".55"/>
-    <!-- 左侧像素状态指示灯珠 -->
-    <rect x="19" y="26" width="4" height="4" fill="${ledFill}"/>
-    <rect x="20" y="27" width="2" height="2" fill="${ledCore}"/>
-    <!-- 右侧像素压花点 -->
-    <rect x="73" y="26" width="2" height="4" fill="${theme.accent}" opacity=".45"/>
-    <rect x="76" y="26" width="2" height="4" fill="${theme.accent}" opacity=".25"/>
-    <!-- 底边阴影倒角 -->
-    <rect x="6" y="37" width="84" height="2" fill="#0d0f13"/>
+  const ledFill = on ? theme.led : '#332424';
+  const ledCore = on ? '#ffffff' : '#4d3737';
+  return `<svg class="stomp-treadle-svg" viewBox="0 0 104 48" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">
+    <!-- 顶部黑色转轴折痕 -->
+    <rect x="3" y="0" width="98" height="3" fill="#0d0f14"/>
+    <rect x="6" y="1" width="92" height="1" fill="#2c323d"/>
+    <!-- 压铸脚踏面板外围橡胶边框 -->
+    <rect x="2" y="3" width="100" height="37" fill="#0b0d11"/>
+    <rect x="4" y="4" width="96" height="35" fill="#171a21"/>
+    <rect x="5" y="5" width="94" height="1" fill="#2d3340"/>
+    <!-- BOSS 标志性密集横向橡胶防滑棱纹 -->
+    <rect x="7" y="7" width="90" height="2" fill="#262c36"/>
+    <rect x="7" y="11" width="90" height="2" fill="#262c36"/>
+    <rect x="7" y="15" width="90" height="2" fill="#262c36"/>
+    <rect x="7" y="31" width="90" height="2" fill="#262c36"/>
+    <rect x="7" y="35" width="90" height="2" fill="#222730"/>
+    <!-- 中央凹陷品牌浮雕牌 -->
+    <rect x="14" y="18" width="76" height="12" fill="#0d0f14"/>
+    <rect x="16" y="19" width="72" height="10" fill="${theme.plateBg || theme.bodyDark}"/>
+    <rect x="17" y="20" width="70" height="1" fill="${theme.bodyLight}" opacity=".55"/>
+    <rect x="17" y="28" width="70" height="1" fill="#090b0f" opacity=".8"/>
+    <!-- 左右指示小灯与压花点 -->
+    <rect x="19" y="22" width="4" height="4" fill="${ledFill}"/>
+    <rect x="20" y="23" width="2" height="2" fill="${ledCore}"/>
+    <rect x="81" y="22" width="2" height="4" fill="${theme.accent}" opacity=".5"/>
+    <rect x="84" y="22" width="2" height="4" fill="${theme.accent}" opacity=".25"/>
+    <!-- 底部标志性滚花银色电池盖大拇指螺钉（吉他手一眼认出 BOSS 魂！） -->
+    <rect x="43" y="39" width="18" height="3" fill="#12151c"/>
+    <rect x="45" y="40" width="14" height="7" fill="#7c8799"/>
+    <rect x="46" y="40" width="12" height="6" fill="#cdd6e4"/>
+    <rect x="47" y="41" width="2" height="4" fill="#8f9bae"/>
+    <rect x="51" y="41" width="2" height="4" fill="#8f9bae"/>
+    <rect x="55" y="41" width="2" height="4" fill="#8f9bae"/>
+    <rect x="46" y="40" width="12" height="1" fill="#ffffff"/>
+    <rect x="45" y="46" width="14" height="2" fill="#3a414f"/>
   </svg>`;
 }
 

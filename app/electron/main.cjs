@@ -17,6 +17,8 @@ const ownsInstance=app.requestSingleInstanceLock();
 if(!ownsInstance)app.quit();
 const fs=require('node:fs/promises');
 const path=require('node:path');
+const http=require('node:http');
+const crypto=require('node:crypto');
 const {registerFontScheme,installFontProtocol,setVoicebankRoot,scanVoicebank,setAudioResolver,setSampleResolver,setUserFontResolver,VOICEBANK_URL}=require('./font-protocol.cjs');
 const {createAudioLibrary}=require('./audio-library.cjs');
 const {createSampleLibrary}=require('./sample-library.cjs');
@@ -33,6 +35,8 @@ let fontLibrary=null;
 let sfzLibrary=null;
 let exportJob=null;
 let pendingOpenPath = null;
+let mcpServer=null,mcpPort=0,mcpToken='',mcpBridgePath='';
+const mcpPending=new Map();
 app.on('open-file', (event, filePath) => {
   event.preventDefault();
   pendingOpenPath = filePath;
@@ -690,7 +694,90 @@ function setupIPC(){
     }
     return sysText?[{role:'system',content:sysText},...normalized]:normalized;
   };
-  handle('ai:chat',async({messages,tools})=>{
+  const readChatResponse=async(response,modelFallback)=>{
+    const ctype=String(response.headers.get('content-type')||'').toLowerCase();
+    if(!ctype.includes('text/event-stream')||!response.body){
+      const body=await response.json();
+      const choice=body.choices?.[0];
+      if(!choice?.message)throw new Error('模型未返回有效消息。');
+      const msg=choice.message;
+      const reasoning=String(msg.reasoning_content||msg.reasoning||'');
+      return {message:msg,reasoning,usage:body.usage||null,model:body.model||modelFallback};
+    }
+    const reader=response.body.getReader();
+    const decoder=new TextDecoder('utf-8');
+    let buffer='';
+    let content='';
+    let reasoning='';
+    let modelName=modelFallback;
+    let usage=null;
+    const toolMap=new Map();
+    let lastEmit=0;
+    const emitDelta=(extra={})=>{
+      const now=Date.now();
+      if(!extra.force&&now-lastEmit<45)return;
+      lastEmit=now;
+      if(window&&!window.isDestroyed()){
+        window.webContents.send('ai:chat-delta',{
+          contentLen:content.length,
+          reasoningLen:reasoning.length,
+          contentTail:content.slice(-260),
+          reasoningTail:reasoning.slice(-260),
+          content,
+          reasoning,
+          toolCount:toolMap.size,
+          ...extra
+        });
+      }
+    };
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split(/\r?\n/);
+      buffer=lines.pop()||'';
+      for(const rawLine of lines){
+        const line=rawLine.trim();
+        if(!line||!line.startsWith('data:'))continue;
+        const payload=line.slice(5).trim();
+        if(payload==='[DONE]')continue;
+        let evt;
+        try{evt=JSON.parse(payload);}catch{continue;}
+        if(evt.model)modelName=evt.model;
+        if(evt.usage)usage=evt.usage;
+        const delta=evt.choices?.[0]?.delta;
+        if(!delta)continue;
+        if(typeof delta.reasoning_content==='string'&&delta.reasoning_content){
+          reasoning+=delta.reasoning_content;
+          emitDelta({phase:'reasoning'});
+        }else if(typeof delta.reasoning==='string'&&delta.reasoning){
+          reasoning+=delta.reasoning;
+          emitDelta({phase:'reasoning'});
+        }
+        if(typeof delta.content==='string'&&delta.content){
+          content+=delta.content;
+          emitDelta({phase:'content'});
+        }
+        if(Array.isArray(delta.tool_calls)){
+          for(const tc of delta.tool_calls){
+            const idx=tc.index??0;
+            if(!toolMap.has(idx))toolMap.set(idx,{id:tc.id||`call_${idx}`,type:'function',function:{name:'',arguments:''}});
+            const entry=toolMap.get(idx);
+            if(tc.id)entry.id=tc.id;
+            if(tc.function?.name)entry.function.name+=tc.function.name;
+            if(tc.function?.arguments)entry.function.arguments+=tc.function.arguments;
+            emitDelta({phase:'tool',toolName:entry.function.name});
+          }
+        }
+      }
+    }
+    emitDelta({phase:'done',force:true});
+    const toolCalls=[...toolMap.entries()].sort((a,b)=>a[0]-b[0]).map(([,v])=>v).filter(v=>v.function.name);
+    const message={role:'assistant',content:content||'',...(toolCalls.length?{tool_calls:toolCalls}:{})};
+    return {message,reasoning,usage,model:modelName};
+  };
+
+  handle('ai:chat',async({messages,tools,stream=true})=>{
     const settings=await readSettings();
     if(!settings.model)throw new Error('请先在 AI 设置中配置 DeepSeek、OpenAI 或本机模型的服务地址与模型名称。');
     const base=endpointURL(settings.endpoint);
@@ -699,51 +786,66 @@ function setupIPC(){
     if(activeAiAbort){try{activeAiAbort.abort();}catch{}}
     const controller=new AbortController();
     activeAiAbort=controller;
-    const timeout=setTimeout(()=>controller.abort(),180000);
+    const timeout=setTimeout(()=>controller.abort(),240000);
     const postChat=async(payload)=>fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify(payload),signal:controller.signal});
     try{
       const hasTools=Array.isArray(tools)&&tools.length>0;
       const cleanWithTools=sanitizeChatMessages(messages,{stripTools:false});
-      const basePayload={model:settings.model,messages:cleanWithTools,temperature:0.45,max_tokens:1200};
+      const isReasoner=/reasoner|r1|o1|o3/i.test(String(settings.model||''));
+      const maxTokens=isReasoner?6144:4096;
+      const basePayload={
+        model:settings.model,
+        messages:cleanWithTools,
+        ...(isReasoner?{}:{temperature:0.45}),
+        max_tokens:maxTokens,
+        ...(stream?{stream:true,stream_options:{include_usage:true}}:{})
+      };
       let response;
       let toolsFallback=false;
       let lastErrText='';
 
       if(hasTools){
-        // 1) 标准 OpenAI/DeepSeek 工具调用（带 tool_choice）
+        // 1) 标准 OpenAI/DeepSeek 流式工具调用（带 tool_choice）
         response=await postChat({...basePayload,tools,tool_choice:'auto'});
-        // 2) 部分本机/代理模型不支持 tool_choice 字段，但支持 tools：去掉 tool_choice 重试
+        // 1b) 若网关不支持 stream_options，去掉 stream_options 重试
+        if(!response.ok&&stream&&(response.status===400||response.status===422)){
+          const noOpts={...basePayload};delete noOpts.stream_options;
+          response=await postChat({...noOpts,tools,tool_choice:'auto'});
+        }
+        // 2) 部分本机/代理模型不支持 tool_choice 或流式 tools：降级非流式或去 tool_choice 重试
         if(!response.ok&&(response.status===400||response.status===422)){
           lastErrText=(await response.text().catch(()=>'')).slice(0,220);
-          response=await postChat({...basePayload,tools});
+          response=await postChat({model:settings.model,messages:cleanWithTools,temperature:0.45,max_tokens:maxTokens,tools});
         }
-        // 3) 若模型完全不支持 native tools，将历史 tool 消息展平为纯文本并启用文本 JSON 工具协议降级重试
+        // 3) 若模型完全不支持 native tools，展平历史并启用文本 JSON 工具协议流式重试
         if(!response.ok&&(response.status===400||response.status===422||response.status===500)){
           lastErrText=(await response.text().catch(()=>'')).slice(0,220);
           toolsFallback=true;
           const flatMsgs=sanitizeChatMessages(messages,{stripTools:true});
-          response=await postChat({model:settings.model,messages:flatMsgs,temperature:0.45,max_tokens:1200});
+          response=await postChat({model:settings.model,messages:flatMsgs,max_tokens:maxTokens,...(stream?{stream:true}:{})});
         }
       }else{
         response=await postChat(basePayload);
+        if(!response.ok&&stream&&(response.status===400||response.status===422)){
+          const noOpts={...basePayload};delete noOpts.stream_options;
+          response=await postChat(noOpts);
+        }
       }
 
-      // 4) 终极 400 兼容兜底：部分推理模型（如 R1/o1/Gemma 本地模板）不支持 system role 或 temperature
+      // 4) 终极 400 兼容兜底：部分推理模型不支持 system role / temperature / stream
       if(!response.ok&&(response.status===400||response.status===422)){
         lastErrText=(await response.text().catch(()=>'')).slice(0,220);
         toolsFallback=true;
         const minimalMsgs=sanitizeChatMessages(messages,{stripTools:true,mergeSystemToUser:true});
-        response=await postChat({model:settings.model,messages:minimalMsgs,max_tokens:1200});
+        response=await postChat({model:settings.model,messages:minimalMsgs,max_tokens:maxTokens});
       }
 
       if(!response.ok){
         const errText=(await response.text().catch(()=>'')).slice(0,240)||lastErrText;
         throw new Error(`模型服务返回 HTTP ${response.status}${errText?' · '+errText:''}`);
       }
-      const body=await response.json();
-      const choice=body.choices?.[0];
-      if(!choice?.message)throw new Error('模型未返回有效消息。');
-      return {message:choice.message,usage:body.usage||null,model:body.model||settings.model,toolsFallback};
+      const parsed=await readChatResponse(response,settings.model);
+      return {...parsed,toolsFallback};
     }catch(error){
       if(error?.name==='AbortError')throw new Error('已停止生成');
       throw error;
@@ -751,6 +853,19 @@ function setupIPC(){
       clearTimeout(timeout);
       if(activeAiAbort===controller)activeAiAbort=null;
     }
+  });
+  handle('mcp:status',async()=>({
+    running:Boolean(mcpServer&&mcpPort),
+    port:mcpPort,
+    bridgeFile:mcpBridgePath,
+    serverScript:path.join(__dirname,'mcp-server.cjs')
+  }));
+  ipcMain.on('mcp:reply',(_event,{reqId,result})=>{
+    const entry=mcpPending.get(reqId);
+    if(!entry)return;
+    mcpPending.delete(reqId);
+    clearTimeout(entry.timer);
+    entry.resolve(result);
   });
   handle('ai:arrange',async({prompt,project})=>{
     const {validateProject,eventsForProject,parseArrangement}=await modelPromise;const p=validateProject(project);const settings=await readSettings();if(!settings.model)throw new Error('请先在设置中填写模型名称和服务地址。');const base=endpointURL(settings.endpoint);const apiKey=await decryptKeySafe(settings,base,{requireForRemote:true});
@@ -807,6 +922,54 @@ function applicationMenuTemplate(){
     {label:'帮助',submenu:[{label:'模型设置…',accelerator:'CmdOrCtrl+,',click:()=>send('settings')},{label:'关于 HARMONIA',click:()=>dialog.showMessageBox(window,{type:'info',title:'关于 HARMONIA',message:'HARMONIA · 和律',detail:`版本 ${app.getVersion()}\n作曲、编曲、采样与混音工作站\nElectron ${process.versions.electron} · Chromium ${process.versions.chrome}`})}]}
   ];
 }
+async function startLiveMcpBridge(){
+  if(mcpServer)return;
+  mcpToken=crypto.randomBytes(24).toString('hex');
+  mcpBridgePath=userFile('mcp-bridge.json');
+  const execInRenderer=(tool,args)=>new Promise((resolve,reject)=>{
+    if(!window||window.isDestroyed())return reject(new Error('Harmonia 主窗口未打开'));
+    const reqId=crypto.randomUUID();
+    const timer=setTimeout(()=>{mcpPending.delete(reqId);reject(new Error('实时 DAW 执行超时'));},30000);
+    mcpPending.set(reqId,{resolve,reject,timer});
+    window.webContents.send('mcp:exec',{reqId,tool,args:args||{}});
+  });
+  mcpServer=http.createServer((req,res)=>{
+    const json=(code,obj)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj));};
+    const auth=String(req.headers.authorization||'');
+    if(auth!==`Bearer ${mcpToken}`)return json(401,{ok:false,error:'Unauthorized'});
+    if(req.method==='GET'&&req.url==='/health'){
+      return json(200,{ok:true,version:app.getVersion(),pid:process.pid,connected:Boolean(window&&!window.isDestroyed())});
+    }
+    if(req.method==='POST'&&req.url==='/exec'){
+      let raw='';
+      req.on('data',chunk=>{raw+=chunk;if(raw.length>2_000_000)req.destroy();});
+      req.on('end',async()=>{
+        try{
+          const body=JSON.parse(raw||'{}');
+          const result=await execInRenderer(String(body.tool||''),body.args||{});
+          json(200,result);
+        }catch(err){
+          json(500,{ok:false,error:String(err?.message||err)});
+        }
+      });
+      return;
+    }
+    json(404,{ok:false,error:'Not found'});
+  });
+  await new Promise((resolve)=>{
+    mcpServer.listen(0,'127.0.0.1',async()=>{
+      const addr=mcpServer.address();
+      mcpPort=typeof addr==='object'&&addr?addr.port:0;
+      try{await atomicWrite(mcpBridgePath,JSON.stringify({port:mcpPort,token:mcpToken,pid:process.pid,version:app.getVersion()}));}catch{}
+      resolve();
+    });
+    mcpServer.on('error',()=>resolve());
+  });
+}
+function stopLiveMcpBridge(){
+  if(mcpServer){try{mcpServer.close();}catch{}mcpServer=null;}
+  if(mcpBridgePath){try{require('node:fs').unlinkSync(mcpBridgePath);}catch{}}
+}
 app.whenReady().then(async()=>{
   if(!ownsInstance)return;
   session.defaultSession.setPermissionRequestHandler((contents,permission,callback,details)=>callback(contents===window?.webContents&&permission==='media'&&(details.mediaTypes||[]).every(x=>x==='audio')));
@@ -839,7 +1002,9 @@ app.whenReady().then(async()=>{
     }finally{setTimeout(()=>app.exit(0),400);}
     return;
   }
-  createWindow();app.on('activate',()=>{if(!window)createWindow();});
+  createWindow();
+  startLiveMcpBridge().catch(()=>{});
+  app.on('activate',()=>{if(!window)createWindow();});
 });
 app.on('window-all-closed',()=>{if(process.env.KITHARA_QA_REAL!=='1')app.quit();});
-app.on('before-quit',()=>{quitting=true;});
+app.on('before-quit',()=>{quitting=true;stopLiveMcpBridge();try{diffsinger.stopDaemon?.();}catch{}});

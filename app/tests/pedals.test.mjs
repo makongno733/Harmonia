@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePedals, pedalEqBands, applyPedalsToTrack, applyPreset, PEDAL_PRESETS, DEFAULT_PEDALS, applyAdsr, readAdsr } from '../src/pedals.mjs';
+import { normalizePedals, pedalEqBands, applyPedalsToTrack, applyPreset, PEDAL_PRESETS, GOODIZER_MODES, DEFAULT_PEDALS, applyAdsr, readAdsr } from '../src/pedals.mjs';
 import { defaultSynth } from '../src/synth.mjs';
 
 test('默认踏板：全部旁通，只有均衡默认开', () => {
@@ -62,4 +62,19 @@ test('ADSR 踏板直接改合成器 ENV1，没有合成器时安全返回', () =
   assert.equal(env.release, 1.2);
   assert.equal(readAdsr(track).sustain, 0.5);
   assert.equal(applyAdsr({ synth: null }, {}), false);
+});
+
+test('Soundgoodizer A/B/C/D 模式与强度归一化正确', () => {
+  assert.deepEqual(Object.keys(GOODIZER_MODES), ['A', 'B', 'C', 'D']);
+  const def = normalizePedals(undefined).goodizer;
+  assert.equal(def.on, false);
+  assert.equal(def.mode, 'A');
+  assert.equal(def.amount, 0.45);
+  const clamped = normalizePedals({ goodizer: { on: true, mode: 'Z', amount: 3.5 } }).goodizer;
+  assert.equal(clamped.on, true);
+  assert.equal(clamped.mode, 'A');
+  assert.equal(clamped.amount, 1);
+  const modeC = normalizePedals({ goodizer: { on: true, mode: 'C', amount: 0.72 } }).goodizer;
+  assert.equal(modeC.mode, 'C');
+  assert.equal(modeC.amount, 0.72);
 });

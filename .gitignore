@@ -17,4 +17,5 @@ app/assets/soundfonts/*.sf2
 dist/
 evidence/*
 !evidence/ui-v1.2.4/
+!evidence/ui-v2.0.0/
 docs/土壤水分韧性报告/

@@ -145,23 +145,48 @@ export function phonemize(text, language = 'ja') {
   } else if (lang === 'zh') {
     const syllables = raw.split(/[\s'’·-]+/).filter(Boolean);
     for (const syllable of syllables) candidates.push(...pinyinSyllable(syllable));
-    // 直接写汉字的情况：声库若按汉字存别名，原词/单字就能命中（不内置汉字→拼音字典）
-    if (/[\u3400-\u9fff]/.test(raw)) candidates.push(...rawChunks(raw));
+    // 直接写汉字的情况：先保留原字（命中原生中文声库），再转拼音与跨语种假名近似（让重音 Teto 等日语声库也能清晰唱中文！）
+    if (/[\u3400-\u9fff]/.test(raw)) {
+      candidates.push(...rawChunks(raw));
+      for (const ch of [...raw]) {
+        const py = HANZI_TO_PINYIN[ch];
+        if (py) {
+          candidates.push(...pinyinSyllable(py));
+          candidates.push(...pinyinToKana(py));
+        }
+      }
+    }
+    for (const syllable of syllables) candidates.push(...pinyinToKana(syllable));
   } else if (lang === 'en') {
-    for (const word of raw.split(/\s+/)) candidates.push(...englishChunks(word));
+    for (const word of raw.split(/\s+/)) {
+      candidates.push(...englishChunks(word));
+      candidates.push(...latinToKana(word));
+    }
   } else if (lang === 'fr') {
-    for (const word of raw.split(/\s+/)) candidates.push(...frenchChunks(word));
+    for (const word of raw.split(/\s+/)) {
+      candidates.push(...frenchChunks(word));
+      candidates.push(...latinToKana(word));
+    }
   } else if (lang === 'de' || lang === 'it' || lang === 'es' || lang === 'pt' || lang === 'latin') {
-    for (const word of raw.split(/\s+/)) candidates.push(...latinChunks(word));
+    for (const word of raw.split(/\s+/)) {
+      candidates.push(...latinChunks(word));
+      candidates.push(...latinToKana(word));
+    }
   } else if (lang === 'ru') {
     const latin = cyrillicToLatin(raw);
     candidates.push(latin);
-    for (const word of latin.split(/\s+/)) candidates.push(...latinChunks(word));
+    for (const word of latin.split(/\s+/)) {
+      candidates.push(...latinChunks(word));
+      candidates.push(...latinToKana(word));
+    }
     candidates.push(...rawChunks(raw));
   } else if (lang === 'ko') {
     const latin = hangulToLatin(raw);
     candidates.push(latin);
-    for (const word of latin.split(/\s+/)) candidates.push(...latinChunks(word));
+    for (const word of latin.split(/\s+/)) {
+      candidates.push(...latinChunks(word));
+      candidates.push(...latinToKana(word));
+    }
     candidates.push(...rawChunks(raw));
   } else if (lang === 'raw') {
     candidates.push(...rawChunks(raw));
@@ -237,4 +262,106 @@ function rawChunks(text) {
     if (chars.length > 1 && chars.length <= 8) out.push(...chars);
   }
   return out;
+}
+
+// 常用歌词汉字 → 拼音表（使重音 Teto 等日语声库也能流畅唱中文歌词，且优先兼容原生中文声库）
+const HANZI_TO_PINYIN = {
+  你:'ni',我:'wo',他:'ta',她:'ta',它:'ta',的:'de',了:'le',是:'shi',在:'zai',有:'you',不:'bu',这:'zhe',那:'na',
+  人:'ren',一:'yi',二:'er',三:'san',四:'si',五:'wu',六:'liu',七:'qi',八:'ba',九:'jiu',十:'shi',百:'bai',千:'qian',万:'wan',
+  爱:'ai',梦:'meng',风:'feng',月:'yue',星:'xing',光:'guang',海:'hai',天:'tian',空:'kong',夜:'ye',云:'yun',雨:'yu',雪:'xue',
+  花:'hua',心:'xin',手:'shou',眼:'yan',泪:'lei',声:'sheng',音:'yin',歌:'ge',唱:'chang',笑:'xiao',哭:'ku',走:'zou',来:'lai',
+  去:'qu',回:'hui',到:'dao',想:'xiang',念:'nian',忘:'wang',记:'ji',永:'yong',远:'yuan',时:'shi',间:'jian',年:'nian',岁:'sui',
+  春:'chun',夏:'xia',秋:'qiu',冬:'dong',黑:'hei',白:'bai',红:'hong',蓝:'lan',青:'qing',紫:'zi',金:'jin',银:'yin',
+  世:'shi',界:'jie',未:'wei',希:'xi',望:'wang',自:'zi',由:'you',孤:'gu',独:'du',温:'wen',柔:'rou',美:'mei',丽:'li',
+  快:'kuai',乐:'le',悲:'bei',伤:'shang',忆:'yi',相:'xiang',遇:'yu',离:'li',开:'kai',等:'deng',待:'dai',守:'shou',护:'hu',
+  奇:'qi',迹:'ji',魔:'mo',法:'fa',闪:'shan',耀:'yao',燃:'ran',烧:'shao',飞:'fei',翔:'xiang',好:'hao',吗:'ma',吧:'ba',呢:'ne',
+  啊:'a',呀:'ya',哦:'o',嗯:'en',啦:'la',哈:'ha',再:'zai',见:'jian',说:'shuo',听:'ting',看:'kan',知:'zhi',道:'dao',明:'ming',
+  日:'ri',今:'jin',昨:'zuo',早:'zao',晚:'wan',晨:'chen',暮:'mu',阳:'yang',影:'ying',火:'huo',水:'shui',山:'shan',河:'he',
+  路:'lu',门:'men',窗:'chuang',灯:'deng',城:'cheng',街:'jie',落:'luo',吹:'chui',起:'qi',停:'ting',住:'zhu',下:'xia',
+  上:'shang',前:'qian',后:'hou',左:'zuo',右:'you',中:'zhong',里:'li',外:'wai',边:'bian',头:'tou',尾:'wei',
+  谁:'shei',什:'shen',么:'me',为:'wei',何:'he',如:'ru',果:'guo',就:'jiu',也:'ye',都:'dou',还:'hai',会:'hui',能:'neng',
+  要:'yao',愿:'yuan',给:'gei',把:'ba',被:'bei',让:'rang',和:'he',与:'yu',同:'tong',共:'gong',只:'zhi',因:'yin',
+  向:'xiang',着:'zhe',过:'guo',完:'wan',全:'quan',真:'zhen',很:'hen',太:'tai',最:'zui',更:'geng',多:'duo',少:'shao',
+  大:'da',小:'xiao',长:'chang',短:'duan',高:'gao',低:'di',深:'shen',浅:'qian',轻:'qing',重:'zhong',冷:'leng',暖:'nuan',
+  甜:'tian',苦:'ku',酸:'suan',痛:'tong',醉:'zui',醒:'xing',睡:'shui',幻:'huan',灵:'ling',魂:'hun',命:'ming',运:'yun',
+  神:'shen',仙:'xian',樱:'ying',蝶:'die',羽:'yu',翼:'yi',剑:'jian',琴:'qin',弦:'xian',律:'lv',调:'diao',拍:'pai',舞:'wu'
+};
+
+const DAKUTEN_FALLBACK = {
+  が:'か',ぎ:'き',ぐ:'く',げ:'け',ご:'こ',ざ:'さ',じ:'し',ず:'す',ぜ:'せ',ぞ:'そ',
+  だ:'た',ぢ:'ち',づ:'つ',で:'て',ど:'と',ば:'は',び:'ひ',ぶ:'ふ',べ:'へ',ぼ:'ほ',
+  ぱ:'は',ぴ:'ひ',ぷ:'ふ',ぺ:'へ',ぽ:'ほ',を:'お'
+};
+
+const PINYIN_INIT_TO_KANA_ROW = {
+  '': ['あ','い','う','え','お'],
+  b: ['ば','び','ぶ','べ','ぼ'], p: ['ぱ','ぴ','ぷ','ぺ','ぽ'],
+  m: ['ま','み','む','め','も'], f: ['ふぁ','ふぃ','ふ','ふぇ','ふぉ'],
+  d: ['だ','でぃ','どぅ','で','ど'], t: ['た','てぃ','とぅ','て','と'],
+  n: ['な','に','ぬ','ね','の'], l: ['ら','り','る','れ','ろ'],
+  g: ['が','ぎ','ぐ','げ','ご'], k: ['か','き','く','け','こ'],
+  h: ['は','ひ','ふ','へ','ほ'],
+  j: ['じゃ','じ','じゅ','じぇ','じょ'], q: ['ちゃ','ち','ちゅ','ちぇ','ちょ'], x: ['しゃ','し','しゅ','しぇ','しょ'],
+  zh: ['じゃ','じ','じゅ','じぇ','じょ'], ch: ['ちゃ','ち','ちゅ','ちぇ','ちょ'], sh: ['しゃ','し','しゅ','しぇ','しょ'],
+  r: ['ら','り','る','れ','ろ'],
+  z: ['ざ','じ','ず','ぜ','ぞ'], c: ['つぁ','ち','つ','つぇ','つぉ'], s: ['さ','し','す','せ','そ'],
+  y: ['や','い','ゆ','いぇ','よ'], w: ['わ','うぃ','う','うぇ','を']
+};
+
+/** 拼音 → 近似日语假名（让重音 Teto 等日语 UTAU 声库能自然演唱中文）。 */
+export function pinyinToKana(syllable) {
+  const plain = stripTones(syllable).replace(/[^a-zv]/gi, '').toLowerCase();
+  if (!plain) return [];
+  const init = PINYIN_INITIALS.find((item) => plain.startsWith(item)) || '';
+  const fin = plain.slice(init.length);
+  const row = PINYIN_INIT_TO_KANA_ROW[init] || PINYIN_INIT_TO_KANA_ROW[''];
+  let vIdx = 0;
+  if (/^(i|in|ing)$/.test(fin) || fin === '') vIdx = 1;
+  else if (/^(u|un|v|vn|ue|iu|ou|ong)$/.test(fin)) vIdx = fin === 'ou' || fin === 'ong' ? 4 : 2;
+  else if (/^(e|ei|en|eng|ie|ye|er)$/.test(fin)) vIdx = 3;
+  else if (/^(o|uo|ao)$/.test(fin)) vIdx = 4;
+  else if (/^(a|ai|an|ang|ia|ian|iang|ua|uai|uan|uang)$/.test(fin)) vIdx = 0;
+  const primary = row[vIdx] || row[0];
+  const fallbackSimple = primary.length > 1 ? primary[0] : '';
+  const unvoiced = DAKUTEN_FALLBACK[primary] || DAKUTEN_FALLBACK[fallbackSimple] || '';
+  return [primary, fallbackSimple, unvoiced].filter(Boolean);
+}
+
+const EN_WORD_KANA = {
+  hello:'へ', world:'わ', love:'ら', you:'ゆ', me:'み', my:'ま', sky:'す', star:'た',
+  night:'な', light:'ら', dream:'ど', song:'そ', sing:'し', heart:'は', time:'た',
+  fly:'ふ', high:'は', free:'ふ', fire:'ふぁ', wind:'うぃ', rain:'れ', snow:'す',
+  moon:'む', sun:'さ', day:'で', way:'うぇ', stay:'す', say:'せ', play:'ぷ',
+  blue:'ぶ', red:'れ', white:'わ', dark:'だ', soul:'そ', voice:'ぼ', eyes:'あ',
+  forever:'ふぉ', never:'ね', ever:'え', always:'お', feel:'ふぃ', see:'し', be:'び'
+};
+
+/** 英语/拉丁音节 → 近似日语假名（让 Teto 等日语声库也能唱英语/韩语/法语）。 */
+export function latinToKana(word) {
+  const clean = deaccent(word).toLowerCase().replace(/[^a-z]/g, '');
+  if (!clean) return [];
+  if (EN_WORD_KANA[clean]) {
+    const k0 = EN_WORD_KANA[clean];
+    return [k0, k0.length > 1 ? k0[0] : '', DAKUTEN_FALLBACK[k0] || ''].filter(Boolean);
+  }
+  if (JA_ROMAJI[clean]) return [JA_ROMAJI[clean]];
+  const m = clean.match(/^([bcdfghjklmnpqrstvwxz]{0,2})([aeiouy]+)/);
+  if (!m) return ['あ'];
+  const c = m[1];
+  const v = m[2][0];
+  const vMap = { a: 0, i: 1, y: 1, u: 2, e: 3, o: 4 };
+  const cMap = {
+    '': ['あ','い','う','え','お'],
+    k: ['か','き','く','け','こ'], c: ['か','し','く','せ','こ'], g: ['が','ぎ','ぐ','げ','ご'],
+    s: ['さ','し','す','せ','そ'], sh: ['しゃ','し','しゅ','しぇ','しょ'], z: ['ざ','じ','ず','ぜ','ぞ'],
+    t: ['た','ち','つ','て','と'], th: ['さ','し','す','せ','そ'], ch: ['ちゃ','ち','ちゅ','ちぇ','ちょ'],
+    d: ['だ','でぃ','どぅ','で','ど'], n: ['な','に','ぬ','ね','の'],
+    h: ['は','ひ','ふ','へ','ほ'], f: ['ふぁ','ふぃ','ふ','ふぇ','ふぉ'],
+    p: ['ぱ','ぴ','ぷ','ぺ','ぽ'], b: ['ば','び','ぶ','べ','ぼ'], v: ['ば','び','ぶ','べ','ぼ'],
+    m: ['ま','み','む','め','も'], r: ['ら','り','る','れ','ろ'], l: ['ら','り','る','れ','ろ'],
+    w: ['わ','うぃ','う','うぇ','を'], j: ['じゃ','じ','じゅ','じぇ','じょ'], y: ['や','い','ゆ','いぇ','よ']
+  };
+  const row = cMap[c] || cMap[c[0]] || cMap[''];
+  const k = row[vMap[v] ?? 0] || 'あ';
+  return [k, k.length > 1 ? k[0] : ''].filter(Boolean);
 }

@@ -251,7 +251,23 @@ export const EQ_PRESETS = Object.freeze({
   vocal: { name: '人声', bands: [
     { type: 'lowcut', freq: 90, gain: 0, q: 0.7 },
     { type: 'bell', freq: 320, gain: -2.5, q: 1.1 },
-    { type: 'bell', freq: 3200, gain: 2.5, q: 1.2 }
+    { type: 'bell', freq: 3200, gain: 2.5, q: 1.2 },
+    { type: 'highshelf', freq: 10500, gain: 2.2, q: 0.7 }
+  ] },
+  warm: { name: '温暖低频', bands: [
+    { type: 'lowshelf', freq: 140, gain: 3.2, q: 0.7 },
+    { type: 'bell', freq: 420, gain: -1.8, q: 1.2 },
+    { type: 'highshelf', freq: 8500, gain: -1.2, q: 0.7 }
+  ] },
+  air: { name: '空气提亮', bands: [
+    { type: 'lowcut', freq: 75, gain: 0, q: 0.7 },
+    { type: 'bell', freq: 3800, gain: 2.2, q: 1.0 },
+    { type: 'highshelf', freq: 11000, gain: 4.0, q: 0.7 }
+  ] },
+  deMud: { name: '去闷浑', bands: [
+    { type: 'lowcut', freq: 80, gain: 0, q: 0.7 },
+    { type: 'bell', freq: 260, gain: -3.8, q: 1.4 },
+    { type: 'bell', freq: 2400, gain: 1.8, q: 1.1 }
   ] },
   piano: { name: '钢琴', bands: [
     { type: 'lowshelf', freq: 180, gain: 1.5, q: 0.7 },

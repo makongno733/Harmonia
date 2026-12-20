@@ -24,7 +24,15 @@ export const DEFAULT_PEDALS = Object.freeze({
   tremolo: { on: false, rate: 5, depth: 0.55 },
   delay: { on: false, time: 0.32, feedback: 0.35, mix: 0.3 },
   eq3: { on: true, low: 0, mid: 0, high: 0 },
-  reverb: { on: false }
+  reverb: { on: false },
+  goodizer: { on: false, mode: 'A', amount: 0.45 }
+});
+
+export const GOODIZER_MODES = Object.freeze({
+  A: { id: 'A', name: '温暖厚实', en: 'Warm Punch', low: 5.2, lowFreq: 110, mid: -1.6, midFreq: 360, high: 3.4, highFreq: 8500, drive: 0.42 },
+  B: { id: 'B', name: '清澈通透', en: 'Bright Air', low: 2.4, lowFreq: 95, mid: 3.8, midFreq: 3100, high: 5.0, highFreq: 11000, drive: 0.28 },
+  C: { id: 'C', name: '史诗冲击', en: 'Epic Loud', low: 6.2, lowFreq: 85, mid: -2.4, midFreq: 440, high: 4.8, highFreq: 4600, drive: 0.65 },
+  D: { id: 'D', name: '丝滑紧致', en: 'Tight Glue', low: 3.0, lowFreq: 140, mid: 2.4, midFreq: 2400, high: 2.2, highFreq: 9000, drive: 0.34 }
 });
 
 const AMP_CABS = new Set(['open', 'closed', 'direct']);
@@ -49,6 +57,7 @@ export function normalizePedals(pedals) {
   const phaser = source.phaser || {};
   const tremolo = source.tremolo || {};
   const delay = source.delay || {};
+  const goodizer = source.goodizer || {};
   return {
     adsr: {
       on: adsr.on !== false,
@@ -100,7 +109,12 @@ export function normalizePedals(pedals) {
       feedback: clamp(delay.feedback ?? DEFAULT_PEDALS.delay.feedback, 0, 0.92),
       mix: clamp(delay.mix ?? DEFAULT_PEDALS.delay.mix, 0, 1)
     },
-    reverb: { on: reverb.on === true }
+    reverb: { on: reverb.on === true },
+    goodizer: {
+      on: goodizer.on === true,
+      mode: ['A', 'B', 'C', 'D'].includes(goodizer.mode) ? goodizer.mode : 'A',
+      amount: clamp(goodizer.amount ?? DEFAULT_PEDALS.goodizer.amount, 0, 1)
+    }
   };
 }
 

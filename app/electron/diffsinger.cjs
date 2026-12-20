@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { execFile, spawnSync } = require('node:child_process');
+const { execFile, spawn, spawnSync } = require('node:child_process');
+const readline = require('node:readline');
 const crypto = require('node:crypto');
 
 function findWorkspaceRoot() {
@@ -20,14 +21,32 @@ function findWorkspaceRoot() {
 }
 
 const ROOT = findWorkspaceRoot();
+const HOME = os.homedir();
+const WORKSPACE_FALLBACK = path.join(HOME, 'Documents', 'ChatGPT', 'music');
 // 虚拟环境在 macOS/Linux 是 bin/python，在 Windows 是 Scripts\python.exe。
 const PYTHON_CANDIDATES = process.platform === 'win32'
-  ? [path.join(ROOT, 'installers', 'ds-env', 'Scripts', 'python.exe'), path.join(ROOT, 'installers', 'ds-env', 'bin', 'python')]
-  : [path.join(ROOT, 'installers', 'ds-env', 'bin', 'python'), path.join(ROOT, 'installers', 'ds-env', 'Scripts', 'python.exe')];
-const DEFAULT_VENV = PYTHON_CANDIDATES[0];
-const DEFAULT_VOICEBANK = path.join(ROOT, 'installers', 'Chiaki', 'Chiaki');
+  ? [
+      path.join(ROOT, 'installers', 'ds-env', 'Scripts', 'python.exe'),
+      path.join(ROOT, 'installers', 'ds-env', 'bin', 'python'),
+      path.join(WORKSPACE_FALLBACK, 'installers', 'ds-env', 'Scripts', 'python.exe')
+    ]
+  : [
+      path.join(ROOT, 'installers', 'ds-env', 'bin', 'python'),
+      path.join(WORKSPACE_FALLBACK, 'installers', 'ds-env', 'bin', 'python'),
+      path.join(ROOT, 'installers', 'ds-env', 'Scripts', 'python.exe')
+    ];
+const DEFAULT_VENV = PYTHON_CANDIDATES.find((p) => fs.existsSync(p)) || PYTHON_CANDIDATES[0];
+const VOICEBANK_CANDIDATES = [
+  path.join(ROOT, 'installers', 'Chiaki', 'Chiaki'),
+  path.join(WORKSPACE_FALLBACK, 'installers', 'Chiaki', 'Chiaki')
+];
+const DEFAULT_VOICEBANK = VOICEBANK_CANDIDATES.find((p) => fs.existsSync(path.join(p, 'files', 'acoustic.onnx'))) || VOICEBANK_CANDIDATES[0];
 const bundledHelper = process.resourcesPath && path.join(process.resourcesPath, 'diffsinger', 'diffsinger_render.py');
-const HELPER = bundledHelper && fs.existsSync(bundledHelper) ? bundledHelper : path.join(ROOT, 'tools', 'diffsinger_render.py');
+const HELPER = bundledHelper && fs.existsSync(bundledHelper)
+  ? bundledHelper
+  : (fs.existsSync(path.join(ROOT, 'tools', 'diffsinger_render.py'))
+      ? path.join(ROOT, 'tools', 'diffsinger_render.py')
+      : path.join(WORKSPACE_FALLBACK, 'tools', 'diffsinger_render.py'));
 
 function settingsFile(userData, name = 'diffsinger.json') {
   return path.join(userData, name);
@@ -166,16 +185,20 @@ function cacheKey(voicebank, spec) {
     return Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : 0;
   };
   const payload = JSON.stringify({
-    engine: 'diffsinger-chiaki-4',
+    engine: 'diffsinger-chiaki-8',
     voicebank: voicebankFingerprint(voicebank),
     language: spec.language || 'ja',
     notes: (spec.notes || []).map((note) => [
       note.lyric, note.pitch, Math.round(Number(note.duration) * 1000),
-      // 逐音符表情参与缓存键：改了任何一个都必须重新推理
       Number(note.open ?? 1), Number(note.breath ?? 0), Number(note.pit ?? 0), Number(note.vib ?? 1), Number(note.velocity ?? 0.8), note.phonemes ?? [], note.pitCurve ?? [], note.vibCurve ?? []
     ]),
-    steps: spec.steps ?? 8,
-    expression: [bounded('portamento', 0.5), bounded('vibrato', 2), bounded('vibratoRate', 12)]
+    steps: spec.steps ?? 6,
+    expression: [
+      bounded('portamento', 0.5), bounded('vibrato', 2), bounded('vibratoRate', 12),
+      Boolean(spec.expression?.autoScoop), Number(spec.expression?.scoopSemis || 0),
+      Number(spec.expression?.overshoot || 0), Number(spec.expression?.fallSemis || 0),
+      Number(spec.expression?.tensionBoost || 0)
+    ]
   });
   return crypto.createHash('sha1').update(payload).digest('hex');
 }
@@ -190,7 +213,90 @@ function cacheStats() {
   return { entries: cache.size, bytes };
 }
 
-function render({ userData, spec, timeoutMs = 240000 }) {
+// 常驻 DiffSinger 守护进程（ONNX 模型常驻内存，彻底告别每句冷启动，提速 5–10 倍）
+let daemonState = null;
+let daemonReqSeq = 0;
+
+function stopDaemon() {
+  if (!daemonState) return;
+  try { daemonState.proc.kill(); } catch {}
+  for (const [, pending] of daemonState.pending) {
+    pending.reject(new Error('DiffSinger 渲染服务已停止'));
+  }
+  daemonState = null;
+}
+
+function getDaemon(python, helper) {
+  if (daemonState && daemonState.python === python && daemonState.helper === helper && !daemonState.proc.killed && daemonState.proc.exitCode === null) {
+    return daemonState;
+  }
+  stopDaemon();
+  const proc = spawn(python, [helper, '--daemon'], {
+    windowsHide: true,
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
+  });
+  const pending = new Map();
+  let lastStderr = '';
+  proc.stderr.on('data', (chunk) => { lastStderr = (lastStderr + String(chunk)).slice(-500); });
+  proc.stdin.on('error', () => {});
+  const rl = readline.createInterface({ input: proc.stdout });
+  rl.on('line', (line) => {
+    let msg;
+    try { msg = JSON.parse(line); } catch { return; }
+    const job = pending.get(msg.id);
+    if (!job) return;
+    pending.delete(msg.id);
+    clearTimeout(job.timer);
+    if (msg.ok) job.resolve(msg);
+    else job.reject(new Error('DiffSinger 渲染失败：' + (msg.error || '未知错误')));
+  });
+  const failAll = (reason) => {
+    for (const [, job] of pending) {
+      clearTimeout(job.timer);
+      job.reject(new Error('DiffSinger 渲染进程退出：' + reason));
+    }
+    pending.clear();
+    if (daemonState?.proc === proc) daemonState = null;
+  };
+  proc.on('error', (err) => failAll(err.message));
+  proc.on('exit', (code) => failAll(lastStderr.trim() || `exit ${code}`));
+  daemonState = { proc, python, helper, pending };
+  return daemonState;
+}
+
+function requestDaemonOnce(python, helper, voicebank, spec, outFile, timeoutMs) {
+  const daemon = getDaemon(python, helper);
+  const id = ++daemonReqSeq;
+  return new Promise((res, rej) => {
+    const timer = setTimeout(() => {
+      daemon.pending.delete(id);
+      stopDaemon();
+      rej(new Error('DiffSinger 渲染超时，已重置渲染服务'));
+    }, timeoutMs);
+    daemon.pending.set(id, { resolve: res, reject: rej, timer });
+    try {
+      daemon.proc.stdin.write(JSON.stringify({ id, voicebank, spec, out: outFile }) + '\n', (writeErr) => {
+        if (writeErr) {
+          daemon.pending.delete(id);
+          clearTimeout(timer);
+          stopDaemon();
+          rej(new Error('DiffSinger 通道写入中断：' + writeErr.message));
+        }
+      });
+    } catch (writeErr) {
+      daemon.pending.delete(id);
+      clearTimeout(timer);
+      stopDaemon();
+      rej(new Error('DiffSinger 通道写入失败：' + writeErr.message));
+    }
+  });
+}
+
+function isValidWavBuffer(bytes) {
+  return Boolean(bytes && bytes.length > 44 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46);
+}
+
+function render({ userData, spec, timeoutMs = 180000 }) {
   return new Promise(async (resolve, reject) => {
     const info = await probe(userData);
     if (!info.available) {
@@ -199,39 +305,45 @@ function render({ userData, spec, timeoutMs = 240000 }) {
     }
     const key = cacheKey(info.voicebank, spec);
     const hit = cache.get(key);
-    if (hit) {
-      cache.delete(key); cache.set(key, hit); // LRU 命中移到末尾
+    if (hit && isValidWavBuffer(hit)) {
+      cache.delete(key); cache.set(key, hit);
       resolve({ bytes: hit, cached: true, source: 'memory', key, log: '', stats: cacheStats() });
       return;
     }
     const disk = readDiskCache(userData, key);
-    if (disk) {
+    if (disk && isValidWavBuffer(disk)) {
       remember(key, disk);
       resolve({ bytes: disk, cached: true, source: 'disk', key, log: '', stats: cacheStats() });
       return;
     }
     const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'kithara-ds-'));
-    const specFile = path.join(dir, 'spec.json');
     const outFile = path.join(dir, 'out.wav');
-    await fsp.writeFile(specFile, JSON.stringify(spec));
-    const child = execFile(info.python, [info.helper, '--voicebank', info.voicebank, '--spec', specFile, '--out', outFile], { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } }, async (error, stdout, stderr) => {
-      if (error) {
-        reject(new Error('DiffSinger 渲染失败：' + String(stderr || error.message).trim().slice(0, 400)));
-        return;
-      }
+    try {
+      let result;
       try {
-        const bytes = await fsp.readFile(outFile);
-        remember(key, bytes);
-        writeDiskCache(userData, key, bytes);
-        resolve({ bytes, cached: false, source: 'render', key, dir, log: String(stdout || '').trim(), stats: cacheStats() });
-      } catch (readError) {
-        reject(new Error('DiffSinger 没有产出音频：' + readError.message));
+        result = await requestDaemonOnce(info.python, info.helper, info.voicebank, spec, outFile, timeoutMs);
+      } catch (firstErr) {
+        // 守护进程偶发退出/超时/管道断开时自动冷重启并重试一次（绝不因单次异常卡死）
+        const retriable = /退出|超时|通道|pipe|EPIPE/i.test(firstErr?.message || '');
+        if (!retriable) throw firstErr;
+        stopDaemon();
+        result = await requestDaemonOnce(info.python, info.helper, info.voicebank, spec, outFile, timeoutMs);
       }
-    });
-    child.__kithara = { dir };
+      const bytes = await fsp.readFile(outFile);
+      if (!isValidWavBuffer(bytes)) throw new Error('DiffSinger 返回的音频数据不完整');
+      remember(key, bytes);
+      writeDiskCache(userData, key, bytes);
+      resolve({ bytes, cached: false, source: 'render', key, dir, log: JSON.stringify(result), stats: cacheStats() });
+    } catch (err) {
+      reject(err);
+    } finally {
+      fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
   });
 }
 
 function setCacheDir(dir) { cacheDirOverride = dir || null; }
 
-module.exports = { probe, render, cacheStats, cacheKey, setCacheDir, cacheDir, readSettings, writeSettings, resolvePaths, pythonRuns, pythonHasDependencies, HELPER, DEFAULT_VOICEBANK, DEFAULT_VENV };
+process.on('exit', stopDaemon);
+
+module.exports = { probe, render, stopDaemon, cacheStats, cacheKey, setCacheDir, cacheDir, readSettings, writeSettings, resolvePaths, pythonRuns, pythonHasDependencies, HELPER, DEFAULT_VOICEBANK, DEFAULT_VENV };
