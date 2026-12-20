@@ -860,7 +860,7 @@ async function autoPickVoicebank(langHint='ja'){
     const pick=(
       want.startsWith('zh')?banks.find(b=>/chn|chinese|zh|kumi|luo|中文/i.test(`${b.name} ${b.folder} ${b.path}`)):
       want.startsWith('en')||want.startsWith('it')||want.startsWith('fr')||want.startsWith('es')||want.startsWith('de')?banks.find(b=>/matteo|eng|en\b/i.test(`${b.name} ${b.folder} ${b.path}`)):
-      banks.find(b=>/teto|テト|単独/i.test(`${b.name} ${b.folder} ${b.path}`))
+      (banks.find(b=>/単独|tandoku/i.test(`${b.folder} ${b.path}`))||banks.find(b=>/teto|テト/i.test(`${b.name} ${b.folder} ${b.path}`)&&!/エクストラ|extra/i.test(b.folder))||banks.find(b=>/minato|ponbo/i.test(`${b.name} ${b.folder}`)))
     )||banks[0];
     if(!pick?.path)return false;
     const loaded=await bridge.voicebankLoad(pick.path);
@@ -874,8 +874,18 @@ async function autoPickVoicebank(langHint='ja'){
 }
 async function ensureVoicebankForProject(){
   const vocalTrack=project.tracks.find(t=>t.kind==='vocal');
-  if(!vocalTrack||state.voicebank)return;
-  await autoPickVoicebank(vocalTrack.vocal?.language||'ja');
+  if(!vocalTrack)return;
+  const lang=String(vocalTrack.vocal?.language||'ja').toLowerCase();
+  const cur=state.voicebank;
+  const curLabel=`${cur?.name||''} ${cur?.path||''}`;
+  const wrongExtra=cur&&(cur.entries?.length||0)<80;
+  const wrongLang=cur&&(
+    (lang.startsWith('zh')&&!/chn|chinese|zh|kumi|luo|中文/i.test(curLabel))||
+    (lang.startsWith('ja')&&/chn|chinese|matteo/i.test(curLabel))
+  );
+  if(!cur||wrongExtra||wrongLang){
+    await autoPickVoicebank(lang);
+  }
 }
 async function restoreVoicebank(){
   let path='';try{path=localStorage.getItem('museline-voicebank-path')||'';}catch{}
@@ -5055,7 +5065,7 @@ async function saveProject(saveAs=false){
 async function replaceProject(next,message,focusTrackId=null){
   ensureTrackColors(next);
   state.audioMissing={};audio.audioLibrary.clear();
-  setTimeout(()=>{refreshAudioStatus().catch(()=>{});},50);audio.stop();project=validateProject(normalizeProject(next));history.clear();state.loopRange=null;state.loopDraft=null;audio.setLoopRange(null);state.notes.clear();state.revision++;state.proposal=null;state.aiError='';state.dirty=false;state.savedText=message;const focus=project.tracks.find(track=>track.id===focusTrackId)||project.tracks[0];chooseClip(focus.id,focus.clips[0]?.id);bridge?.dirty(false);audio.setProject(project);if(focusTrackId&&focus.clips[0])audio.seek(focus.clips[0].start);render();}
+  setTimeout(()=>{refreshAudioStatus().catch(()=>{});},50);audio.stop();project=validateProject(normalizeProject(next));history.clear();state.loopRange=null;state.loopDraft=null;audio.setLoopRange(null);state.notes.clear();state.revision++;state.proposal=null;state.aiError='';state.dirty=false;state.savedText=message;const focus=project.tracks.find(track=>track.id===focusTrackId)||project.tracks[0];chooseClip(focus.id,focus.clips[0]?.id);bridge?.dirty(false);audio.setProject(project);if(focusTrackId&&focus.clips[0])audio.seek(focus.clips[0].start);ensureVoicebankForProject();render();}
 async function doNew(demo=false){
   if(!await confirmReplace())return false;
   await bridge?.resetPath();

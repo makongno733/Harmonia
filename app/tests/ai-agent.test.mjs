@@ -19,7 +19,8 @@ import {
   selectToolsForPrompt,
   compactProjectContext,
   extractTextToolCalls,
-  auditProjectForAgent
+  auditProjectForAgent,
+  analyzeMusicalQuality
 } from '../src/agent-api.mjs';
 import { AI_SKILLS, resolveActiveSkills } from '../src/ai-skills.mjs';
 
@@ -134,4 +135,27 @@ test('AI Skills auto-routing and text JSON tool-call fallback work', () => {
   const auditTouhou = auditProjectForAgent(p, '写一首东方 ZUN 风燃曲');
   assert.equal(auditTouhou.passed, false);
   assert.ok(auditTouhou.issues.some((x) => x.includes('zun-trumpet')));
+
+  // Cadenza-style musical quality metrics
+  const q = analyzeMusicalQuality(p);
+  assert.ok(q.scaleAdherencePct >= 0 && q.scaleAdherencePct <= 100);
+  assert.equal(typeof q.velocitySpread, 'number');
+  assert.equal(typeof q.stereoWidth, 'number');
+  assert.ok(Array.isArray(q.registerCollisions));
+});
+
+test('KGStudio-style edit_notes supports humanize, snapToScale, and layerOctave', async () => {
+  const project = demoProject();
+  const track = project.tracks.find((t) => t.instrument !== 'drums') || project.tracks[0];
+  track.patterns[0].notes = [
+    { id: 'n1', start: 0, pitch: 61, duration: 1, velocity: 0.7 }, // C#4 (out of C major)
+    { id: 'n2', start: 1, pitch: 64, duration: 1, velocity: 0.7 }
+  ];
+  project.root = 0;
+  project.scale = 'major';
+  const ctx = { project, state: { trackId: track.id, notes: new Set() }, mutate: (_l, fn) => fn(), chooseClip: () => {} };
+  const res = await executeAgentTool('edit_notes', { trackId: track.id, snapToScale: true, humanize: true, layerOctave: 12 }, ctx);
+  assert.equal(res.ok, true);
+  assert.equal(track.patterns[0].notes.length, 4);
+  assert.ok([60, 62].includes(track.patterns[0].notes[0].pitch)); // snapped into C major
 });

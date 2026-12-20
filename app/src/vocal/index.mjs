@@ -4,8 +4,9 @@
 // 不随包分发、不上传。找不到声库时明确报告，不产生假音频。
 
 import { normalizeVocalStyle } from './pitch.mjs';
-import { parseOto, decodeOtoBytes, resolveAlias, voicebankFingerprint, lyricToKana } from './oto.mjs';
-import { noteArticulations, renderPhrase, clipNotesToSeconds, DEFAULT_BANK_PITCH } from './render.mjs';
+import { parseOto, decodeOtoBytes, resolveAlias, detectVoicebankType, voicebankFingerprint, lyricToKana } from './oto.mjs';
+import { parsePrefixMap, parseCharacterTxt } from './prefix-map.mjs';
+import { noteArticulations, annotatePrevVowels, renderPhrase, clipNotesToSeconds, DEFAULT_BANK_PITCH } from './render.mjs';
 
 export { lyricToKana, DEFAULT_BANK_PITCH };
 
@@ -33,16 +34,20 @@ export class VocalCache {
 }
 
 export class Voicebank {
-  constructor({ name, entries, files, otoText, bankPitch = DEFAULT_BANK_PITCH, baseUrl, loadSample }) {
+  constructor({ name, entries, files, otoText, prefixMapText = '', characterText = '', bankPitch = DEFAULT_BANK_PITCH, baseUrl, loadSample }) {
     this.name = name || '未命名声库';
     this.entries = entries || [];
     this.files = files || [];
     this.otoText = otoText || '';
+    this.prefixMapText = prefixMapText || '';
+    this.prefixMap = parsePrefixMap(this.prefixMapText);
+    this.character = parseCharacterTxt(characterText || '');
+    this.bankType = detectVoicebankType(this.entries);
     this.bankPitch = bankPitch;
     this.baseUrl = baseUrl || '';
     // 测试或其它宿主可以注入自定义采样读取方式，避免依赖协议
     this.loadSample = loadSample || null;
-    this.fingerprint = voicebankFingerprint({ name: this.name, files: this.files, otoText: this.otoText });
+    this.fingerprint = voicebankFingerprint({ name: this.name, files: this.files, otoText: this.otoText + '::' + this.prefixMapText });
     this.samples = new Map(); // entry.file -> {data,rate} | null
     this.pendingSamples = new Map();
   }
@@ -55,12 +60,14 @@ export class Voicebank {
       entries: index.entries ?? parseOto(otoText),
       files: index.files,
       otoText,
+      prefixMapText: index.prefixMapText || '',
+      characterText: index.characterText || '',
       bankPitch: index.bankPitch ?? DEFAULT_BANK_PITCH,
       baseUrl: index.baseUrl
     });
   }
 
-  aliasFor(lyric, language = 'ja') { return resolveAlias(lyric, this.entries, language); }
+  aliasFor(lyric, language = 'ja', options = null) { return resolveAlias(lyric, this.entries, language, options); }
 
   /** 取采样数据；失败返回 null，由调用方记录“未命中”。 */
   async sample(entry, decodeContext) {
@@ -99,14 +106,15 @@ export class Voicebank {
 
 /** 渲染一条 clip 的歌声，返回 44.1 kHz 的 AudioBuffer（与播放上下文无关）。 */
 export async function renderVocalClip({ voicebank, notes, patternLength, clipStart, clipLength, bpm, lengthSeconds, decodeContext, sampleRate = VOCAL_SAMPLE_RATE, language = 'ja', style = null, bankPitch = voicebank.bankPitch }) {
-  const expanded = clipNotesToSeconds({ notes, patternLength, clipStart, clipLength, bpm });
+  const expanded = annotatePrevVowels(clipNotesToSeconds({ notes, patternLength, clipStart, clipLength, bpm }));
   const cache = new Map();
   const getSample = (entry) => cache.get(entry.file) ?? null;
 
   // 先并行加载这一段用到的采样
   const files = new Set();
+  const prefixMap = voicebank.prefixMap;
   for (const note of expanded) {
-    for (const { entry } of noteArticulations(note, voicebank.entries, language)) {
+    for (const { entry } of noteArticulations(note, voicebank.entries, language, { prefixMap })) {
       if (entry) files.add(entry.file);
     }
   }
@@ -124,6 +132,7 @@ export async function renderVocalClip({ voicebank, notes, patternLength, clipSta
     bankPitch,
     language,
     style,
+    prefixMap,
     lengthSeconds
   });
 
@@ -141,7 +150,7 @@ export async function renderVocalClip({ voicebank, notes, patternLength, clipSta
 }
 
 /** 缓存键：声库指纹 + 段落内容。歌词、音高、时值、调音高任一变化都会失效。 */
-export const VOCAL_ENGINE_VERSION = 'psola-8';
+export const VOCAL_ENGINE_VERSION = 'openutau-psola-9';
 
 export function vocalCacheKey({ voicebank, notes, patternLength, clipLength, bpm, bankPitch, language = 'ja', style = null, sampleRate = VOCAL_SAMPLE_RATE }) {
   return JSON.stringify([

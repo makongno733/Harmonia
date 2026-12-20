@@ -539,7 +539,12 @@ export class AudioEngine {
       for (const segment of this.vocalSegments) {
         if (segment.startBeat < span.start || segment.startBeat >= span.end) continue;
         const beat = cycleStart + (segment.startBeat - span.start);
-        if (beat >= this.scheduledUntil && beat < to) this.scheduleVocalSegment(segment, beat, secondsPerBeat);
+        if (beat >= this.scheduledUntil && beat < to) {
+          this.scheduleVocalSegment(segment, beat, secondsPerBeat, 0);
+        } else if (Math.abs(this.scheduledUntil - this.position) < 1e-6 && beat < this.scheduledUntil && beat + (segment.buffer?.duration || 0) / secondsPerBeat > this.scheduledUntil) {
+          const offsetSec = (this.scheduledUntil - beat) * secondsPerBeat;
+          this.scheduleVocalSegment(segment, this.scheduledUntil, secondsPerBeat, offsetSec);
+        }
       }
       for (const note of this.events) {
         if (note.start < span.start || note.start >= span.end) continue;
@@ -665,16 +670,17 @@ export class AudioEngine {
     });
   }
 
-  scheduleVocalSegment(segment, beat, secondsPerBeat) {
+  scheduleVocalSegment(segment, beat, secondsPerBeat, offsetSeconds = 0) {
     if (!this.graph || !segment.buffer) return;
     const destination = this.graph.inputFor(segment.trackId) || this.graph.master;
     const source = this.context.createBufferSource();
     source.buffer = segment.buffer;
     source.connect(destination);
     const when = this.startTime + beat * secondsPerBeat;
-    source.start(Math.max(when, this.context.currentTime));
+    const offset = Math.max(0, Math.min(segment.buffer.duration - 0.01, offsetSeconds));
+    source.start(Math.max(when, this.context.currentTime), offset);
     this.voices.push({
-      end: when + segment.buffer.duration,
+      end: when + Math.max(0, segment.buffer.duration - offset),
       stop: () => { try { source.stop(); } catch {} try { source.disconnect(); } catch {} }
     });
   }

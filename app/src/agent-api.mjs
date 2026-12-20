@@ -200,14 +200,17 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'edit_notes',
-      description: '移调/力度/时值微调',
+      description: '移调/力度/时值微调/人性化/修复离调/叠八度',
       parameters: {
         type: 'object',
         properties: {
           trackId: { type: 'string' },
           transpose: { type: 'integer' },
           velocityScale: { type: 'number' },
-          durationScale: { type: 'number' }
+          durationScale: { type: 'number' },
+          humanize: { type: 'boolean', description: '人性化微调力度与轻微摇摆' },
+          snapToScale: { type: 'boolean', description: '自动修复离调音符到当前调式' },
+          layerOctave: { type: 'integer', description: '叠加八度声部(12或-12)' }
         }
       }
     }
@@ -342,6 +345,106 @@ export function extractTextToolCalls(text = '') {
  * 对当前工程做客观质检（空轨、长度覆盖、声像/音量平坦度、单块效果链、配器完整度），
  * 供 AI 多轮自我检查与自动精修使用。
  */
+const SCALE_INTERVALS = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  pentatonic: [0, 2, 4, 7, 9],
+  'minor-pentatonic': [0, 3, 5, 7, 10]
+};
+
+function snapPitchToScale(pitch, root = 0, scale = 'major') {
+  const intervals = SCALE_INTERVALS[scale] || SCALE_INTERVALS.major;
+  const pc = ((Math.round(pitch) - (root % 12)) % 12 + 12) % 12;
+  if (intervals.includes(pc)) return Math.round(pitch);
+  let best = 0;
+  let bestDist = 99;
+  for (const delta of [-1, 1, -2, 2]) {
+    const npc = ((pc + delta) % 12 + 12) % 12;
+    if (intervals.includes(npc) && Math.abs(delta) < bestDist) {
+      bestDist = Math.abs(delta);
+      best = delta;
+    }
+  }
+  return clamp(Math.round(pitch) + best, 21, 108);
+}
+
+/**
+ * 客观音乐与混音质量分析器（借鉴 Cadenza 质量评估思路）：
+ * 统计调式贴合度、力度动态范围、声场宽度与声部频段打架情况。
+ */
+export function analyzeMusicalQuality(project) {
+  const tracks = project?.tracks || [];
+  const root = Number(project?.root || 0) % 12;
+  const scale = project?.scale || 'major';
+  const intervals = new Set(SCALE_INTERVALS[scale] || SCALE_INTERVALS.major);
+  let totalMelodic = 0;
+  let inScale = 0;
+  let outOfKey = 0;
+  const velocities = [];
+  const ranges = [];
+  const pans = [];
+
+  for (const t of tracks) {
+    if (t.mute) continue;
+    const isDrum = t.instrument === 'drums' || (t.voice?.instrumentId || '').includes('kit');
+    const notes = (t.patterns || []).flatMap((p) => p.notes || []);
+    if (!notes.length) continue;
+    pans.push(Number(t.pan || 0));
+    let minP = 127;
+    let maxP = 0;
+    for (const n of notes) {
+      velocities.push(Number(n.velocity ?? 0.72));
+      if (!isDrum) {
+        totalMelodic += 1;
+        const pc = ((Math.round(n.pitch || 60) - root) % 12 + 12) % 12;
+        if (intervals.has(pc)) inScale += 1;
+        else outOfKey += 1;
+        minP = Math.min(minP, n.pitch || 60);
+        maxP = Math.max(maxP, n.pitch || 60);
+      }
+    }
+    if (!isDrum && minP <= maxP) {
+      const avg = notes.reduce((s, n) => s + (n.pitch || 60), 0) / notes.length;
+      ranges.push({ id: t.id, name: t.name, minP, maxP, avg });
+    }
+  }
+
+  const scaleAdherencePct = totalMelodic > 0 ? Math.round((inScale / totalMelodic) * 100) : 100;
+  let velocitySpread = 0;
+  if (velocities.length >= 2) {
+    const minV = Math.min(...velocities);
+    const maxV = Math.max(...velocities);
+    velocitySpread = Number((maxV - minV).toFixed(3));
+  }
+  const stereoWidth = pans.length >= 2
+    ? Number((Math.max(...pans) - Math.min(...pans)).toFixed(2))
+    : 0;
+
+  const registerCollisions = [];
+  for (let i = 0; i < ranges.length; i += 1) {
+    for (let j = i + 1; j < ranges.length; j += 1) {
+      const a = ranges[i];
+      const b = ranges[j];
+      if (a.avg < 56 && b.avg < 56 && Math.abs(a.avg - b.avg) < 4) {
+        registerCollisions.push(`${a.name} 与 ${b.name} 在低中频段重叠（均音高 ${Math.round(a.avg)}/${Math.round(b.avg)}），易浑浊`);
+      }
+    }
+  }
+
+  return {
+    scaleAdherencePct,
+    outOfKeyCount: outOfKey,
+    velocitySpread,
+    stereoWidth,
+    registerCollisions,
+    totalMelodicNotes: totalMelodic
+  };
+}
+
 export function auditProjectForAgent(project, prompt = '') {
   const tracks = project?.tracks || [];
   const totalBeats = Math.max(4, (project?.bars || 4) * 4);
@@ -368,6 +471,17 @@ export function auditProjectForAgent(project, prompt = '') {
     if (Math.abs(Number(t.gain ?? 0.72) - 0.72) >= 0.05) tracksGainTuned += 1;
   }
 
+  const quality = analyzeMusicalQuality(project);
+  if (quality.totalMelodicNotes >= 12 && quality.scaleAdherencePct < 88) {
+    issues.push(`调式贴合度偏低（${quality.scaleAdherencePct}%，${quality.outOfKeyCount} 个离调音），建议调用 edit_notes(snapToScale:true) 修正`);
+  }
+  if (quality.totalMelodicNotes >= 12 && quality.velocitySpread < 0.08) {
+    issues.push(`音符力度过于平坦（动态差 ${quality.velocitySpread}），建议调用 edit_notes(humanize:true) 注入演奏呼吸感`);
+  }
+  for (const col of quality.registerCollisions.slice(0, 2)) {
+    issues.push(`频段冲突：${col}（建议将其中一轨移高八度或拉开声像）`);
+  }
+
   if (nonEmpty < 2) {
     issues.push(`当前仅有 ${nonEmpty} 条有效有声轨道，编配偏单薄，建议补充和声/贝斯/鼓组或副旋律`);
   }
@@ -385,6 +499,7 @@ export function auditProjectForAgent(project, prompt = '') {
     passed: issues.length === 0,
     nonEmptyTracks: nonEmpty,
     totalTracks: tracks.length,
+    quality,
     issues
   };
 }
@@ -682,6 +797,31 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
       if (args.durationScale) {
         const sc = clamp(args.durationScale, 0.25, 2.0);
         pat.notes.forEach((n) => { n.duration = clamp(n.duration * sc, 0.0625, 16); });
+      }
+      if (args.snapToScale) {
+        const root = Number(project.root || 0);
+        const scale = project.scale || 'major';
+        pat.notes.forEach((n) => { n.pitch = snapPitchToScale(n.pitch, root, scale); });
+      }
+      if (args.humanize) {
+        // KGStudio 式演奏人性化：按拍位强弱赋予自然呼吸感与微小偏移
+        pat.notes.forEach((n, idx) => {
+          const beatPos = ((n.start % 4) + 4) % 4;
+          const accent = Math.abs(beatPos) < 0.05 ? 0.08 : (Math.abs(beatPos - 2) < 0.05 ? 0.04 : -0.04);
+          const jitter = Math.sin((idx + 1) * 12.9898) * 0.055;
+          n.velocity = clamp((n.velocity ?? 0.72) + accent + jitter, 0.22, 0.98);
+          n.start = Math.max(0, Number((n.start + Math.cos((idx + 1) * 7.13) * 0.012).toFixed(4)));
+        });
+      }
+      if (args.layerOctave === 12 || args.layerOctave === -12) {
+        const extra = pat.notes.slice(0, 256).map((n) => ({
+          id: uid(),
+          start: n.start,
+          pitch: clamp(n.pitch + args.layerOctave, 21, 108),
+          duration: n.duration,
+          velocity: clamp((n.velocity ?? 0.72) * 0.78, 0.18, 0.95)
+        }));
+        pat.notes.push(...extra);
       }
       if (Array.isArray(args.addNotes) && args.addNotes.length) {
         for (const item of args.addNotes.slice(0, 256)) {

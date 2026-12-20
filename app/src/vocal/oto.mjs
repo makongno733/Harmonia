@@ -131,34 +131,90 @@ function aliasTail(alias) {
   return parts[parts.length - 1] || '';
 }
 
-export function resolveAlias(lyric, entries, language = 'ja') {
+/** 检测声库类型：连续音 (vcv)、CVVC (cvvc) 或单音/单独音 (cv)。 */
+export function detectVoicebankType(entries) {
+  if (!Array.isArray(entries) || !entries.length) return 'cv';
+  let vcvCount = 0;
+  let vcCount = 0;
+  const sample = Math.min(entries.length, 400);
+  for (let i = 0; i < sample; i += 1) {
+    const alias = entries[i]?.alias || '';
+    if (/^[aiueon\-R]\s+\S+/.test(alias)) vcvCount += 1;
+    else if (/\s+[a-z]{1,2}$/i.test(alias)) vcCount += 1;
+  }
+  if (vcvCount >= Math.max(3, sample * 0.08)) return 'vcv';
+  if (vcCount >= Math.max(3, sample * 0.08)) return 'cvvc';
+  return 'cv';
+}
+
+export function resolveAlias(lyric, entries, language = 'ja', options = null) {
   const text = String(lyric ?? '').trim();
   if (!text || !entries.length) return null;
   const kana = lyricToKana(text);
+  const prevVowel = options?.prevVowel || '';
+  const prefix = options?.prefix || '';
+  const suffix = options?.suffix || '';
+  const hasAffix = Boolean(prefix || suffix);
 
-  const candidates = [text, kana, ...phonemize(text, language)];
-  for (const candidate of candidates) {
-    if (!candidate) continue;
-    const exact = entries.find((entry) => entry.alias === candidate);
+  const candidates = [text, kana, ...phonemize(text, language)].filter(Boolean);
+  const uniqueCandidates = [...new Set(candidates)];
+  const byAlias = new Map();
+  for (const entry of entries) {
+    if (!byAlias.has(entry.alias)) byAlias.set(entry.alias, entry);
+  }
+
+  // 1) OpenUtau VCV 连续音 + prefix.map 前后缀精确命中（如 `a か_C4`, `- あ_C4`）
+  if (prevVowel) {
+    if (hasAffix) {
+      for (const c of uniqueCandidates) {
+        const hit = byAlias.get(`${prefix}${prevVowel} ${c}${suffix}`) || byAlias.get(`${prevVowel} ${prefix}${c}${suffix}`);
+        if (hit) return hit;
+      }
+    }
+    for (const c of uniqueCandidates) {
+      const hit = byAlias.get(`${prevVowel} ${c}`);
+      if (hit) return hit;
+    }
+    // 句首 `- あ` 回退
+    if (prevVowel !== '-') {
+      for (const c of uniqueCandidates) {
+        const hit = byAlias.get(`- ${prefix}${c}${suffix}`) || byAlias.get(`- ${c}`);
+        if (hit) return hit;
+      }
+    }
+  }
+
+  // 2) 带 prefix.map 前后缀的 CV 精确匹配（如 `か_C4`）
+  if (hasAffix) {
+    for (const c of uniqueCandidates) {
+      const hit = byAlias.get(`${prefix}${c}${suffix}`);
+      if (hit) return hit;
+    }
+  }
+
+  // 3) 精确匹配
+  for (const c of uniqueCandidates) {
+    const exact = byAlias.get(c);
     if (exact) return exact;
   }
-  // 规范化后的完全匹配：`- あ` 能被 `あ` 命中
-  for (const candidate of candidates) {
-    if (!candidate) continue;
-    const normalized = entries.find((entry) => normalizeAliasText(entry.alias) === candidate);
+
+  // 4) 规范化后的完全匹配：`- あ` 能被 `あ` 命中
+  for (const c of uniqueCandidates) {
+    const normalized = entries.find((entry) => normalizeAliasText(entry.alias) === c);
     if (normalized) return normalized;
   }
-  // 空格分段的最后一段：CVVC 里的 `a あ`、`- あ` 都能命中
-  for (const candidate of candidates) {
-    if (!candidate) continue;
-    const tail = entries.find((entry) => aliasTail(entry.alias) === candidate);
+
+  // 5) 空格分段的最后一段：CVVC/VCV 里的 `a あ`、`- あ` 都能命中
+  for (const c of uniqueCandidates) {
+    const tail = entries.find((entry) => aliasTail(entry.alias) === c);
     if (tail) return tail;
   }
-  for (const candidate of candidates) {
-    if (!candidate) continue;
-    const prefix = entries.find((entry) => entry.alias.startsWith(candidate));
-    if (prefix) return prefix;
-    const startsWithEntry = entries.find((entry) => candidate.startsWith(entry.alias));
+
+  // 6) 前缀 / 首字符回退
+  for (const c of uniqueCandidates) {
+    const prefixHit = entries.find((entry) => entry.alias.startsWith(c));
+    if (prefixHit) return prefixHit;
+    const startsWithEntry = entries.find((entry) => c.startsWith(entry.alias));
     if (startsWithEntry) return startsWithEntry;
   }
   const first = [...(kana || text)][0];

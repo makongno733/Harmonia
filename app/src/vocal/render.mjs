@@ -8,6 +8,7 @@
 
 import { normalizePhonemes } from './articulation.mjs';
 import { resolveAlias } from './oto.mjs';
+import { resolveAffix, extractVowel } from './prefix-map.mjs';
 import { renderClearLead, shapeClearLead } from './lead.mjs';
 import { planPitchCurve, pitchOffsetAt, gainAt, normalizeVocalStyle, applyAutoVocalExpression } from './pitch.mjs';
 
@@ -30,8 +31,14 @@ export function sampleReadWindow(note, entry, sampleLength, sampleRate) {
     else end = start + entry.cutoff * sampleRate;
   }
   end = Math.min(sampleLength, end);
-  const preutterance = Math.min(entry.preutterance || 0, note.explicit ? Math.min(0.045, note.duration * 0.5) : 0.25);
-  return { start, end, preutterance };
+  const maxPre = note.explicit ? Math.min(0.045, note.duration * 0.5) : 0.25;
+  const preutterance = Math.max(0, Math.min(entry.preutterance || 0, maxPre));
+  // OpenUtau fixed consonant region: 辅音/过渡段保持原速不循环，元音从 consonant 之后开始延展循环
+  const fixedConsonant = Math.max(0, Math.min(entry.consonant || 0, Math.max(0, (end - start) / sampleRate - 0.03)));
+  const consonantEnd = Math.min(end - 64, start + fixedConsonant * sampleRate);
+  const maxOverlap = Math.max(0, Math.min(preutterance, (note.duration || 0.2) * 0.45));
+  const overlap = Math.max(0, Math.min(entry.overlap || 0, maxOverlap));
+  return { start, end, preutterance, consonantEnd, overlap };
 }
 
 /** 用归一化自相关估基音周期（采样点数）；失败的清音返回 0。 */
@@ -160,25 +167,38 @@ function applyNoteExpression(output, from, to, note, sampleRate, style) {
  * @param {object} [options.style] 连音/颤音/包络参数
  * @param {number} options.lengthSeconds
  */
-export function noteArticulations(note, entries, language) {
+export function noteArticulations(note, entries, language, options = null) {
   const phonemes = normalizePhonemes(note.phonemes);
-  if (!phonemes.length) return [{ ...note, entry: resolveAlias(note.lyric, entries, language) }];
+  const affix = options?.prefixMap ? resolveAffix(options.prefixMap, note.pitch) : { prefix: '', suffix: '' };
+  const resolveOpts = { prevVowel: options?.prevVowel ?? note.prevVowel ?? '', prefix: affix.prefix, suffix: affix.suffix };
+  if (!phonemes.length) return [{ ...note, entry: resolveAlias(note.lyric, entries, language, resolveOpts) }];
   const total = phonemes.reduce((sum, item) => sum + item.weight, 0);
   let start = note.start;
   return phonemes.map(({ symbol, weight }) => {
     const duration = note.duration * weight / total;
-    const part = { ...note, start, duration, lyric: symbol, explicit: true, entry: entries.find(item => item.alias === symbol) };
+    const part = { ...note, start, duration, lyric: symbol, explicit: true, entry: entries.find(item => item.alias === symbol) || resolveAlias(symbol, entries, language, resolveOpts) };
     start += duration;
     return part;
   });
 }
 
-export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch = DEFAULT_BANK_PITCH, lengthSeconds, style, language }) {
+/** 为音符序列预先计算 OpenUtau 连续音 (VCV) 的前接元音。 */
+export function annotatePrevVowels(notes) {
+  return notes.map((note, idx) => {
+    if (note.prevVowel) return note;
+    if (idx === 0) return { ...note, prevVowel: '-' };
+    const prev = notes[idx - 1];
+    const gap = note.start - (prev.start + prev.duration);
+    return { ...note, prevVowel: gap > 0.25 ? '-' : extractVowel(prev.lyric) };
+  });
+}
+
+export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch = DEFAULT_BANK_PITCH, lengthSeconds, style, language, prefixMap = null }) {
   const total = Math.max(1, Math.ceil(lengthSeconds * sampleRate));
   const output = new Float32Array(total);
   const misses = [];
   const settings = normalizeVocalStyle(style);
-  const expressiveNotes = applyAutoVocalExpression(notes, settings);
+  const expressiveNotes = annotatePrevVowels(applyAutoVocalExpression(notes, settings));
   const voices = planPitchCurve(expressiveNotes, settings);
   let rendered = 0;
   let psolaVoices = 0;
@@ -186,7 +206,7 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
   for (let index = 0; index < expressiveNotes.length; index += 1) {
     const voice = voices[index];
     let noteRendered = false;
-    for (const note of noteArticulations(expressiveNotes[index], entries, language)) {
+    for (const note of noteArticulations(expressiveNotes[index], entries, language, { prefixMap, prevVowel: expressiveNotes[index].prevVowel })) {
       const lyric = String(note.lyric ?? '').trim();
       if (!lyric) { misses.push({ lyric: '', reason: '没有歌词' }); continue; }
       const entry = note.entry;
@@ -195,13 +215,15 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
       if (!sample || !sample.data?.length) { misses.push({ lyric, reason: '采样缺失或损坏' }); continue; }
 
       const bounds = sampleReadWindow(note, entry, sample.data.length, sample.rate);
-      const { start, end, preutterance } = bounds;
+      const { start, end, preutterance, consonantEnd, overlap } = bounds;
       if (end - start < 64) { misses.push({ lyric, reason: '采样区间为空' }); continue; }
 
       const writeStart = Math.max(0, Math.round((note.start - preutterance) * sampleRate));
       const noteEndSample = Math.min(total, Math.round((note.start + note.duration) * sampleRate));
       const writeEnd = Math.min(total, noteEndSample + Math.round(Math.max(0.02, settings.release) * sampleRate));
-      const loopStart = Math.min(end - 64, start + preutterance * sample.rate + 0.01 * sample.rate);
+      // OpenUtau 循环起点：严格置于固定辅音段 (consonantEnd) 之后，防止辅音被拉长/变形
+      const minLoopStart = Math.max(consonantEnd, start + preutterance * sample.rate * 0.5);
+      const loopStart = Math.min(end - 64, minLoopStart);
       let loopEnd = end - TAIL_TRIM * sample.rate;
       if (loopEnd - loopStart < 0.03 * sample.rate) loopEnd = 0;
 
@@ -212,17 +234,23 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
         if (renderClearLead({ output: segment, sample, note: voiced, bounds, sampleRate, writeStart, writeEnd: tail, style: settings })) {
           const local = { ...voiced, start: voiced.start - writeStart / sampleRate, end: voiced.end - writeStart / sampleRate };
           applyNoteExpression(segment, 0, segment.length, local, sampleRate, settings);
-          for (let i = 0; i < segment.length; i++) output[writeStart + i] += segment[i];
+          // OpenUtau overlap 余弦交叉淡入，消除相邻音符接合处爆音
+          const ovSamples = Math.min(segment.length, Math.round(overlap * sampleRate));
+          for (let i = 0; i < segment.length; i++) {
+            const ovGain = ovSamples > 1 && i < ovSamples ? 0.5 - 0.5 * Math.cos(Math.PI * (i / ovSamples)) : 1;
+            output[writeStart + i] += segment[i] * ovGain;
+          }
           psolaVoices++;
           noteRendered = true;
           continue;
         }
       }
 
-      const period = estimatePeriod(sample.data, sample.rate, Math.round(start), Math.round(end));
-      const base = note.explicit ? writeStart : 0;
+      const period = estimatePeriod(sample.data, sample.rate, Math.round(loopStart), Math.round(end));
+      const base = note.explicit || overlap > 0.004 ? writeStart : 0;
       const tail = note.explicit ? noteEndSample : writeEnd;
-      const segment = note.explicit ? new Float32Array(Math.max(0, tail - base)) : output;
+      const useSegment = note.explicit || overlap > 0.004;
+      const segment = useSegment ? new Float32Array(Math.max(0, tail - base)) : output;
       const result = renderVoice({
         output: segment,
         note: {
@@ -243,10 +271,13 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
           writeEnd: tail - base
         }
       });
-      if (note.explicit) {
-        const fade = Math.max(1, Math.round(sampleRate * 0.004));
+      if (useSegment) {
+        const edgeFade = Math.max(1, Math.round(sampleRate * 0.004));
+        const ovIn = Math.max(edgeFade, Math.round(overlap * sampleRate));
         for (let i = 0; i < segment.length; i++) {
-          output[base + i] += segment[i] * Math.min(1, (i + 1) / fade, (segment.length - i) / fade);
+          const inGain = i < ovIn ? 0.5 - 0.5 * Math.cos(Math.PI * (i + 1) / ovIn) : 1;
+          const outGain = Math.min(1, (segment.length - i) / edgeFade);
+          output[base + i] += segment[i] * Math.min(inGain, outGain);
         }
       }
       if (result.psola) psolaVoices += 1;

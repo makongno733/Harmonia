@@ -19,11 +19,11 @@ const phones = weights => entries.map(({ alias }, index) => ({ symbol: alias, we
 test('源采样窗口按 oto 裁切，并按音素分配限制提前发声量', () => {
   const [fromEnd, fromStart] = parseOto('a.wav=あ,20,30,50,120,30\ni.wav=い,30,10,-100,95,10');
   assert.deepEqual(sampleReadWindow({ duration: 0.3 }, fromEnd, 8000, 8000), {
-    start: 160, end: 7600, preutterance: 0.12
+    start: 160, end: 7600, preutterance: 0.12, consonantEnd: 400, overlap: 0.03
   });
   const note = { duration: 0.04, explicit: true };
   assert.deepEqual(sampleReadWindow(note, fromStart, 8000, 8000), {
-    start: 240, end: 1040, preutterance: 0.02
+    start: 240, end: 1040, preutterance: 0.02, consonantEnd: 320, overlap: 0.01
   });
   assert.equal(sampleReadWindow(note, fromStart, 500, 8000).end, 500);
 });

@@ -377,7 +377,9 @@ function setupIPC(){
       for(const entry of parseOto(text))entries.push({...entry,file:dir?`${dir}/${entry.file}`:entry.file});
     }
     setVoicebankRoot(root);
-    return {name:path.basename(root),path:root,entries:entries.slice(0,20000),files:scanned.files.slice(0,20000),otoText:otoTexts.join('\n'),baseUrl:VOICEBANK_URL};
+    const prefixMapText=scanned.prefixMapBytes?decodeOtoBytes(scanned.prefixMapBytes):'';
+    const characterText=scanned.characterBytes?decodeOtoBytes(scanned.characterBytes):'';
+    return {name:path.basename(root),path:root,entries:entries.slice(0,20000),files:scanned.files.slice(0,20000),otoText:otoTexts.join('\n'),prefixMapText,characterText,baseUrl:VOICEBANK_URL};
   };
   ipcMain.handle('voicebank:open',async(event,payload)=>{
     if(event.sender!==window?.webContents)throw new Error('Unknown window');

@@ -73,9 +73,9 @@ function installFontProtocol() {
 
 const OTO_NAME = 'oto.ini';
 
-// 扫描声库目录：最多 3 层，收集 oto.ini 与 wav 清单。
+// 扫描声库目录：最多 3 层，收集 oto.ini、prefix.map、character.txt 与 wav 清单。
 async function scanVoicebank(root, depth = 0, prefix = '') {
-  const result = { entries: [], files: [], otoTexts: [] };
+  const result = { entries: [], files: [], otoTexts: [], prefixMapBytes: null, characterBytes: null };
   let items;
   try { items = await fs.readdir(path.join(root, prefix), { withFileTypes: true }); } catch { return result; }
   for (const item of items) {
@@ -87,13 +87,22 @@ async function scanVoicebank(root, depth = 0, prefix = '') {
         result.entries.push(...nested.entries);
         result.files.push(...nested.files);
         result.otoTexts.push(...nested.otoTexts);
+        if (!result.prefixMapBytes && nested.prefixMapBytes) result.prefixMapBytes = nested.prefixMapBytes;
+        if (!result.characterBytes && nested.characterBytes) result.characterBytes = nested.characterBytes;
       }
       continue;
     }
+    const lower = item.name.toLowerCase();
     if (/\.wav$/i.test(item.name)) result.files.push(relative);
-    if (item.name.toLowerCase() === OTO_NAME) {
+    if (lower === OTO_NAME) {
       const bytes = await fs.readFile(path.join(root, relative));
       result.otoTexts.push({ relative, bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) });
+    } else if (lower === 'prefix.map' && !result.prefixMapBytes) {
+      const bytes = await fs.readFile(path.join(root, relative));
+      result.prefixMapBytes = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    } else if (lower === 'character.txt' && !result.characterBytes) {
+      const bytes = await fs.readFile(path.join(root, relative));
+      result.characterBytes = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     }
   }
   return result;

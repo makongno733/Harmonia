@@ -1,8 +1,8 @@
 # HARMONIA · 和律
 
-> **兼具专业音乐制作能力、像素艺术硬件美学与 AI 原生自主创作的跨平台桌面音乐工作站（DAW）**
-
-**HARMONIA · 和律**（当前版本 `v1.2.5`）是一款基于 Electron 与 Web Audio DSP 构建的原创音乐工作站，支持 macOS 与 Windows。它打破了传统 DAW 千篇一律的冰冷面板，将**实体硬件单块效果器质感**、**RPG 角色装备槽般的像素乐器音轨**、**无鼠标极速钢琴卷帘窗与彩色调式级数**、**54 款高质量内置 MIDI 音色（含东方 ZUN 号）**、**13 位高分辨率像素伴舞小人**与**内置 AI 音乐创作 Agent（Skill 技能库 / Full Access / 多轮自动自检 / 语音控制）**融为一体。
+> **An AI-native, pixel-art digital audio workstation.**
+>
+> **HARMONIA · 和律**（当前版本 `v1.2.6`）是一款兼具专业音乐制作能力、像素艺术硬件美学、ACG/东方专用编曲与 AI 原生自主创作的跨平台桌面音乐工作站（支持 macOS 与 Windows）。它打破了传统 DAW 千篇一律的冰冷面板，将**实体硬件单块效果器质感**、**RPG 角色装备槽般的像素乐器音轨**、**无鼠标极速钢琴卷帘窗与彩色调式级数**、**60 款高质量内置 MIDI 音色（含东方 ZUN 号与全演奏法）**、**13 位高分辨率像素伴舞小人**、**OpenUtau 级 VCV / `prefix.map` 歌声合成**与**内置 AI 音乐创作 Agent（Skills / Full Access / 多轮音乐质量自检 / 语音控制 / MCP Server）**融为一体。
 
 ---
 
@@ -33,11 +33,13 @@
 - **音轨槽内置像素乐器插画**：根据 MIDI 乐器类型自动匹配专属像素艺术插画（原声钢琴、电钢琴、风琴、指弹贝斯、木吉他、电吉他、架子鼓、小提琴、小号、萨克斯、长笛、合成器、电容麦、打击垫、磁带机），直接呈现在左侧音轨名称下方。
 - **实时动态 RPG 能量槽**：静态基准由轨道真实音量驱动（静音归零），播放时接入 Web Audio `AnalyserNode` 实时电平，呈现动态峰值跳动与微光反馈。
 
-### 🤖 AI 原生音乐创作 Agent v2（Skill 技能库 · Full Access · 多轮自检 · 语音控制）
+### 🤖 AI 原生音乐创作 Agent v2.1（Skills · Full Access · 质量自检 · MCP 互联 · 语音控制）
 - **多模型高兼容接入**：原生支持 **DeepSeek**、**OpenAI** 兼容接口及 **本地 Ollama / LM Studio / llama.cpp**；内置 4 级 HTTP 400 自动兼容降级与 `safeStorage` 密文自愈；API Key 仅通过系统安全凭据存储加密保存，绝不明文写入工程文件或日志。
-- **6 套专业编曲 Skill 技能库**：内置 **编曲 SOP**、**东方/ZUN 风**、**日系/ACG**、**爵士/Lo-Fi**、**摇滚/电子**、**混音/效果** 六大专业制作技能，支持自动路由与手动一键挂载，显著提升 DeepSeek 与本地模型的编曲水准。
-- **Full Access: ON 与多轮自动自检（Self-Check）**：支持一键开启 **Full Access: ON**（解锁全部 16 项 DAW 工具、最高 24 步连续自主执行、自动快照与 `⌘Z` 安全兜底）；内建工程客观质检器，在每轮结束后自动核查空轨、短轨、效果链与声像平衡，自动打回精修（最多 3 轮）直到达标。
-- **现代化聊天体验与原生语音控制**：每条对话支持**一键复制**、**「继续」深化按钮**、实时百分比进度条与 Token 费用透明统计；内置 macOS（`SFSpeechRecognizer`）与 Windows（`System.Speech`）原生离线/系统语音转写闭环。
+- **6 套专业编曲 Skill 技能库**：内置 **编曲 SOP**、**东方/ZUN 风**、**日系/ACG**、**爵士/Lo-Fi**、**摇滚/电子**、**混音/效果** 六大专业制作技能，支持自动路由与手动一键挂载。
+- **Full Access: ON 与 Cadenza 级多轮质量自检**：解锁全部 16 项 DAW 工具、最高 24 步连续自主执行与自动快照安全兜底；内建 `analyzeMusicalQuality()` 客观评估**调式贴合度、离调音数量、力度动态范围、声场宽度与低中频段打架**，并在每轮自检中自动打回精修（最多 3 轮）。
+- **KGStudio 式选区快捷变换**：`edit_notes` 内置 **人性化力度与律动（`humanize`）**、**自动修复离调音（`snapToScale`）**、**叠八度（`layerOctave`）**。
+- **内置零依赖 MCP Server（`app/electron/mcp-server.cjs`）**：支持 Claude Desktop、Cursor、Antigravity 等外部 AI Agent 通过标准 MCP stdio 协议直接调用 `harmonia_compose_song`、`harmonia_audit_project`、`harmonia_list_skills`（运行方式：`cd app && npm run mcp`）。
+- **OpenUtau 级内置歌声合成引擎**：递归加载 `oto.ini`、`prefix.map` 与 `character.txt`，自动识别 `CV / CVVC / VCV` 连续音声库，启用 `prevVowel` 前接元音匹配、固定辅音段（`consonant`）与 `overlap` 余弦交叉淡化。
 
 ### 🎼 无鼠标极速编曲、54 款高质 MIDI 音色与像素伴舞舞台
 - **零延迟无鼠标钢琴卷帘窗**：支持 `Q` 写入/长按自然延长、`W` 擦除、`E` 可视化剪刀裁剪、`A` 全选、`R` 扫选、`D` 复制、`Z/X` 时值、`C/V` 力度、`[/]` 换轨、`M/S` 静/独，全覆盖 `1/2`–`1/64` 与自由网格。
@@ -63,7 +65,8 @@ npm start
 
 ```bash
 cd app
-npm test                    # 214 项核心单元测试（含乐理引擎、Agent API、AI Skills、质检器与工程存取）
+npm test                    # 235+ 项核心单元测试（含乐理引擎、Agent API、AI Skills、质量分析、OpenUtau 歌声引擎）
+npm run mcp                 # 启动内置零依赖 MCP Server（stdio JSON-RPC 2.0）
 npm run check:ui-v120       # 11 项真实 Electron 窗口 UI / 响应式 / Win32 分支验收
 npm run check:pedals        # 效果器链真实 DSP 音频渲染验证
 npm run package             # 打包 macOS Apple Silicon (.app)
