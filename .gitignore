@@ -19,3 +19,4 @@ evidence/*
 !evidence/ui-v1.2.4/
 !evidence/ui-v2.0.0/
 docs/土壤水分韧性报告/
+website/.wrangler/
