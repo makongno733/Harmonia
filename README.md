@@ -1,5 +1,7 @@
 # HARMONIA · 和律 `v2.0.0` Flagship
 
+> **官网下载与在线试听**：**https://harmonia.kongnoma279.com** ｜ **GitHub Releases**：[v2.0.0（macOS + Windows）](https://github.com/makongno733/Harmonia/releases/tag/v2.0.0)
+>
 > **An AI-native, pixel-art pro digital audio workstation.**
 >
 > **HARMONIA · 和律 `v2.0.0` 旗舰版**是一款将专业音乐制作工作流与原创像素硬件美学融为一体的跨平台桌面 DAW（支持 macOS Apple Silicon 与 Windows x64）：深度融合 **Super Music Agent 2.0（36 项全栈 DAW 工具 + 眼睛读乐谱 + 耳朵听混音 + 12 套大师 Skill + 真 SSE 流式 + 双向实时 MCP 桥接）**、**FL Studio 极速编曲交互与可拖拽/横拉增益 16 步步进音序器**、**Pro Sampler & EDM Glitch 采样剪裁切片机**、**Cubase 紧凑高密度通道条与 6 槽可拖动 Insert FX 调音台（含 Sticky Master LUFS / 立体声相位表）**、**Cakewalk 专业录音与多 Take 分层**、**底部无缝对接 Celemony Melodyne 歌声修音工作台**、**真 BOSS 可拖动串联压铸单块 + FabFilter Pro-Q 60fps 实时 FFT 曲线 EQ + FL Soundgoodizer 居中巨型金旋钮**、**Kontakt 音源机架（含东方 ZUN 号与 2 八度试听琴键）**、**OpenUtau `.ustx` 双向互导 & DiffSinger 常驻 AI 歌声引擎**，以及 **13 位可自由排位随节拍律动的像素伴舞小人**。

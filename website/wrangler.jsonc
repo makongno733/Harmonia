@@ -16,5 +16,12 @@
     "not_found_handling": "none"
   },
   "workers_dev": true,
-  "preview_urls": true
+  "preview_urls": true,
+  "routes": [
+    {
+      "pattern": "harmonia.kongnoma279.com",
+      "zone_name": "kongnoma279.com",
+      "custom_domain": true
+    }
+  ]
 }
