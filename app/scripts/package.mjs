@@ -14,9 +14,9 @@ const runtimeZip=path.join(electronZipDir,'electron-v'+electronVersion+'-darwin-
 try{await fs.access(runtimeZip);}catch{await promisify(execFile)('/usr/bin/ditto',['-c','-k','node_modules/electron/dist',runtimeZip]);}
 const paths=await packager({electronZipDir,electronVersion,dir:'.',out:'../dist/v'+pkg.version,name:'Harmonia',platform:'darwin',arch:'arm64',overwrite:true,asar:true,prune:true,
   appBundleId:'com.kongnoma.museline',appCategoryType:'public.app-category.music',appVersion:pkg.version,buildVersion:pkg.version,
-  icon:'assets/brand/Harmonia',darwinDarkModeSupport:true,usageDescription:{Microphone:'录制你主动发起的哼唱，将旋律留在本机工程中。'},
+  icon:'assets/brand/Harmonia',darwinDarkModeSupport:true,usageDescription:{Microphone:'录制你主动发起的哼唱或语音创作指令，将旋律与文字留在本机工程中。'},
   ignore:[/^\/tests($|\/)/,/^\/test($|\/)/,/^\/test-output($|\/)/,/^\/scripts($|\/)/,/^\/assets\/Museline\.iconset($|\/)/,/^\/src\/(style|theme)\.css$/,/^\/node_modules\/\.cache/],
-  extendInfo:{CFBundleName:pkg.productName,CFBundleDisplayName:'HARMONIA · 和律',NSHighResolutionCapable:true,LSMinimumSystemVersion:'14.0',
+  extendInfo:{CFBundleName:pkg.productName,CFBundleDisplayName:'HARMONIA · 和律',NSHighResolutionCapable:true,LSMinimumSystemVersion:'14.0',NSSpeechRecognitionUsageDescription:'将你的本机语音指令离线转写为文字，驱动 Harmonia AI 音乐创作助手。',
     CFBundleDocumentTypes:[{CFBundleTypeName:'HARMONIA 工程',CFBundleTypeRole:'Editor',LSHandlerRank:'Owner',LSItemContentTypes:['com.kongnoma.museline.project'],CFBundleTypeExtensions:PROJECT_EXTENSIONS,CFBundleTypeIconFile:'Harmonia.icns'}],
     UTExportedTypeDeclarations:[{UTTypeIdentifier:'com.kongnoma.museline.project',UTTypeDescription:'HARMONIA 工程',UTTypeConformsTo:['public.json'],UTTypeTagSpecification:{'public.filename-extension':PROJECT_EXTENSIONS,'public.mime-type':['application/x-kithara-project']}}]}});
 // @electron/packager 20 只认 Icon Composer 的 .icon，.icns 会被跳过并退回 electron.icns；
@@ -25,6 +25,11 @@ for (const out of paths) {
   const bundle = path.resolve(out, 'Harmonia.app');
   const resources = path.join(bundle, 'Contents', 'Resources');
   await fs.copyFile('assets/brand/Harmonia.icns', path.join(resources, 'Harmonia.icns'));
+  try {
+    const speechDst = path.join(resources, 'harmonia-speech');
+    await fs.copyFile('electron/harmonia-speech', speechDst);
+    await fs.chmod(speechDst, 0o755);
+  } catch {}
   const helperDir = path.join(resources, 'diffsinger');
   await fs.mkdir(helperDir, { recursive: true });
   for (const [directory, files] of [

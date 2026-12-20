@@ -79,7 +79,7 @@ const rawPaths = await packager({
     OriginalFilename: 'Harmonia.exe'
   },
   extraResource: [helperDir],
-  ignore: [/^\/tests($|\/)/, /^\/test($|\/)/, /^\/test-output($|\/)/, /^\/scripts($|\/)/, /^\/assets\/Museline\.iconset($|\/)/, /^\/src\/(style|theme)\.css$/, /^\/node_modules\/\.cache/]
+  ignore: [/^\/tests($|\/)/, /^\/test($|\/)/, /^\/test-output($|\/)/, /^\/scripts($|\/)/, /^\/assets\/Museline\.iconset($|\/)/, /^\/src\/(style|theme)\.css$/, /^\/node_modules\/\.cache/, /^\/electron\/(harmonia-speech|speech-macos\.swift)$/]
 });
 await fs.rm(helperRoot, { recursive: true, force: true });
 const portableName = `Harmonia-${pkg.version}-win-x64`;

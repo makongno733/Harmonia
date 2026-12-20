@@ -1,7 +1,15 @@
 // 网格吸附档位与循环：快捷键 G / ⇧G 用。
-export const GRID_STEPS = [1, 0.5, 0.25, 0.125, 0];
+export const GRID_STEPS = [2, 1, 0.5, 0.25, 0.125, 0.0625, 0];
 
-export const GRID_LABELS = { 1: '1/4', 0.5: '1/8', 0.25: '1/16', 0.125: '1/32', 0: '自由' };
+export const GRID_LABELS = {
+  2: '1/2',
+  1: '1/4',
+  0.5: '1/8',
+  0.25: '1/16',
+  0.125: '1/32',
+  0.0625: '1/64',
+  0: '自由'
+};
 
 export function gridLabel(value) {
   const key = GRID_STEPS.find((step) => Math.abs(step - value) < 1e-9);

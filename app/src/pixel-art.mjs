@@ -398,6 +398,174 @@ const TRACK_INSTRUMENT_SPRITES = {
     <rect x="23" y="18" width="2" height="2" fill="#141b24"/><rect x="27" y="18" width="2" height="2" fill="#141b24"/>
     <rect x="33" y="18" width="2" height="2" fill="#141b24"/><rect x="39" y="18" width="2" height="2" fill="#141b24"/><rect x="45" y="18" width="2" height="2" fill="#141b24"/>
   `,
+  // ZUN号（东方 Project 幻想乡殿堂级像素徽章：鎏金神号 + 博丽红白御币丝带 + 阴阳玉 + 樱瓣与弹幕星弹）
+  'zun-trumpet': `
+    <!-- 梦幻神社绯金光环底纹 -->
+    <rect x="2" y="2" width="56" height="24" fill="#21121a" opacity=".55"/>
+    <rect x="38" y="3" width="19" height="22" fill="#4a1826" opacity=".45"/>
+    <!-- 博丽红白飘带与御币结 -->
+    <rect x="24" y="18" width="5" height="3" fill="#d92b42"/>
+    <rect x="25" y="19" width="3" height="1" fill="#ff7085"/>
+    <rect x="21" y="20" width="4" height="5" fill="#c71e35"/>
+    <rect x="22" y="21" width="2" height="4" fill="#ff546b"/>
+    <rect x="28" y="20" width="5" height="6" fill="#f7f2e8"/>
+    <rect x="30" y="21" width="2" height="4" fill="#d92b42"/>
+    <rect x="32" y="22" width="4" height="4" fill="#f7f2e8"/>
+    <!-- 阴阳玉（左上角漂浮守护） -->
+    <rect x="5" y="3" width="6" height="6" fill="#f7f2e8"/>
+    <rect x="6" y="3" width="4" height="1" fill="#ffffff"/>
+    <rect x="8" y="4" width="3" height="5" fill="#d92b42"/>
+    <rect x="6" y="5" width="2" height="2" fill="#d92b42"/>
+    <rect x="8" y="6" width="1" height="1" fill="#f7f2e8"/>
+    <!-- 银白号嘴与金管身（多层金属渐变高光） -->
+    <rect x="3" y="13" width="4" height="2" fill="#dce5f2"/>
+    <rect x="4" y="12" width="2" height="4" fill="#9aa8bd"/>
+    <rect x="7" y="12" width="29" height="4" fill="#c98518"/>
+    <rect x="7" y="12" width="29" height="2" fill="#f5bc3d"/>
+    <rect x="8" y="12" width="27" height="1" fill="#fff6cc"/>
+    <!-- 底部调音回环管 -->
+    <rect x="13" y="16" width="18" height="3" fill="#8f550a"/>
+    <rect x="14" y="16" width="16" height="2" fill="#d99726"/>
+    <rect x="16" y="17" width="12" height="1" fill="#ffe28a"/>
+    <!-- 三颗珍珠顶盖活塞键 -->
+    <rect x="16" y="7" width="2" height="5" fill="#f5bc3d"/><rect x="15" y="6" width="4" height="2" fill="#fff8e0"/>
+    <rect x="20" y="7" width="2" height="5" fill="#f5bc3d"/><rect x="19" y="6" width="4" height="2" fill="#fff8e0"/>
+    <rect x="24" y="7" width="2" height="5" fill="#f5bc3d"/><rect x="23" y="6" width="4" height="2" fill="#fff8e0"/>
+    <!-- 华丽大喇叭口（鎏金外廓 + 绯红宝石内腔） -->
+    <rect x="35" y="10" width="5" height="8" fill="#e6a229"/>
+    <rect x="36" y="10" width="4" height="2" fill="#fff2b8"/>
+    <rect x="39" y="7" width="5" height="14" fill="#f5bc3d"/>
+    <rect x="40" y="7" width="4" height="2" fill="#fff7d6"/>
+    <rect x="43" y="4" width="6" height="20" fill="#ffd966"/>
+    <rect x="44" y="4" width="4" height="2" fill="#ffffff"/>
+    <rect x="44" y="6" width="4" height="16" fill="#a81b30"/>
+    <rect x="45" y="8" width="3" height="12" fill="#e63950"/>
+    <rect x="46" y="10" width="2" height="8" fill="#5e0b18"/>
+    <rect x="46" y="13" width="2" height="2" fill="#fff2cc"/>
+    <!-- 喷涌而出的弹幕星弹与樱花瓣 -->
+    <rect x="51" y="5" width="3" height="3" fill="#ffe885"/><rect x="52" y="6" width="1" height="1" fill="#ffffff"/>
+    <rect x="55" y="9" width="3" height="2" fill="#ff7a9c"/><rect x="56" y="10" width="1" height="1" fill="#ffe0eb"/>
+    <rect x="52" y="13" width="4" height="2" fill="#70e1ff"/><rect x="53" y="13" width="2" height="1" fill="#ffffff"/>
+    <rect x="55" y="17" width="3" height="3" fill="#ff5470"/><rect x="56" y="18" width="1" height="1" fill="#ffffff"/>
+    <rect x="51" y="21" width="3" height="2" fill="#ffd966"/><rect x="52" y="21" width="1" height="1" fill="#ffffff"/>
+    <rect x="12" y="4" width="2" height="2" fill="#ffb3c6"/>
+    <rect x="31" y="4" width="2" height="2" fill="#ffe885"/>
+  `,
+  // 羽管键琴：巴洛克雕花金边木箱 + 黑白反转古键
+  'harpsichord': `
+    <rect x="6" y="5" width="44" height="14" fill="#4f2d1e"/>
+    <rect x="8" y="4" width="38" height="2" fill="#e5b85c"/>
+    <rect x="10" y="7" width="36" height="5" fill="#75412b"/>
+    <rect x="12" y="8" width="32" height="2" fill="#f0cb75" opacity=".7"/>
+    <rect x="8" y="14" width="40" height="5" fill="#1b1821"/>
+    <rect x="10" y="15" width="2" height="3" fill="#f2ece0"/><rect x="14" y="15" width="2" height="3" fill="#f2ece0"/>
+    <rect x="18" y="15" width="2" height="3" fill="#f2ece0"/><rect x="24" y="15" width="2" height="3" fill="#f2ece0"/>
+    <rect x="28" y="15" width="2" height="3" fill="#f2ece0"/><rect x="34" y="15" width="2" height="3" fill="#f2ece0"/>
+    <rect x="40" y="15" width="2" height="3" fill="#f2ece0"/>
+    <rect x="10" y="19" width="3" height="7" fill="#5e3422"/><rect x="43" y="19" width="3" height="7" fill="#5e3422"/>
+  `,
+  // 八音盒 / 钢片琴：星光木盒 + 金色音梳滚筒
+  'music-box': `
+    <rect x="12" y="9" width="36" height="15" fill="#3a2c4d"/>
+    <rect x="14" y="11" width="32" height="11" fill="#231933"/>
+    <rect x="17" y="13" width="18" height="5" fill="#e5b85c"/>
+    <rect x="19" y="14" width="2" height="1" fill="#fff4cc"/><rect x="24" y="16" width="2" height="1" fill="#fff4cc"/><rect x="29" y="14" width="2" height="1" fill="#fff4cc"/>
+    <rect x="37" y="13" width="6" height="7" fill="#b8c4d6"/>
+    <rect x="48" y="14" width="5" height="2" fill="#e5b85c"/><rect x="52" y="11" width="2" height="8" fill="#ffd97d"/>
+    <rect x="20" y="4" width="2" height="2" fill="#a8e0ff"/><rect x="30" y="3" width="3" height="3" fill="#ffe699"/><rect x="40" y="5" width="2" height="2" fill="#f5b3e6"/>
+  `,
+  // 颤音琴 / 马林巴：阶梯音条 + 金属共鸣管 + 琴槌
+  'mallet': `
+    <rect x="8" y="8" width="44" height="5" fill="#c97d42"/>
+    <rect x="10" y="9" width="5" height="3" fill="#f0b66e"/><rect x="17" y="9" width="5" height="3" fill="#e5a055"/>
+    <rect x="24" y="9" width="5" height="3" fill="#f0b66e"/><rect x="31" y="9" width="5" height="3" fill="#e5a055"/>
+    <rect x="38" y="9" width="5" height="3" fill="#f0b66e"/><rect x="45" y="9" width="5" height="3" fill="#e5a055"/>
+    <rect x="11" y="13" width="3" height="12" fill="#8b96a8"/><rect x="18" y="13" width="3" height="11" fill="#9eaac0"/>
+    <rect x="25" y="13" width="3" height="10" fill="#8b96a8"/><rect x="32" y="13" width="3" height="9" fill="#9eaac0"/>
+    <rect x="39" y="13" width="3" height="8" fill="#8b96a8"/><rect x="46" y="13" width="3" height="7" fill="#9eaac0"/>
+    <rect x="20" y="3" width="2" height="5" fill="#f5e3c6"/><rect x="19" y="2" width="4" height="2" fill="#e06666"/>
+  `,
+  // 手风琴：红木风箱 + 褶皱 + 琴键
+  'accordion': `
+    <rect x="10" y="5" width="10" height="18" fill="#a8323e"/>
+    <rect x="20" y="6" width="18" height="16" fill="#252830"/>
+    <rect x="22" y="6" width="2" height="16" fill="#cfd6e3"/><rect x="26" y="6" width="2" height="16" fill="#cfd6e3"/>
+    <rect x="30" y="6" width="2" height="16" fill="#cfd6e3"/><rect x="34" y="6" width="2" height="16" fill="#cfd6e3"/>
+    <rect x="38" y="5" width="11" height="18" fill="#a8323e"/>
+    <rect x="44" y="7" width="4" height="14" fill="#f2ece0"/>
+    <rect x="12" y="8" width="2" height="2" fill="#f5d58a"/><rect x="15" y="12" width="2" height="2" fill="#f5d58a"/><rect x="12" y="16" width="2" height="2" fill="#f5d58a"/>
+  `,
+  // 音乐会竖琴：金色拱柱 + 银色琴弦
+  'harp': `
+    <rect x="14" y="3" width="4" height="23" fill="#e5b85c"/>
+    <rect x="15" y="3" width="2" height="22" fill="#fff0b8"/>
+    <rect x="18" y="4" width="10" height="3" fill="#d9a13b"/>
+    <rect x="28" y="6" width="10" height="3" fill="#e5b85c"/>
+    <rect x="36" y="9" width="8" height="14" fill="#c48a29"/>
+    <rect x="14" y="23" width="30" height="3" fill="#a8701b"/>
+    <rect x="21" y="7" width="1" height="16" fill="#dce6f5"/><rect x="25" y="7" width="1" height="16" fill="#f5d58a"/>
+    <rect x="29" y="9" width="1" height="14" fill="#dce6f5"/><rect x="33" y="10" width="1" height="13" fill="#dce6f5"/>
+  `,
+  // 大提琴 / 低音提琴：深琥珀厚重琴箱 + 尾针
+  'cello': `
+    <rect x="9" y="8" width="18" height="15" fill="#7d3418"/>
+    <rect x="11" y="6" width="14" height="19" fill="#a84a22"/>
+    <rect x="13" y="8" width="10" height="15" fill="#c76232"/>
+    <rect x="17" y="11" width="1" height="4" fill="#24120a"/><rect x="17" y="16" width="1" height="4" fill="#24120a"/>
+    <rect x="21" y="12" width="2" height="7" fill="#f0d7a1"/>
+    <rect x="27" y="14" width="22" height="3" fill="#24120a"/>
+    <rect x="49" y="12" width="5" height="6" fill="#7d3418"/>
+    <rect x="4" y="15" width="5" height="1" fill="#c7d0de"/>
+  `,
+  // 交响合唱：金色管风琴星光谱架 + 和声声波
+  'choir': `
+    <rect x="12" y="14" width="36" height="10" fill="#3a2947"/>
+    <rect x="15" y="8" width="6" height="6" fill="#f0d7a1"/><rect x="27" y="6" width="6" height="8" fill="#ffe6b8"/><rect x="39" y="8" width="6" height="6" fill="#f0d7a1"/>
+    <rect x="14" y="15" width="8" height="8" fill="#825aa8"/><rect x="26" y="14" width="8" height="9" fill="#a87bd4"/><rect x="38" y="15" width="8" height="8" fill="#825aa8"/>
+    <rect x="20" y="3" width="2" height="2" fill="#ffe699"/><rect x="38" y="3" width="2" height="2" fill="#ffe699"/>
+  `,
+  // 圆号：螺旋金铜管 + 大喇叭口
+  'french-horn': `
+    <rect x="14" y="6" width="18" height="16" fill="#c98e26"/>
+    <rect x="16" y="8" width="14" height="12" fill="#181c24"/>
+    <rect x="18" y="9" width="10" height="10" fill="#e5b85c"/>
+    <rect x="20" y="11" width="6" height="6" fill="#181c24"/>
+    <rect x="32" y="10" width="8" height="10" fill="#e5a952"/>
+    <rect x="38" y="6" width="9" height="18" fill="#f5c969"/>
+    <rect x="41" y="9" width="4" height="12" fill="#7d4f12"/>
+  `,
+  // 和风古筝（Koto）：修长桐木筝身 + 十三白雁柱 + 琴弦
+  'koto': `
+    <rect x="4" y="10" width="52" height="9" fill="#9c5a2c"/>
+    <rect x="6" y="11" width="48" height="7" fill="#c97b3e"/>
+    <rect x="6" y="12" width="48" height="1" fill="#f7e6c4" opacity=".85"/>
+    <rect x="6" y="15" width="48" height="1" fill="#f7e6c4" opacity=".85"/>
+    <rect x="6" y="17" width="48" height="1" fill="#f7e6c4" opacity=".75"/>
+    <rect x="14" y="11" width="2" height="7" fill="#f7f4ee"/><rect x="22" y="11" width="2" height="7" fill="#f7f4ee"/>
+    <rect x="30" y="11" width="2" height="7" fill="#f7f4ee"/><rect x="38" y="11" width="2" height="7" fill="#f7f4ee"/>
+    <rect x="46" y="11" width="2" height="7" fill="#f7f4ee"/>
+    <rect x="4" y="10" width="4" height="9" fill="#b82c3a"/><rect x="52" y="10" width="4" height="9" fill="#b82c3a"/>
+  `,
+  // 三味线：白皮方琴箱 + 红布饰 + 长棹琴颈
+  'shamisen': `
+    <rect x="6" y="9" width="15" height="13" fill="#f0ece2"/>
+    <rect x="7" y="10" width="13" height="11" fill="#fcfaf5"/>
+    <rect x="6" y="9" width="15" height="2" fill="#8f4f28"/><rect x="6" y="20" width="15" height="2" fill="#8f4f28"/>
+    <rect x="16" y="11" width="4" height="9" fill="#c93242"/>
+    <rect x="21" y="14" width="29" height="3" fill="#5c321c"/>
+    <rect x="21" y="15" width="29" height="1" fill="#ffe49e" opacity=".8"/>
+    <rect x="50" y="12" width="6" height="6" fill="#422212"/>
+    <rect x="51" y="9" width="2" height="3" fill="#f0ece2"/><rect x="51" y="18" width="2" height="3" fill="#f0ece2"/>
+  `,
+  // 尺八 / 竹笛：翠竹节 + 吹口 + 红漆内膛
+  'shakuhachi': `
+    <rect x="6" y="12" width="48" height="5" fill="#739c58"/>
+    <rect x="6" y="12" width="48" height="2" fill="#9bc779"/>
+    <rect x="16" y="12" width="2" height="5" fill="#4c6b36"/><rect x="28" y="12" width="2" height="5" fill="#4c6b36"/><rect x="40" y="12" width="2" height="5" fill="#4c6b36"/>
+    <rect x="20" y="14" width="2" height="2" fill="#1c2416"/><rect x="25" y="14" width="2" height="2" fill="#1c2416"/>
+    <rect x="33" y="14" width="2" height="2" fill="#1c2416"/><rect x="37" y="14" width="2" height="2" fill="#1c2416"/>
+    <rect x="52" y="12" width="3" height="5" fill="#b82c3a"/>
+  `,
   // 铜管 / 小号：亮金色小号 + 活塞键 + 喇叭口
   'trumpet': `
     <rect x="8" y="13" width="30" height="4" fill="#d99f32"/>
@@ -467,18 +635,30 @@ export function trackInstrumentArtId(track, family = 'piano') {
   if (track.synth) return 'synth';
   if (track.instrument === 'drums') return 'drums';
   const id = track.voice?.instrumentId || '';
-  if (id === 'grand-piano') return 'grand-piano';
+  if (id === 'grand-piano' || id === 'bright-piano') return 'grand-piano';
   if (id === 'electric-piano') return 'electric-piano';
+  if (id === 'harpsichord') return 'harpsichord';
+  if (id === 'music-box' || id === 'celesta') return 'music-box';
+  if (id === 'vibraphone' || id === 'marimba') return 'mallet';
+  if (id === 'accordion') return 'accordion';
   if (id === 'drawbar-organ' || id === 'church-organ') return 'organ';
-  if (id === 'nylon-guitar' || id === 'steel-guitar') return 'acoustic-guitar';
-  if (id === 'clean-guitar' || id === 'distortion-guitar') return 'electric-guitar';
-  if (id === 'fingered-bass' || id === 'synth-bass') return 'bass';
-  if (id === 'violin' || id === 'strings') return 'violin';
-  if (id === 'trumpet' || id === 'brass-section') return 'trumpet';
-  if (id === 'alto-sax') return 'sax';
-  if (id === 'flute') return 'flute';
-  if (id === 'standard-kit') return 'drums';
-  if (id === 'square-lead' || id === 'saw-lead' || id === 'warm-pad' || id === 'polysynth') return 'synth';
+  if (id === 'nylon-guitar' || id === 'steel-guitar' || id === 'banjo' || id === 'sitar') return 'acoustic-guitar';
+  if (id === 'clean-guitar' || id === 'jazz-guitar' || id === 'overdrive-guitar' || id === 'distortion-guitar') return 'electric-guitar';
+  if (id === 'fingered-bass' || id === 'picked-bass' || id === 'fretless-bass' || id === 'slap-bass' || id === 'acoustic-bass' || id === 'synth-bass') return 'bass';
+  if (id === 'violin' || id === 'viola' || id === 'strings' || id === 'pizzicato') return 'violin';
+  if (id === 'cello' || id === 'contrabass') return 'cello';
+  if (id === 'harp') return 'harp';
+  if (id === 'choir-aahs') return 'choir';
+  if (id === 'zun-trumpet') return 'zun-trumpet';
+  if (id === 'french-horn') return 'french-horn';
+  if (id === 'trumpet' || id === 'trombone' || id === 'brass-section' || id === 'synth-brass') return 'trumpet';
+  if (id === 'alto-sax' || id === 'tenor-sax') return 'sax';
+  if (id === 'flute' || id === 'oboe' || id === 'clarinet' || id === 'pan-flute') return 'flute';
+  if (id === 'koto') return 'koto';
+  if (id === 'shamisen') return 'shamisen';
+  if (id === 'shakuhachi') return 'shakuhachi';
+  if (id === 'standard-kit' || id === 'electronic-kit') return 'drums';
+  if (id === 'square-lead' || id === 'saw-lead' || id === 'warm-pad' || id === 'polysynth' || id === 'crystal-bell') return 'synth';
   // 兼容仅含 voice.name / program 的工程
   const label = `${track.voice?.name || ''} ${track.name || ''}`.toLowerCase();
   if (/电吉他|失真吉他|electric guitar|distortion/i.test(label)) return 'electric-guitar';

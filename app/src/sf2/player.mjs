@@ -98,16 +98,31 @@ export function scheduleVoice(ctx, bank, voice, options) {
 
   const amp = ctx.createGain();
   const panner = ctx.createStereoPanner();
-  panner.pan.value = Math.max(-1, Math.min(1, pan + (voice.pan || 0)));
+  // 钢琴/弦乐/键盘按音区微立体声展开（低音略偏左、高音略偏右），贝斯与鼓保持居中扎实
+  const keySpread = key >= 36 && !options.isBass && !options.isDrum ? ((key - 60) * 0.0065) : 0;
+  panner.pan.value = Math.max(-1, Math.min(1, pan + (voice.pan || 0) + keySpread));
 
   let head = source;
+  // 力度联动滤波器亮度：轻弹温暖柔和，重弹高频泛音自然打开（真实原声乐器动态）
+  const velNorm = Math.max(0.08, Math.min(1, velocity / 127));
   if (voice.filterCents > 0 && voice.filterCents < 13400 && !bank.shouldBypassFilter(voice)) {
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = Math.min(ctx.sampleRate / 2 - 200, centsToFrequency(voice.filterCents));
-    filter.Q.value = Math.max(0.0001, 10 ** (voice.filterQ / 200));
+    const baseCut = centsToFrequency(voice.filterCents);
+    // 防止部分 SF2 音色默认截止过低偏闷，按力度动态上探泛音明亮度
+    const dynCut = Math.max(baseCut, 480) * (0.68 + velNorm * 0.92);
+    filter.frequency.value = Math.min(ctx.sampleRate / 2 - 200, Math.max(240, dynCut));
+    filter.Q.value = Math.max(0.0001, Math.min(6, 10 ** (voice.filterQ / 200)));
     source.connect(filter);
     head = filter;
+  } else if (!options.isDrum && velNorm < 0.85) {
+    // 无内置滤波器时也对轻力度音符做柔和低通呼吸，增强表情层次
+    const dynFilter = ctx.createBiquadFilter();
+    dynFilter.type = 'lowpass';
+    dynFilter.frequency.value = Math.min(ctx.sampleRate / 2 - 200, 3200 + velNorm * 12500);
+    dynFilter.Q.value = 0.55;
+    source.connect(dynFilter);
+    head = dynFilter;
   }
   // 表情（CC11）单独一层增益，避免和音量包络的自动化打架
   let expressionNode = null;

@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('museline',{
   testConnection:payload=>ipcRenderer.invoke('ai:test-connection',payload),
   chat:payload=>ipcRenderer.invoke('ai:chat',payload),
   abortChat:()=>ipcRenderer.invoke('ai:abort'),
+  transcribeVoice:payload=>ipcRenderer.invoke('voice:transcribe',payload),
   arrange:payload=>ipcRenderer.invoke('ai:arrange',payload),
   finishClose:()=>ipcRenderer.send('project:finish-close'),
   cancelClose:()=>ipcRenderer.send('project:cancel-close'),

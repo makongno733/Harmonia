@@ -54,7 +54,7 @@ const safeFileStem=(name,fallback='作品',max=120)=>String(name||fallback).repl
 const send=command=>window?.webContents.send('command',command);
 async function atomicWrite(file,data){await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file+'.tmp',data);await fs.rename(file+'.tmp',file);}
 async function readSettings(){try{return JSON.parse(await fs.readFile(userFile('ai-settings.json'),'utf8'));}catch{return {endpoint:'http://127.0.0.1:1234/v1',model:'',encryptedKey:null};}}
-function endpointURL(input){const u=new URL(input);if(u.username||u.password||u.search||u.hash)throw new Error('服务地址中不要包含密码、查询参数或片段。');if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw new Error('远程服务请使用 HTTPS；本地模型可以使用 HTTP。');return u.toString().replace(/\/$/,'');}
+function endpointURL(input){const raw=String(input||'').trim();if(!raw)throw new Error('请填写 API Base URL（例如 http://127.0.0.1:11434/v1）。');const u=new URL(raw);if(u.username||u.password||u.search||u.hash)throw new Error('服务地址中不要包含密码、查询参数或片段。');if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw new Error('远程服务请使用 HTTPS；本地模型可以使用 HTTP。');let out=u.toString().replace(/\/$/,'');if((u.pathname==='/'||u.pathname==='')&&['localhost','127.0.0.1','[::1]'].includes(u.hostname))out+='/v1';return out;}
 // Each export owns its renderer and temporary files. Late messages cannot reach a later job.
 function finishExportJob(job, error, result) {
   if (job.settled) return;
@@ -226,9 +226,10 @@ function setupIPC(){
     const ffmpeg=process.platform==='darwin'?null:findFfmpeg();
     return {platform:process.platform,m4a:process.platform==='darwin'||Boolean(ffmpeg),m4aEncoder:process.platform==='darwin'?'afconvert':(ffmpeg?'ffmpeg':null)};
   });
-  handle('project:save',async({project,saveAs=false})=>{
+  handle('project:save',async({project,saveAs=false,silent=false})=>{
     const {validateProject}=await modelPromise;const data=validateProject(project);
     if(!projectPath||saveAs){
+      if(silent)return {skipped:true};
       const {PROJECT_EXTENSION,PROJECT_EXTENSIONS,isProjectPath,projectFilename}=await projectFilePromise;
       const directory=projectPath?path.dirname(projectPath):app.getPath('documents');
       const result=await dialog.showSaveDialog(window,{title:'保存作品',defaultPath:path.join(directory,projectFilename(data.name)),filters:[{name:'HARMONIA 工程',extensions:PROJECT_EXTENSIONS}]});
@@ -236,7 +237,7 @@ function setupIPC(){
       projectPath=isProjectPath(result.filePath)?result.filePath:result.filePath+'.'+PROJECT_EXTENSION;
     }
     await atomicWrite(projectPath,JSON.stringify(data,null,2));dirty=false;await fs.unlink(userFile('recovery.json')).catch(()=>{});window.setDocumentEdited(false);window.setRepresentedFilename(projectPath);
-    await pushRecent(projectPath,data.name);
+    if(!silent)await pushRecent(projectPath,data.name);
     return {path:projectPath};
   });
   handle('diffsinger:probe',async()=>diffsinger.probe(app.getPath('userData')));
@@ -462,43 +463,252 @@ function setupIPC(){
     if(!allowed.includes(type)||!allowed.includes(extension)||!bytes||bytes.length>512*1024*1024)throw new Error('导出文件无效或过大。');
     const result=await dialog.showSaveDialog(window,{title:'导出 '+extension.toUpperCase(),defaultPath:path.join(app.getPath('documents'),safeFileStem(name,'作品',120)+'.'+extension),filters:[{name:extension.toUpperCase(),extensions:[extension]}]});if(result.canceled)return {canceled:true};await fs.writeFile(result.filePath,Buffer.from(bytes));return {path:result.filePath};});
   let activeAiAbort=null;
-  handle('ai:settings',async()=>{const c=await readSettings();return {endpoint:c.endpoint,model:c.model,hasKey:Boolean(c.encryptedKey)};});
+  const isLocalEndpoint=url=>{try{return ['localhost','127.0.0.1','[::1]'].includes(new URL(url).hostname);}catch{return false;}};
+  const decryptKeySafe=async(settings,base,{requireForRemote=false}={})=>{
+    if(!settings?.encryptedKey)return '';
+    try{
+      return safeStorage.decryptString(Buffer.from(settings.encryptedKey,'base64'));
+    }catch{
+      // 应用重新打包/重签名后旧钥匙串密文可能无法解密：自动清理过期密文，避免报错卡死
+      const cleaned={endpoint:settings.endpoint,model:settings.model,encryptedKey:null};
+      await atomicWrite(userFile('ai-settings.json'),JSON.stringify(cleaned)).catch(()=>{});
+      if(requireForRemote&&!isLocalEndpoint(base)){
+        throw new Error('应用更新后旧的加密 API Key 已失效，请在「AI 设置」中重新粘贴 API Key 并保存。');
+      }
+      return '';
+    }
+  };
+  handle('ai:settings',async()=>{
+    const c=await readSettings();
+    let hasKey=Boolean(c.encryptedKey);
+    if(hasKey){
+      try{safeStorage.decryptString(Buffer.from(c.encryptedKey,'base64'));}
+      catch{hasKey=false;await atomicWrite(userFile('ai-settings.json'),JSON.stringify({endpoint:c.endpoint,model:c.model,encryptedKey:null})).catch(()=>{});}
+    }
+    return {endpoint:c.endpoint,model:c.model,hasKey};
+  });
   handle('ai:save-settings',async({endpoint,model,apiKey,clearKey})=>{const old=await readSettings();const c={endpoint:endpointURL(String(endpoint)),model:String(model||'').slice(0,160),encryptedKey:clearKey?null:old.encryptedKey};if(apiKey){if(!safeStorage.isEncryptionAvailable())throw new Error('系统密钥加密暂不可用，密钥没有保存。');c.encryptedKey=safeStorage.encryptString(String(apiKey)).toString('base64');}await atomicWrite(userFile('ai-settings.json'),JSON.stringify(c));return {hasKey:Boolean(c.encryptedKey)};});
   handle('ai:test-connection',async({endpoint,model,apiKey}={})=>{
     const saved=await readSettings();
     const base=endpointURL(String(endpoint||saved.endpoint));
     const targetModel=String(model||saved.model||'').trim();
-    if(!targetModel)throw new Error('请先填写模型名称（例如 deepseek-chat）。');
-    const key=apiKey?String(apiKey):(saved.encryptedKey?safeStorage.decryptString(Buffer.from(saved.encryptedKey,'base64')):'');
+    const key=apiKey?String(apiKey):(await decryptKeySafe(saved,base,{requireForRemote:false}));
+    const headers={'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})};
     const t0=Date.now();
-    const response=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})},body:JSON.stringify({model:targetModel,messages:[{role:'user',content:'ping'}],max_tokens:4,temperature:0}),signal:AbortSignal.timeout(20000)});
-    if(!response.ok)throw new Error(`连接失败（HTTP ${response.status}），请检查 API Base URL、模型名称与 API Key。`);
+    // 1. 先探测 /models（本机模型可快速列出可用模型名）
+    let availableModels=[];
+    try{
+      const mRes=await fetch(base+'/models',{headers,signal:AbortSignal.timeout(8000)});
+      if(mRes.ok){
+        const mBody=await mRes.json();
+        if(Array.isArray(mBody?.data))availableModels=mBody.data.map(x=>x.id).filter(Boolean).slice(0,8);
+      }
+    }catch{}
+    const useModel=targetModel||availableModels[0]||'';
+    if(!useModel)throw new Error('请先填写模型名称（例如 deepseek-chat 或本机已加载的模型 ID）。');
+    const response=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model:useModel,messages:[{role:'user',content:'Reply with OK'}],max_tokens:16,temperature:0}),signal:AbortSignal.timeout(45000)});
+    if(!response.ok){
+      const errText=(await response.text().catch(()=>'')).slice(0,180);
+      const hint=availableModels.length?`（检测到可用模型：${availableModels.slice(0,4).join(', ')}）`:'';
+      throw new Error(`连接失败（HTTP ${response.status}）${hint}${errText?' · '+errText:''}`);
+    }
     const body=await response.json();
+    const reply=String(body.choices?.[0]?.message?.content||'OK').trim().slice(0,40);
     const latencyMs=Date.now()-t0;
-    return {latencyMs,model:body.model||targetModel,message:`连接成功 · ${latencyMs} ms`};
+    return {latencyMs,model:body.model||useModel,reply,availableModels,message:`连接成功 · ${latencyMs} ms · 返回: ${reply}`};
   });
   handle('ai:abort',async()=>{
     if(activeAiAbort){try{activeAiAbort.abort();}catch{}activeAiAbort=null;}
     return {aborted:true};
   });
+  handle('voice:transcribe',async({wavBytes,lang='zh-CN'}={})=>{
+    if(!wavBytes||!wavBytes.length)throw new Error('未收到录音数据，请对着麦克风说话后再试。');
+    const os=require('node:os');
+    const {execFile}=require('node:child_process');
+    const tmpWav=path.join(os.tmpdir(),`harmonia-voice-${Date.now()}-${Math.random().toString(36).slice(2,7)}.wav`);
+    await fs.writeFile(tmpWav,Buffer.from(wavBytes));
+    try{
+      if(process.platform==='darwin'){
+        const candidates=[
+          path.join(process.resourcesPath||'','harmonia-speech'),
+          path.join(__dirname,'harmonia-speech')
+        ];
+        let helper='';
+        for(const c of candidates){try{await fs.access(c);helper=c;break;}catch{}}
+        if(!helper)throw new Error('未找到本机语音识别组件（harmonia-speech）。');
+        const text=await new Promise((resolve,reject)=>{
+          execFile(helper,[tmpWav,String(lang||'zh-CN')],{timeout:30000},(err,stdout,stderr)=>{
+            if(err){
+              const msg=String(stderr||err.message||'');
+              if(msg.includes('ERR_AUTH'))return reject(new Error('请在 macOS「系统设置 → 隐私与安全性 → 语音识别」中允许 Harmonia 使用语音识别。'));
+              if(msg.includes('ERR_UNAVAILABLE'))return reject(new Error('系统语音识别服务暂不可用，请检查 macOS 听写/语音识别设置。'));
+              return reject(new Error('语音识别失败：'+(msg.trim()||'请再试一次')));
+            }
+            resolve(String(stdout||'').trim());
+          });
+        });
+        return {text,engine:'macos-speech'};
+      }
+      if(process.platform==='win32'){
+        const psScript=`Add-Type -AssemblyName System.Speech; $rec = New-Object System.Speech.Recognition.SpeechRecognitionEngine; $rec.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar)); $rec.SetInputToWaveFile($args[0]); $res = $rec.Recognize(); if ($res) { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Write-Output $res.Text }`;
+        const text=await new Promise((resolve,reject)=>{
+          execFile('powershell.exe',['-NoProfile','-NonInteractive','-Command',psScript,tmpWav],{timeout:30000},(err,stdout,stderr)=>{
+            if(err)return reject(new Error('Windows 语音识别暂不可用，请确认系统已启用语音识别或直接键入文字指令。'+(stderr?' · '+String(stderr).trim().slice(0,120):'')));
+            resolve(String(stdout||'').trim());
+          });
+        });
+        return {text,engine:'windows-speech'};
+      }
+      throw new Error('当前系统暂未配置本地语音转写引擎，请直接键入文字指令。');
+    }finally{
+      fs.unlink(tmpWav).catch(()=>{});
+    }
+  });
+  const sanitizeChatMessages=(rawMessages,{stripTools=false,mergeSystemToUser=false,maxMessages=24}={})=>{
+    const list=Array.isArray(rawMessages)?rawMessages:[];
+    const sysParts=[];
+    const body=[];
+    for(const m of list){
+      if(!m||typeof m!=='object')continue;
+      const role=String(m.role||'');
+      if(role==='system'){
+        const txt=String(m.content??'').trim();
+        if(txt)sysParts.push(txt);
+        continue;
+      }
+      if(role==='tool'){
+        if(stripTools){
+          const txt=String(m.content??'').trim();
+          if(txt)body.push({role:'user',content:`[工具执行结果] ${txt.slice(0,500)}`});
+        }else{
+          body.push({role:'tool',tool_call_id:String(m.tool_call_id||'call_0'),content:String(m.content??'')});
+        }
+        continue;
+      }
+      if(role==='assistant'){
+        const hasCalls=!stripTools&&Array.isArray(m.tool_calls)&&m.tool_calls.length>0;
+        if(hasCalls){
+          body.push({
+            role:'assistant',
+            content:m.content==null?'':String(m.content),
+            tool_calls:m.tool_calls.map((c,idx)=>({
+              id:String(c.id||`call_${idx}`),
+              type:'function',
+              function:{name:String(c.function?.name||''),arguments:typeof c.function?.arguments==='string'?c.function.arguments:JSON.stringify(c.function?.arguments||{})}
+            }))
+          });
+        }else{
+          let txt=String(m.content??'').trim();
+          if(stripTools&&Array.isArray(m.tool_calls)&&m.tool_calls.length){
+            const callsText=m.tool_calls.map(c=>`${c.function?.name||'tool'}(${c.function?.arguments||'{}'})`).join('; ');
+            txt=txt?`${txt}\n[已调用工具: ${callsText}]`:`[已调用工具: ${callsText}]`;
+          }
+          if(txt)body.push({role:'assistant',content:txt});
+        }
+        continue;
+      }
+      if(role==='user'){
+        const txt=String(m.content??'').trim();
+        if(txt)body.push({role:'user',content:txt});
+      }
+    }
+
+    // 保留完整的最新轮次：从 user 边界裁剪，绝不在 tool_calls 与 tool 中间切断
+    let trimmed=body;
+    if(trimmed.length>maxMessages){
+      let cut=trimmed.length-maxMessages;
+      while(cut<trimmed.length&&trimmed[cut].role!=='user')cut+=1;
+      if(cut<trimmed.length)trimmed=trimmed.slice(cut);
+      else trimmed=trimmed.slice(-maxMessages);
+    }
+
+    // 清理开头残留的 assistant / 孤立 tool，并合并连续同角色文本消息（严格兼容 Jinja 聊天模板）
+    const normalized=[];
+    for(const m of trimmed){
+      if(!normalized.length&&m.role!=='user')continue;
+      if(m.role==='tool'){
+        const prev=normalized[normalized.length-1];
+        if(!prev||(prev.role!=='tool'&&!(prev.role==='assistant'&&Array.isArray(prev.tool_calls)&&prev.tool_calls.length))){
+          continue;
+        }
+        normalized.push(m);
+        continue;
+      }
+      const prev=normalized[normalized.length-1];
+      if(prev&&prev.role===m.role&&!prev.tool_calls&&!m.tool_calls){
+        prev.content=`${prev.content}\n${m.content}`.trim();
+      }else{
+        normalized.push(m);
+      }
+    }
+
+    const sysText=sysParts.join('\n\n').trim();
+    if(mergeSystemToUser){
+      if(sysText){
+        if(normalized.length&&normalized[0].role==='user'){
+          normalized[0]={role:'user',content:`${sysText}\n\n---\n${normalized[0].content}`};
+        }else{
+          normalized.unshift({role:'user',content:sysText});
+        }
+      }
+      return normalized;
+    }
+    return sysText?[{role:'system',content:sysText},...normalized]:normalized;
+  };
   handle('ai:chat',async({messages,tools})=>{
     const settings=await readSettings();
-    if(!settings.model)throw new Error('请先在 AI 设置中配置 DeepSeek 或兼容模型的服务地址与模型名称。');
+    if(!settings.model)throw new Error('请先在 AI 设置中配置 DeepSeek、OpenAI 或本机模型的服务地址与模型名称。');
     const base=endpointURL(settings.endpoint);
-    const apiKey=settings.encryptedKey?safeStorage.decryptString(Buffer.from(settings.encryptedKey,'base64')):'';
+    const apiKey=await decryptKeySafe(settings,base,{requireForRemote:true});
+    const headers={'Content-Type':'application/json',...(apiKey?{Authorization:'Bearer '+apiKey}:{})};
     if(activeAiAbort){try{activeAiAbort.abort();}catch{}}
     const controller=new AbortController();
     activeAiAbort=controller;
-    const timeout=setTimeout(()=>controller.abort(),90000);
+    const timeout=setTimeout(()=>controller.abort(),180000);
+    const postChat=async(payload)=>fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify(payload),signal:controller.signal});
     try{
-      const payload={model:settings.model,messages:Array.isArray(messages)?messages.slice(-24):[],temperature:0.55,max_tokens:2048};
-      if(Array.isArray(tools)&&tools.length){payload.tools=tools;payload.tool_choice='auto';}
-      const response=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(apiKey?{Authorization:'Bearer '+apiKey}:{})},body:JSON.stringify(payload),signal:controller.signal});
-      if(!response.ok)throw new Error(`模型服务返回 HTTP ${response.status}，请检查 API Key、模型名称或额度。`);
+      const hasTools=Array.isArray(tools)&&tools.length>0;
+      const cleanWithTools=sanitizeChatMessages(messages,{stripTools:false});
+      const basePayload={model:settings.model,messages:cleanWithTools,temperature:0.45,max_tokens:1200};
+      let response;
+      let toolsFallback=false;
+      let lastErrText='';
+
+      if(hasTools){
+        // 1) 标准 OpenAI/DeepSeek 工具调用（带 tool_choice）
+        response=await postChat({...basePayload,tools,tool_choice:'auto'});
+        // 2) 部分本机/代理模型不支持 tool_choice 字段，但支持 tools：去掉 tool_choice 重试
+        if(!response.ok&&(response.status===400||response.status===422)){
+          lastErrText=(await response.text().catch(()=>'')).slice(0,220);
+          response=await postChat({...basePayload,tools});
+        }
+        // 3) 若模型完全不支持 native tools，将历史 tool 消息展平为纯文本并启用文本 JSON 工具协议降级重试
+        if(!response.ok&&(response.status===400||response.status===422||response.status===500)){
+          lastErrText=(await response.text().catch(()=>'')).slice(0,220);
+          toolsFallback=true;
+          const flatMsgs=sanitizeChatMessages(messages,{stripTools:true});
+          response=await postChat({model:settings.model,messages:flatMsgs,temperature:0.45,max_tokens:1200});
+        }
+      }else{
+        response=await postChat(basePayload);
+      }
+
+      // 4) 终极 400 兼容兜底：部分推理模型（如 R1/o1/Gemma 本地模板）不支持 system role 或 temperature
+      if(!response.ok&&(response.status===400||response.status===422)){
+        lastErrText=(await response.text().catch(()=>'')).slice(0,220);
+        toolsFallback=true;
+        const minimalMsgs=sanitizeChatMessages(messages,{stripTools:true,mergeSystemToUser:true});
+        response=await postChat({model:settings.model,messages:minimalMsgs,max_tokens:1200});
+      }
+
+      if(!response.ok){
+        const errText=(await response.text().catch(()=>'')).slice(0,240)||lastErrText;
+        throw new Error(`模型服务返回 HTTP ${response.status}${errText?' · '+errText:''}`);
+      }
       const body=await response.json();
       const choice=body.choices?.[0];
       if(!choice?.message)throw new Error('模型未返回有效消息。');
-      return {message:choice.message,usage:body.usage||null,model:body.model||settings.model};
+      return {message:choice.message,usage:body.usage||null,model:body.model||settings.model,toolsFallback};
     }catch(error){
       if(error?.name==='AbortError')throw new Error('已停止生成');
       throw error;
@@ -508,7 +718,7 @@ function setupIPC(){
     }
   });
   handle('ai:arrange',async({prompt,project})=>{
-    const {validateProject,eventsForProject,parseArrangement}=await modelPromise;const p=validateProject(project);const settings=await readSettings();if(!settings.model)throw new Error('请先在设置中填写模型名称和服务地址。');const base=endpointURL(settings.endpoint);const apiKey=settings.encryptedKey?safeStorage.decryptString(Buffer.from(settings.encryptedKey,'base64')):'';
+    const {validateProject,eventsForProject,parseArrangement}=await modelPromise;const p=validateProject(project);const settings=await readSettings();if(!settings.model)throw new Error('请先在设置中填写模型名称和服务地址。');const base=endpointURL(settings.endpoint);const apiKey=await decryptKeySafe(settings,base,{requireForRemote:true});
     const melody=eventsForProject(p,{includeMuted:true}).filter(n=>p.tracks.find(t=>t.id===n.trackId)?.locked).map(n=>({start:n.start,pitch:n.pitch,duration:n.duration,velocity:n.velocity})).slice(0,1024);
     const system='You are an arranger inside a MIDI DAW. Return ONLY a JSON object {"tracks":[{"name":"...","instrument":"keys|pad|bass|drums","notes":[{"start":0,"pitch":60,"duration":1,"velocity":0.65}]}]}. Times and durations are in quarter-note beats. Create 1-4 accompaniment tracks over the requested project length. Keep all notes within project length. Do not rewrite the supplied melody. Drum MIDI: kick 36, snare 38, hi-hat 42. Maximum 2048 notes total. Dynamics must be varied and musical. No code, no markdown.';
     const response=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(apiKey?{Authorization:'Bearer '+apiKey}:{})},body:JSON.stringify({model:settings.model,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify({request:String(prompt).slice(0,2000),bpm:p.bpm,bars:p.bars,key:p.root,scale:p.scale,melody})}],temperature:.75,max_tokens:10000}),signal:AbortSignal.timeout(120000)});

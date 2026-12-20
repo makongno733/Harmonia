@@ -16,7 +16,9 @@ import {
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(Number(v)) ? Number(v) : lo));
 
-export const MAX_AGENT_STEPS = 10;
+export const MAX_AGENT_STEPS = 12;
+export const MAX_CONTINUOUS_STEPS = 18;
+export const MAX_FULL_ACCESS_STEPS = 24;
 
 export const DESTRUCTIVE_TOOLS = new Set(['delete_track', 'reset_project']);
 
@@ -37,41 +39,36 @@ export function estimateApiCost(usage, model = '') {
   return { promptTokens, completionTokens, totalTokens, usd };
 }
 
-/** 供 OpenAI / DeepSeek function-calling 使用的标准工具定义 */
+/** 精简版 OpenAI / DeepSeek function-calling 工具定义（大幅压缩 schema Token） */
 export const AGENT_TOOLS = [
   {
     type: 'function',
     function: {
       name: 'get_project_state',
-      description: '读取当前 Harmonia 音乐工程状态（作品名、BPM、小节数、调性、全部音轨、选中音轨与选中音符数量）。',
-      parameters: { type: 'object', properties: {}, required: [] }
+      description: '读取工程与音轨状态',
+      parameters: { type: 'object', properties: {} }
     }
   },
   {
     type: 'function',
     function: {
       name: 'analyze_track',
-      description: '分析指定音轨的 MIDI 音符范围、数量与分布。',
-      parameters: {
-        type: 'object',
-        properties: {
-          trackId: { type: 'string', description: '音轨 ID（省略则分析当前选中音轨）' }
-        }
-      }
+      description: '分析音轨音符分布',
+      parameters: { type: 'object', properties: { trackId: { type: 'string' } } }
     }
   },
   {
     type: 'function',
     function: {
       name: 'set_project_settings',
-      description: '修改工程的基础参数：作品名称、速度 BPM（30-300）、总小节数（1-256）、主音 root（0=C..11=B）和音阶 scale。',
+      description: '改名/BPM(30-300)/小节(1-256)/调性(root 0-11,scale)',
       parameters: {
         type: 'object',
         properties: {
           name: { type: 'string' },
-          bpm: { type: 'number', minimum: 30, maximum: 300 },
-          bars: { type: 'integer', minimum: 1, maximum: 256 },
-          root: { type: 'integer', minimum: 0, maximum: 11 },
+          bpm: { type: 'number' },
+          bars: { type: 'integer' },
+          root: { type: 'integer' },
           scale: { type: 'string', enum: ['major', 'minor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'pentatonic', 'minor-pentatonic'] }
         }
       }
@@ -81,17 +78,14 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'create_track',
-      description: '创建一条新的 MIDI 乐器音轨并自动匹配像素乐器与音源。',
+      description: '新建MIDI乐器音轨',
       parameters: {
         type: 'object',
         properties: {
-          name: { type: 'string', description: '音轨名称，如“原声钢琴”“弦乐合奏”' },
-          instrumentId: {
-            type: 'string',
-            description: '内置乐器 ID：grand-piano, electric-piano, drawbar-organ, nylon-guitar, steel-guitar, clean-guitar, distortion-guitar, fingered-bass, synth-bass, violin, strings, trumpet, alto-sax, flute, square-lead, saw-lead, warm-pad, polysynth, standard-kit'
-          },
-          gain: { type: 'number', minimum: 0, maximum: 1 },
-          pan: { type: 'number', minimum: -1, maximum: 1 }
+          name: { type: 'string' },
+          instrumentId: { type: 'string', description: 'grand-piano|electric-piano|nylon-guitar|clean-guitar|distortion-guitar|fingered-bass|violin|strings|trumpet|alto-sax|flute|square-lead|warm-pad|standard-kit' },
+          gain: { type: 'number' },
+          pan: { type: 'number' }
         },
         required: ['name']
       }
@@ -101,7 +95,7 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'update_track',
-      description: '修改指定音轨的名称、MIDI 乐器、静音、独奏、保护锁定、音量或声像。',
+      description: '改音轨名/乐器/静音/独奏/音量/声像',
       parameters: {
         type: 'object',
         properties: {
@@ -111,8 +105,8 @@ export const AGENT_TOOLS = [
           mute: { type: 'boolean' },
           solo: { type: 'boolean' },
           locked: { type: 'boolean' },
-          gain: { type: 'number', minimum: 0, maximum: 1 },
-          pan: { type: 'number', minimum: -1, maximum: 1 }
+          gain: { type: 'number' },
+          pan: { type: 'number' }
         }
       }
     }
@@ -121,30 +115,26 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'delete_track',
-      description: '删除指定音轨（破坏性操作，执行前会弹窗/在面板请求用户确认）。',
-      parameters: {
-        type: 'object',
-        properties: { trackId: { type: 'string' } },
-        required: ['trackId']
-      }
+      description: '删除音轨(需确认)',
+      parameters: { type: 'object', properties: { trackId: { type: 'string' } }, required: ['trackId'] }
     }
   },
   {
     type: 'function',
     function: {
       name: 'generate_chords',
-      description: '使用本地乐理引擎在指定音轨生成声部进行优化的和弦伴奏（柱式、分解、抒情钢琴或铺底）。',
+      description: '本地引擎生成和弦伴奏',
       parameters: {
         type: 'object',
         properties: {
           trackId: { type: 'string' },
-          startBar: { type: 'integer', minimum: 0 },
-          bars: { type: 'integer', minimum: 1, maximum: 128 },
-          progression: { type: 'string', description: '罗马数字和弦进行，如 IVmaj7-V7-iiim7-vim7 或风格名 jpop-ballad / royal-road / canon / lofi / pop' },
+          startBar: { type: 'integer' },
+          bars: { type: 'integer' },
+          progression: { type: 'string' },
           pattern: { type: 'string', enum: ['ballad', 'block', 'arpeggio', 'pad'] },
-          octave: { type: 'integer', minimum: 2, maximum: 6 },
-          velocity: { type: 'number', minimum: 0.2, maximum: 0.95 },
-          replace: { type: 'boolean', description: '是否替换该小节范围内已有音符' }
+          octave: { type: 'integer' },
+          velocity: { type: 'number' },
+          replace: { type: 'boolean' }
         }
       }
     }
@@ -153,17 +143,17 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'generate_melody',
-      description: '使用本地乐理引擎在指定音轨生成带乐句呼吸与和弦音锚定的主旋律。',
+      description: '本地引擎生成主旋律',
       parameters: {
         type: 'object',
         properties: {
           trackId: { type: 'string' },
-          startBar: { type: 'integer', minimum: 0 },
-          bars: { type: 'integer', minimum: 1, maximum: 128 },
+          startBar: { type: 'integer' },
+          bars: { type: 'integer' },
           progression: { type: 'string' },
           density: { type: 'string', enum: ['sparse', 'medium', 'dense'] },
-          octave: { type: 'integer', minimum: 3, maximum: 6 },
-          velocity: { type: 'number', minimum: 0.3, maximum: 0.96 },
+          octave: { type: 'integer' },
+          velocity: { type: 'number' },
           replace: { type: 'boolean' }
         }
       }
@@ -173,16 +163,16 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'generate_bass',
-      description: '使用本地乐理引擎在指定音轨生成贝斯线。',
+      description: '本地引擎生成贝斯线',
       parameters: {
         type: 'object',
         properties: {
           trackId: { type: 'string' },
-          startBar: { type: 'integer', minimum: 0 },
-          bars: { type: 'integer', minimum: 1, maximum: 128 },
+          startBar: { type: 'integer' },
+          bars: { type: 'integer' },
           progression: { type: 'string' },
           pattern: { type: 'string', enum: ['ballad', 'root', 'pop', 'octave'] },
-          velocity: { type: 'number', minimum: 0.3, maximum: 0.96 },
+          velocity: { type: 'number' },
           replace: { type: 'boolean' }
         }
       }
@@ -192,15 +182,15 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'generate_drums',
-      description: '使用本地鼓组引擎在鼓轨生成带每 4 小节加花的 GM 打击乐节奏型。',
+      description: '本地引擎生成鼓组',
       parameters: {
         type: 'object',
         properties: {
           trackId: { type: 'string' },
-          startBar: { type: 'integer', minimum: 0 },
-          bars: { type: 'integer', minimum: 1, maximum: 128 },
+          startBar: { type: 'integer' },
+          bars: { type: 'integer' },
           style: { type: 'string', enum: ['ballad-soft', 'pop', 'lofi', 'rock', 'jpop'] },
-          velocity: { type: 'number', minimum: 0.25, maximum: 0.96 },
+          velocity: { type: 'number' },
           replace: { type: 'boolean' }
         }
       }
@@ -210,27 +200,14 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'edit_notes',
-      description: '对指定音轨的音符进行移调、力度缩放或时值缩放，或直接添加若干音符。',
+      description: '移调/力度/时值微调',
       parameters: {
         type: 'object',
         properties: {
           trackId: { type: 'string' },
-          transpose: { type: 'integer', minimum: -24, maximum: 24 },
-          velocityScale: { type: 'number', minimum: 0.2, maximum: 2.0 },
-          durationScale: { type: 'number', minimum: 0.25, maximum: 2.0 },
-          addNotes: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                start: { type: 'number', minimum: 0 },
-                duration: { type: 'number', minimum: 0.0625 },
-                pitch: { type: 'integer', minimum: 21, maximum: 108 },
-                velocity: { type: 'number', minimum: 0.1, maximum: 1 }
-              },
-              required: ['start', 'duration', 'pitch']
-            }
-          }
+          transpose: { type: 'integer' },
+          velocityScale: { type: 'number' },
+          durationScale: { type: 'number' }
         }
       }
     }
@@ -239,23 +216,21 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'configure_effects',
-      description: '配置指定音轨的单块效果器链（支持 preset、comp、amp、chorus、phaser、tremolo、delay、eq3、reverb send/model/size）。',
+      description: '配置单块效果器与混响',
       parameters: {
         type: 'object',
         properties: {
           trackId: { type: 'string' },
           preset: { type: 'string', enum: ['clean', 'warm', 'blues', 'crunch', 'lead', 'fuzz', 'ambient', 'lofi', 'bypass'] },
-          reverbSend: { type: 'number', minimum: 0, maximum: 1 },
+          reverbSend: { type: 'number' },
           reverbModel: { type: 'string', enum: ['room', 'hall', 'plate', 'chamber', 'spring', 'gated'] },
           reverbSize: { type: 'string', enum: ['small', 'medium', 'large'] },
           chorusOn: { type: 'boolean' },
           delayOn: { type: 'boolean' },
-          delayTime: { type: 'number', minimum: 0.02, maximum: 1.2 },
-          delayMix: { type: 'number', minimum: 0, maximum: 1 },
-          eqLow: { type: 'number', minimum: -18, maximum: 18 },
-          eqMid: { type: 'number', minimum: -18, maximum: 18 },
-          eqHigh: { type: 'number', minimum: -18, maximum: 18 },
-          compRatio: { type: 'number', minimum: 1, maximum: 20 }
+          eqLow: { type: 'number' },
+          eqMid: { type: 'number' },
+          eqHigh: { type: 'number' },
+          compRatio: { type: 'number' }
         }
       }
     }
@@ -264,21 +239,17 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'compose_full_song',
-      description: '自主创作完整多段落、多轨可编辑 MIDI 工程（自动规划 Intro/Verse/Chorus/Bridge/Outro，创建钢琴/弦乐/贝斯/鼓组等声部并配置效果与初步混音）。',
+      description: '自主创作多段落多轨完整MIDI工程',
       parameters: {
         type: 'object',
         properties: {
-          title: { type: 'string', description: '作品名称' },
+          title: { type: 'string' },
           style: { type: 'string', enum: ['jpop-ballad', 'royal-road', 'lofi', 'pop', 'cinematic', 'rock', 'canon'] },
-          bpm: { type: 'integer', minimum: 50, maximum: 180 },
-          root: { type: 'integer', minimum: 0, maximum: 11 },
+          bpm: { type: 'integer' },
+          root: { type: 'integer' },
           scale: { type: 'string', enum: ['major', 'minor', 'dorian', 'lydian'] },
-          durationSeconds: { type: 'integer', minimum: 30, maximum: 360 },
-          instruments: {
-            type: 'array',
-            items: { type: 'string' },
-            description: '需要的乐器 ID 列表，例如 ["grand-piano", "strings", "fingered-bass", "standard-kit"]'
-          }
+          durationSeconds: { type: 'integer' },
+          instruments: { type: 'array', items: { type: 'string' } }
         }
       }
     }
@@ -287,51 +258,156 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'play_preview',
-      description: '控制 Harmonia 播放或暂停试听指定小节。',
-      parameters: {
-        type: 'object',
-        properties: {
-          action: { type: 'string', enum: ['play', 'stop'] },
-          startBar: { type: 'integer', minimum: 0 }
-        },
-        required: ['action']
-      }
+      description: '播放或停止试听',
+      parameters: { type: 'object', properties: { action: { type: 'string', enum: ['play', 'stop'] }, startBar: { type: 'integer' } }, required: ['action'] }
     }
   },
   {
     type: 'function',
     function: {
       name: 'undo_redo',
-      description: '执行一次撤销（undo）或重做（redo）。',
-      parameters: {
-        type: 'object',
-        properties: { action: { type: 'string', enum: ['undo', 'redo'] } },
-        required: ['action']
-      }
+      description: '撤销或重做',
+      parameters: { type: 'object', properties: { action: { type: 'string', enum: ['undo', 'redo'] } }, required: ['action'] }
     }
   },
   {
     type: 'function',
     function: {
       name: 'save_or_export',
-      description: '触发工程保存或打开 MIDI/WAV 导出对话框。',
-      parameters: {
-        type: 'object',
-        properties: { format: { type: 'string', enum: ['project', 'midi', 'wav'] } },
-        required: ['format']
-      }
+      description: '保存或导出MIDI/WAV',
+      parameters: { type: 'object', properties: { format: { type: 'string', enum: ['project', 'midi', 'wav'] } }, required: ['format'] }
     }
   }
 ];
 
-export const AGENT_SYSTEM_PROMPT = `你是 Harmonia（和律）音乐工作站内置的 AI 音乐创作与操作 Agent。
-你的职责是理解用户的自然语言或语音创作需求，通过调用 Harmonia 提供的结构化工具完成真实工程编辑、编曲、混音与自主创作。
+/** 按用户意图动态裁剪工具子集（在省 Token 的同时保证自动/持续编曲有完整工具链） */
+export function selectToolsForPrompt(prompt = '', mode = 'chat') {
+  const q = String(prompt || '').toLowerCase();
+  const pick = new Set();
+  if (mode === 'auto' || /创作|写一首|整首|纯音乐|抒情|compose|song|编一首|东方|zun|日系|摇滚|爵士|电子/.test(q)) {
+    ['compose_full_song', 'set_project_settings', 'create_track', 'update_track', 'generate_chords', 'generate_melody', 'generate_bass', 'generate_drums', 'configure_effects', 'play_preview'].forEach((n) => pick.add(n));
+  }
+  if (/效果|混响|延迟|失真|压缩|合唱|均衡|音色|混音|声像|reverb|delay|eq|comp|amp|chorus|mix/.test(q)) {
+    ['analyze_track', 'configure_effects', 'update_track'].forEach((n) => pick.add(n));
+  }
+  if (/和弦|旋律|贝斯|鼓|节奏|伴奏|chord|melody|bass|drum|音轨|添加|新建|加一条/.test(q)) {
+    ['create_track', 'update_track', 'generate_chords', 'generate_melody', 'generate_bass', 'generate_drums'].forEach((n) => pick.add(n));
+  }
+  if (/移调|力度|时值|音量|静音|独奏|删除|改名|bpm|速度|调性|分析|transpose|mute|solo|delete/.test(q)) {
+    ['analyze_track', 'update_track', 'edit_notes', 'set_project_settings', 'delete_track'].forEach((n) => pick.add(n));
+  }
+  if (/播放|试听|停止|撤销|重做|保存|导出|play|stop|undo|export/.test(q)) {
+    ['play_preview', 'undo_redo', 'save_or_export'].forEach((n) => pick.add(n));
+  }
+  if (pick.size === 0) {
+    ['create_track', 'update_track', 'generate_chords', 'generate_melody', 'generate_bass', 'generate_drums', 'configure_effects', 'compose_full_song', 'set_project_settings'].forEach((n) => pick.add(n));
+  }
+  return AGENT_TOOLS.filter((t) => pick.has(t.function.name));
+}
 
-核心原则：
-1. 不要手写大量原始 MIDI 音符，优先调用 generate_chords / generate_melody / generate_bass / generate_drums / compose_full_song 等本地乐理引擎工具。
-2. 当用户要求创作完整乐曲（例如“创作一首三分钟的日系抒情纯音乐，以钢琴为主，加入弦乐、贝斯和轻柔鼓组”）时，优先调用 compose_full_song，然后根据需要微调效果器或播放试听。
-3. 在修改现有工程前，先调用 get_project_state 了解当前音轨、调性、速度和选区。
-4. 保持回答简洁清晰（中文），向用户说明已完成的具体操作、乐理思路，并提醒随时可以按 ⌘Z / Ctrl+Z 撤销或继续提出修改意见。`;
+/** 从纯文本回复中提取 JSON 工具调用（当本机/代理模型不支持原生 tools 参数时仍可连续执行） */
+export function extractTextToolCalls(text = '') {
+  const src = String(text || '');
+  const validNames = new Set(AGENT_TOOLS.map((t) => t.function.name));
+  const out = [];
+  const tryObj = (obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    if (Array.isArray(obj)) { obj.forEach(tryObj); return; }
+    const name = obj.tool || obj.name || obj.function?.name;
+    const args = obj.args || obj.arguments || obj.parameters || obj.function?.arguments || {};
+    if (typeof name === 'string' && validNames.has(name)) {
+      out.push({
+        id: `txt_call_${out.length + 1}`,
+        function: {
+          name,
+          arguments: typeof args === 'string' ? args : JSON.stringify(args || {})
+        }
+      });
+    }
+  };
+  // 1. 优先解析 ```json ... ``` 代码块
+  const fenced = [...src.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)];
+  for (const m of fenced) {
+    try { tryObj(JSON.parse(m[1].trim())); } catch {}
+  }
+  if (out.length) return out;
+  // 2. 兜底扫描内联 {"tool":"...","args":{...}} 对象
+  for (const m of src.matchAll(/\{[^{}]*"tool"\s*:\s*"([a-z_]+)"[\s\S]*?\}/g)) {
+    try { tryObj(JSON.parse(m[0])); } catch {}
+  }
+  return out;
+}
+
+/**
+ * 对当前工程做客观质检（空轨、长度覆盖、声像/音量平坦度、单块效果链、配器完整度），
+ * 供 AI 多轮自我检查与自动精修使用。
+ */
+export function auditProjectForAgent(project, prompt = '') {
+  const tracks = project?.tracks || [];
+  const totalBeats = Math.max(4, (project?.bars || 4) * 4);
+  const issues = [];
+  let nonEmpty = 0;
+  let tracksWithFx = 0;
+  let tracksPanned = 0;
+  let tracksGainTuned = 0;
+
+  for (const t of tracks) {
+    const notes = (t.patterns || []).flatMap((p) => p.notes || []);
+    if (notes.length === 0) {
+      issues.push(`音轨「${t.name}」(${t.id}) 音符数为 0（空轨），需要补写旋律/和弦/伴奏或清理`);
+      continue;
+    }
+    nonEmpty += 1;
+    const maxEnd = notes.reduce((m, n) => Math.max(m, (n.start || 0) + (n.duration || 0)), 0);
+    if (totalBeats >= 16 && maxEnd < totalBeats * 0.6) {
+      issues.push(`音轨「${t.name}」(${t.id}) 仅覆盖到第 ${Math.ceil(maxEnd / 4)}/${project.bars} 小节，后半段空白`);
+    }
+    const hasFx = (t.pedals || []).some((p) => p && !p.bypass) || (t.reverb?.mix || 0) > 0.05;
+    if (hasFx) tracksWithFx += 1;
+    if (Math.abs(Number(t.pan || 0)) >= 0.08) tracksPanned += 1;
+    if (Math.abs(Number(t.gain ?? 0.72) - 0.72) >= 0.05) tracksGainTuned += 1;
+  }
+
+  if (nonEmpty < 2) {
+    issues.push(`当前仅有 ${nonEmpty} 条有效有声轨道，编配偏单薄，建议补充和声/贝斯/鼓组或副旋律`);
+  }
+  if (nonEmpty >= 2 && tracksWithFx === 0) {
+    issues.push('所有音轨均未开启单块效果器/混响，听感偏干，请调用 configure_effects 为主奏或铺底配置合适效果链');
+  }
+  if (nonEmpty >= 3 && tracksPanned === 0 && tracksGainTuned === 0) {
+    issues.push('各轨音量与声像全部停留在默认值，请调用 update_track 做立体声声像错位与增益分层');
+  }
+  if (/东方|zun|神主/i.test(prompt) && !tracks.some((t) => (t.voice?.instrumentId || '') === 'zun-trumpet')) {
+    issues.push('用户要求东方/ZUN风，但尚未加入 ZUN号 (instrumentId:"zun-trumpet") 主奏轨');
+  }
+
+  return {
+    passed: issues.length === 0,
+    nonEmptyTracks: nonEmpty,
+    totalTracks: tracks.length,
+    issues
+  };
+}
+
+/** 极简工程上下文摘要（相比完整 JSON 节省约 65% 上下文 Token） */
+export function compactProjectContext(project, state) {
+  const key = `${NOTE_NAMES[(project.root || 0) % 12]} ${project.scale || 'major'}`;
+  const tracks = (project.tracks || []).slice(0, 12).map((t) => {
+    const inst = t.voice?.instrumentId || t.instrument;
+    const n = (t.patterns || []).reduce((s, p) => s + (p.notes?.length || 0), 0);
+    const flags = `${t.mute ? 'M' : ''}${t.solo ? 'S' : ''}${t.locked ? 'L' : ''}`;
+    return `${t.id}:${t.name}(${inst},g=${(t.gain ?? 0.72).toFixed(2)},n=${n}${flags ? ',' + flags : ''})`;
+  }).join('; ');
+  return `当前工程:${project.name}|${project.bpm}bpm|${project.bars}小节|调性:${key}|选中轨:${state?.trackId || '无'}|选中音符:${state?.notes?.size || 0}\n音轨列表:${tracks}`;
+}
+
+export const AGENT_SYSTEM_PROMPT = `你是 Harmonia DAW 内置专业音乐制作人 AI。
+核心准则：
+1. 必须优先调用工具真实修改工程（绝不手写大量 MIDI 音符，也不要只给口头建议而不执行）。
+2. 支持连续多步工作：复杂创作请按「设定调性速度 → 搭建多轨编配 → 补充特色主奏/和声 → 配置单块效果链与声像音量 → 试听」逐步调用工具，直到全部完成。
+3. 可用热门音色包括：grand-piano, electric-piano, nylon-guitar, clean-guitar, distortion-guitar, fingered-bass, picked-bass, synth-bass, violin, strings, trumpet, zun-trumpet(东方ZUN号), alto-sax, flute, square-lead, saw-lead, warm-pad, guzheng, erhu, standard-kit 等。
+4. 若当前模型不支持原生工具调用，可输出 \`\`\`json\n{"tool":"工具名","args":{...}}\n\`\`\` 触发执行。
+5. 全部工具执行完毕后，用清晰简洁的中文分点总结你的编曲与混音改动。`;
 
 function findTrack(project, trackId, fallbackId) {
   if (trackId) {

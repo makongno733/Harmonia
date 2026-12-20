@@ -15,8 +15,13 @@ import {
   DESTRUCTIVE_TOOLS,
   estimateApiCost,
   executeAgentTool,
-  parseLocalIntent
+  parseLocalIntent,
+  selectToolsForPrompt,
+  compactProjectContext,
+  extractTextToolCalls,
+  auditProjectForAgent
 } from '../src/agent-api.mjs';
+import { AI_SKILLS, resolveActiveSkills } from '../src/ai-skills.mjs';
 
 test('music-theory parses roman chords and voice-leads smoothly', () => {
   const iv = parseRomanChord('IVmaj7', 0, 'major');
@@ -99,4 +104,34 @@ test('Agent cost estimation and local natural-language intent parser work accura
   assert.ok(local.args.instruments.includes('strings'));
   assert.ok(local.args.instruments.includes('fingered-bass'));
   assert.ok(local.args.instruments.includes('standard-kit'));
+
+  // Token-saving & multi-step checks: dynamic tool pruning & compact context
+  const fxTools = selectToolsForPrompt('给钢琴加一点大厅混响', 'chat');
+  assert.ok(fxTools.length <= 4 && fxTools.some((t) => t.function.name === 'configure_effects'));
+  const composeTools = selectToolsForPrompt('创作一首日系抒情曲', 'auto');
+  assert.ok(composeTools.length >= 6 && composeTools.some((t) => t.function.name === 'compose_full_song') && composeTools.some((t) => t.function.name === 'create_track'));
+  const compact = compactProjectContext(demoProject(), { trackId: 't1', notes: new Set() });
+  assert.ok(compact.includes('当前工程:') && compact.includes('\n音轨列表:') && compact.length < 700);
+});
+
+test('AI Skills auto-routing and text JSON tool-call fallback work', () => {
+  assert.ok(AI_SKILLS.length >= 6);
+  const touhou = resolveActiveSkills('写一首东方 ZUN 风燃曲，加混响', 'auto', []);
+  assert.ok(touhou.skills.some((s) => s.id === 'touhou-zun'));
+  assert.ok(touhou.skills.some((s) => s.id === 'auto-composer'));
+  assert.ok(touhou.promptBlock.includes('zun-trumpet'));
+
+  const pinned = resolveActiveSkills('随便聊聊', 'chat', ['jazz-lofi']);
+  assert.ok(pinned.skills.some((s) => s.id === 'jazz-lofi'));
+
+  const parsed = extractTextToolCalls('我将先调整速度：\n```json\n{"tool":"set_project_settings","args":{"bpm":164}}\n```');
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].function.name, 'set_project_settings');
+  assert.deepEqual(JSON.parse(parsed[0].function.arguments), { bpm: 164 });
+
+  // Self-check project auditor detects missing ZUN trumpet / empty tracks
+  const p = demoProject();
+  const auditTouhou = auditProjectForAgent(p, '写一首东方 ZUN 风燃曲');
+  assert.equal(auditTouhou.passed, false);
+  assert.ok(auditTouhou.issues.some((x) => x.includes('zun-trumpet')));
 });

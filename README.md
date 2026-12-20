@@ -2,7 +2,7 @@
 
 > **兼具专业音乐制作能力、像素艺术硬件美学与 AI 原生自主创作的跨平台桌面音乐工作站（DAW）**
 
-**HARMONIA · 和律**（当前版本 `v1.2.4`）是一款基于 Electron 与 Web Audio DSP 构建的原创音乐工作站，支持 macOS 与 Windows。它打破了传统 DAW 千篇一律的冰冷面板，将**实体硬件单块效果器质感**、**RPG 角色装备槽般的像素乐器音轨**、**专业钢琴卷帘窗/鼓组/混音台**与**内置 AI 音乐创作 Agent（支持自然语言与语音控制）**融为一体。
+**HARMONIA · 和律**（当前版本 `v1.2.5`）是一款基于 Electron 与 Web Audio DSP 构建的原创音乐工作站，支持 macOS 与 Windows。它打破了传统 DAW 千篇一律的冰冷面板，将**实体硬件单块效果器质感**、**RPG 角色装备槽般的像素乐器音轨**、**无鼠标极速钢琴卷帘窗与彩色调式级数**、**54 款高质量内置 MIDI 音色（含东方 ZUN 号）**、**13 位高分辨率像素伴舞小人**与**内置 AI 音乐创作 Agent（Skill 技能库 / Full Access / 多轮自动自检 / 语音控制）**融为一体。
 
 ---
 
@@ -33,18 +33,18 @@
 - **音轨槽内置像素乐器插画**：根据 MIDI 乐器类型自动匹配专属像素艺术插画（原声钢琴、电钢琴、风琴、指弹贝斯、木吉他、电吉他、架子鼓、小提琴、小号、萨克斯、长笛、合成器、电容麦、打击垫、磁带机），直接呈现在左侧音轨名称下方。
 - **实时动态 RPG 能量槽**：静态基准由轨道真实音量驱动（静音归零），播放时接入 Web Audio `AnalyserNode` 实时电平，呈现动态峰值跳动与微光反馈。
 
-### 🤖 AI 原生音乐创作 Agent 与语音控制
-- **多模型安全接入**：原生支持 **DeepSeek**、**OpenAI** 兼容接口及 **本地 Ollama / LM Studio**；内置 API 连接测试；API Key 仅通过系统安全凭据存储（Electron `safeStorage`）加密保存，绝不明文写入工程文件、日志或前端代码。
-- **内置可展开 AI 创作助手**：支持多轮对话编辑与**自主创作模式**，能读取当前工程状态、分析音轨与选区，并直接调用 Harmonia 内部 16 项结构化 DAW 工具完成真实工程操作。
-- **独立语音控制**：内置麦克风语音输入按钮，语音识别模块与语言模型解耦，支持“语音 → 文字 → Agent 工具调用 → 工程修改 → 试听反馈”闭环，并预留本地 Whisper 扩展接口。
-- **本地音乐理论与算法生成引擎**：由大模型负责创意规划与工具编排，由本地乐理引擎（调式、罗马数字和弦、声部进行、旋律轮廓、贝斯线、GM 鼓组与多段落歌曲结构）生成高质量、可编辑的多轨 MIDI 工程，大幅降低 Token 消耗。
-- **安全与可控**：支持停止生成、防无限循环、Token 与预估费用透明显示、运行前自动工程快照、破坏性操作二次确认、全部操作纳入 `⌘Z / Ctrl+Z` 撤销重做栈，且严禁执行任意系统命令。
+### 🤖 AI 原生音乐创作 Agent v2（Skill 技能库 · Full Access · 多轮自检 · 语音控制）
+- **多模型高兼容接入**：原生支持 **DeepSeek**、**OpenAI** 兼容接口及 **本地 Ollama / LM Studio / llama.cpp**；内置 4 级 HTTP 400 自动兼容降级与 `safeStorage` 密文自愈；API Key 仅通过系统安全凭据存储加密保存，绝不明文写入工程文件或日志。
+- **6 套专业编曲 Skill 技能库**：内置 **编曲 SOP**、**东方/ZUN 风**、**日系/ACG**、**爵士/Lo-Fi**、**摇滚/电子**、**混音/效果** 六大专业制作技能，支持自动路由与手动一键挂载，显著提升 DeepSeek 与本地模型的编曲水准。
+- **Full Access: ON 与多轮自动自检（Self-Check）**：支持一键开启 **Full Access: ON**（解锁全部 16 项 DAW 工具、最高 24 步连续自主执行、自动快照与 `⌘Z` 安全兜底）；内建工程客观质检器，在每轮结束后自动核查空轨、短轨、效果链与声像平衡，自动打回精修（最多 3 轮）直到达标。
+- **现代化聊天体验与原生语音控制**：每条对话支持**一键复制**、**「继续」深化按钮**、实时百分比进度条与 Token 费用透明统计；内置 macOS（`SFSpeechRecognizer`）与 Windows（`System.Speech`）原生离线/系统语音转写闭环。
 
-### 🎼 专业 DAW 创作与混音能力
-- **线性编排 + 关联 Pattern**：支持自由缩放、阻尼平滑滚动、循环选区、剪刀剪切与歌词带。
-- **钢琴卷帘窗 & GM 鼓组编辑器**：自动识别鼓轨并切换 GM 打击乐部件视图（底鼓/军鼓/闭镲/吊镲等）；支持调性音阶吸附、自动和声、吉他扫弦引擎、力度与弯音/CC 控制器通道、禅定键盘编辑模式。
-- **紧凑/常规双模式混音台 & 多格式导出**：实时电平表、声像、发送、8 段交互式参数均衡；支持 `.teamo` / `.museline` 工程存取、MIDI、WAV、FLAC、DSF 及分轨 Stems 导出。
-- **歌声合成扩展**：内置 UTAU（`oto.ini` + TD-PSOLA + 明弦 ClearLead）与可选 DiffSinger 神经歌声接口，自带示例作品 *Alice Maestra · 爱丽丝的魔法*。
+### 🎼 无鼠标极速编曲、54 款高质 MIDI 音色与像素伴舞舞台
+- **零延迟无鼠标钢琴卷帘窗**：支持 `Q` 写入/长按自然延长、`W` 擦除、`E` 可视化剪刀裁剪、`A` 全选、`R` 扫选、`D` 复制、`Z/X` 时值、`C/V` 力度、`[/]` 换轨、`M/S` 静/独，全覆盖 `1/2`–`1/64` 与自由网格。
+- **彩色调式级数键盘**：切换任意主音与调式（如 E 弗里吉亚）时，左侧琴键与顶部图例自动高亮根音（`根 I`）及纯罗马数字调内级数（`I`–`VII`）。
+- **54 款内置 MIDI 音色与东方 ZUN 号**：8 大分类方块像素名片式乐器选择器、爵士「The Lick」试听、专属东方 Project **ZUN号（`zun-trumpet`）**高能铜管合成引擎与母线/力度音色质感升级。
+- **高分辨率像素伴舞小人**：13 位原创高分辨率 `32×44` 像素角色（东方 Project 5 位 + 洛天依/言和/IA + 神椿 V.W.P 五人组），直接停靠在操作快捷键栏右侧，随 BPM 与真实音频电平同步律动。
+- **哥特体品牌与自动保存**：哥特体 `Harmonia` 标题、像素 LED 走带时间码与状态栏一键**自动保存**开关；支持 `.teamo` / `.museline`、MIDI、WAV、FLAC、DSF 及分轨 Stems 导出与 UTAU / DiffSinger 歌声合成扩展。
 
 ---
 
@@ -63,10 +63,11 @@ npm start
 
 ```bash
 cd app
-npm test                    # 213 项核心单元测试（含乐理引擎、Agent API、音频与工程存取）
+npm test                    # 214 项核心单元测试（含乐理引擎、Agent API、AI Skills、质检器与工程存取）
 npm run check:ui-v120       # 11 项真实 Electron 窗口 UI / 响应式 / Win32 分支验收
 npm run check:pedals        # 效果器链真实 DSP 音频渲染验证
-npm run qa:roundtrip        # 工程保存/加载/迁移往返验收
+npm run package             # 打包 macOS Apple Silicon (.app)
+npm run package:win         # 打包 Windows x64（免安装目录 + 便携 ZIP + NSIS 安装程序）
 ```
 
 > 说明：内置 SoundFont 音色库（`museline-core.sf2`，约 200 MB）未直接纳入 Git 仓库，可在本地运行 `npm run soundfont` 生成，或放置于 `app/assets/soundfonts/`。
@@ -77,9 +78,9 @@ npm run qa:roundtrip        # 工程保存/加载/迁移往返验收
 
 | 目录 | 说明 |
 |---|---|
-| `app/src/` | 渲染进程源码：DAW 工作台、像素艺术资产（`pixel-art.mjs`）、单块效果器（`pedalboard.mjs`）、乐理引擎（`music-theory.mjs`）、Agent API（`agent-api.mjs`）、语音控制（`voice-control.mjs`）、DSP 混音与合成引擎 |
-| `app/electron/` | Electron 主进程、安全凭据存储（`safeStorage`）、文件/导出/AI IPC 与跨平台标题栏配置 |
-| `app/tests/` | 213 项自动化单元测试 |
+| `app/src/` | 渲染进程源码：DAW 工作台、像素艺术资产（`pixel-art.mjs`）、像素伴舞（`dancers.mjs`）、单块效果器（`pedalboard.mjs`）、乐理引擎（`music-theory.mjs`）、Agent API（`agent-api.mjs`）、AI 技能库（`ai-skills.mjs`）、语音控制（`voice-control.mjs`）、DSP 混音与合成引擎 |
+| `app/electron/` | Electron 主进程、安全凭据存储（`safeStorage`）、macOS/Windows 原生语音转写、文件/导出/AI IPC 与跨平台标题栏配置 |
+| `app/tests/` | 214 项自动化单元测试 |
 | `app/scripts/` | 构建、打包（macOS DMG / Windows NSIS）与 Electron 实机验收脚本 |
 | `docs/` | 架构路线与版本交付文档 |
 | `evidence/ui-v1.2.4/` | 最新版本实机界面验收截图 |

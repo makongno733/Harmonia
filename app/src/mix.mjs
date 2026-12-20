@@ -356,6 +356,17 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
   const masterLevel = Number.isFinite(project.masterGain) ? project.masterGain : DEFAULT_MASTER_GAIN;
   masterGain.gain.value = Math.max(0.0001, Math.min(1.5, masterLevel));
 
+  // 母带级音质润色：30Hz 次低频净化 + 10kHz 柔和空气感高架（保持透明不染色）
+  const masterHpf = ctx.createBiquadFilter();
+  masterHpf.type = 'highpass';
+  masterHpf.frequency.value = 28;
+  masterHpf.Q.value = 0.7;
+
+  const masterAir = ctx.createBiquadFilter();
+  masterAir.type = 'highshelf';
+  masterAir.frequency.value = 9500;
+  masterAir.gain.value = 1.4;
+
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -6;
   limiter.knee.value = 3;
@@ -367,11 +378,13 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
   masterAnalyser.fftSize = 512;
   masterAnalyser.smoothingTimeConstant = 0.55;
 
+  masterGain.connect(masterHpf);
+  masterHpf.connect(masterAir);
   if (withLimiter) {
-    masterGain.connect(limiter);
+    masterAir.connect(limiter);
     limiter.connect(masterAnalyser);
   } else {
-    masterGain.connect(masterAnalyser);
+    masterAir.connect(masterAnalyser);
   }
   masterAnalyser.connect(ctx.destination);
 

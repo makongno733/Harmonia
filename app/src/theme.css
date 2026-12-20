@@ -35,10 +35,23 @@
   min-width: 0;
 }
 .brand .brand-wordmark {
-  height: 15px;
+  height: auto;
   width: auto;
-  display: block;
-  color: var(--text-primary);
+  display: inline-block;
+  font-family: "UnifrakturMaguntia", "Old English Text MT", "Cloister Black", "Blackletter", "Apple Chancery", "Palatino Linotype", Georgia, serif;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #fff6dd 0%, #e5b85c 58%, #b88228 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.85));
+}
+.welcome-title-block .brand-wordmark {
+  font-size: 32px !important;
+  height: auto !important;
 }
 .brand small {
   font-size: 11.5px;
@@ -2529,6 +2542,476 @@ body.zen .arrangement { height: 182px; }
 .zen-key.idle { opacity: 0.42; }
 .zen-config { margin-left: auto; width: 28px; padding: 0; }
 .zen-editor { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; min-width: 430px; }
+
+/* Mouseless Piano Roll Shortcut Strip */
+.mouseless-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  background: #14171c;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.mouseless-bar .ml-tag {
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(229, 169, 82, 0.12);
+  border: 1px solid rgba(229, 169, 82, 0.28);
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: 10px;
+}
+.mouseless-bar kbd {
+  font: 700 10px/1 var(--font-mono);
+  color: var(--text-primary);
+  background: var(--bg-3);
+  border: 1px solid var(--border-default);
+  border-radius: 3px;
+  padding: 1px 4px;
+  margin-right: 3px;
+}
+.mouseless-bar .ml-sep {
+  width: 1px;
+  height: 11px;
+  background: var(--border-subtle);
+  flex: none;
+}
+
+/* Colored Scale-Degree Legend Bar & Modal Piano Keyboard */
+.scale-legend-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  background: #171b22;
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.scale-legend-bar .sl-mode {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f5d280;
+  margin-right: 4px;
+  letter-spacing: 0.02em;
+}
+.scale-legend-bar .sl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--deg-color) 18%, #13161c);
+  border: 1px solid color-mix(in srgb, var(--deg-color) 55%, transparent);
+  font-size: 10.5px;
+  line-height: 1.1;
+}
+.scale-legend-bar .sl-pill.is-root {
+  background: color-mix(in srgb, var(--deg-color) 32%, #1a1710);
+  border-color: var(--deg-color);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--deg-color) 35%, transparent);
+}
+.scale-legend-bar .sl-pill b {
+  color: var(--deg-color);
+  font-weight: 700;
+}
+.scale-legend-bar .sl-pill em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: #f4f7fb;
+}
+.scale-legend-bar .sl-pill small {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: rgba(235, 240, 248, 0.78);
+}
+
+/* Colored Piano Keys with Degree & Interval Badges */
+.keyboard:not(.drum-keyboard) .key {
+  justify-content: space-between;
+  padding: 0 5px 0 6px;
+  gap: 3px;
+}
+.keyboard:not(.drum-keyboard) .key.in-scale-deg {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--deg-color) 34%, #1e232c), color-mix(in srgb, var(--deg-color) 20%, #171b22));
+  border-left: 3px solid var(--deg-color);
+  border-bottom: 1px solid color-mix(in srgb, var(--deg-color) 25%, #0d1014);
+  color: #f4f7fc;
+}
+.keyboard:not(.drum-keyboard) .key.in-scale-deg.black {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--deg-color) 26%, #14171d), color-mix(in srgb, var(--deg-color) 14%, #101318));
+}
+.keyboard:not(.drum-keyboard) .key.in-scale-deg.root {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--deg-color) 52%, #292112), color-mix(in srgb, var(--deg-color) 30%, #1c1810));
+  border-left: 4px solid var(--deg-color);
+  color: #ffffff;
+  font-weight: 700;
+}
+.keyboard:not(.drum-keyboard) .key.out-scale-key {
+  background: #14171c;
+  color: rgba(160, 170, 185, 0.32);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+.keyboard:not(.drum-keyboard) .key.out-scale-key.black {
+  background: #0f1116;
+}
+.key-note {
+  font: 600 10px/1 var(--font-mono);
+  color: inherit;
+  white-space: nowrap;
+}
+.key-deg {
+  font: 700 9px/1 var(--font-mono);
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--deg-color) 24%, #0f1217);
+  color: color-mix(in srgb, var(--deg-color) 80%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--deg-color) 48%, transparent);
+  white-space: nowrap;
+}
+.key-deg.is-root {
+  background: var(--deg-color);
+  color: #14120c;
+  border-color: #fff2cc;
+}
+
+/* Piano Roll Row Scale Coloring & Prominent Root Highlight */
+.pitch-row.in-scale-row {
+  background: color-mix(in srgb, var(--deg-color, transparent) 5%, transparent);
+}
+.pitch-row.root-row {
+  background: color-mix(in srgb, var(--deg-color, #f0b84b) 14%, transparent) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--deg-color, #f0b84b) 35%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--deg-color, #f0b84b) 25%, transparent);
+}
+.pitch-row.out-scale {
+  background: rgba(6, 8, 11, 0.55) !important;
+}
+
+/* Scissors Cut-Line Visual Indicator when holding E */
+.note-grid.scissors-active {
+  cursor: crosshair;
+}
+.scissors-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: repeating-linear-gradient(180deg, #ffb84d 0 6px, transparent 6px 10px);
+  box-shadow: 0 0 8px rgba(255, 184, 77, 0.75);
+  pointer-events: none;
+  z-index: 12;
+}
+.scissors-line span {
+  position: sticky;
+  top: 6px;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: -9px;
+  border-radius: 4px;
+  background: #f0b84b;
+  color: #14120c;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+/* Pixel-style LED Timecode Readout & Auto-Save Status Pill */
+#timecode, .readout .timecode {
+  font-family: "HarmoniaDigits", var(--font-mono) !important;
+  letter-spacing: 0.1em;
+  font-size: 16px;
+  color: #f5d280;
+  text-shadow: 0 0 8px rgba(229, 169, 82, 0.35);
+}
+.autosave-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 19px;
+  min-height: 19px;
+  padding: 0 7px;
+  margin-left: 8px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  background: var(--bg-3);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.autosave-pill i {
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--text-muted);
+}
+.autosave-pill.on {
+  border-color: rgba(94, 194, 135, 0.45);
+  background: rgba(94, 194, 135, 0.12);
+  color: #8ff0b4;
+}
+.autosave-pill.on i {
+  background: #5ec287;
+  box-shadow: 0 0 6px #5ec287;
+}
+
+/* High-Resolution Pixel Companion Dancer Stage */
+.dancer-toggle.active {
+  color: var(--accent);
+  background: var(--accent-subtle);
+  border-color: var(--accent-border);
+}
+.dancer-stage {
+  position: fixed;
+  right: 14px;
+  bottom: calc(var(--chrome-statusbar) + 10px);
+  z-index: 35;
+  min-width: 270px;
+  max-width: 460px;
+  background: rgba(18, 21, 28, 0.94);
+  border: 1px solid rgba(229, 169, 82, 0.38);
+  border-radius: 8px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.ds-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ds-title {
+  flex: 1;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f5d280;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ds-title small {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.ds-head .small-btn { height: 22px; min-height: 22px; padding: 0 7px; font-size: 10.5px; }
+.ds-head .icon-btn { width: 22px; height: 22px; min-height: 22px; }
+.dancer-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: #12151b;
+  border-bottom: 1px solid var(--border-subtle);
+  max-height: 190px;
+  overflow-y: auto;
+}
+.dp-group b {
+  display: block;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  letter-spacing: 0.04em;
+}
+.dp-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.dp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  border-radius: 3px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.dp-chip i { width: 6px; height: 6px; border-radius: 1px; background: var(--dc); }
+.dp-chip.on {
+  background: color-mix(in srgb, var(--dc) 22%, #181c24);
+  border-color: var(--dc);
+  color: #ffffff;
+  font-weight: 600;
+}
+.ds-floor {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 10px 6px;
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(229, 169, 82, 0.14), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 16px),
+    #0f1218;
+}
+.ds-actor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 5px;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 110ms var(--ease-out);
+}
+.ds-actor:hover { transform: translateY(-2px); }
+.ds-actor.hop { animation: dancerHop 260ms var(--ease-spring); }
+@keyframes dancerHop { 0% { transform: translateY(0); } 45% { transform: translateY(-10px) scale(1.06); } 100% { transform: translateY(0); } }
+.ds-sprite { display: block; width: 64px; height: 88px; }
+.dancer-svg {
+  width: 64px;
+  height: 88px;
+  display: block;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--dc) 38%, rgba(0, 0, 0, 0.7)));
+}
+.ds-name {
+  font-size: 10px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--dc) 65%, #ffffff);
+  white-space: nowrap;
+}
+.ds-eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 14px;
+  padding: 2px 10px 4px;
+  background: #0b0d12;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.ds-eq i {
+  flex: 1;
+  background: linear-gradient(180deg, #ffd97d, #e5a952 55%, #8f47d6);
+  border-radius: 1px;
+  transition: height 100ms ease-out;
+}
+
+/* Compact Square Pixel-Art Instrument Business Cards */
+.instrument-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 8px;
+  padding: 2px 0;
+}
+.instrument-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px;
+  min-height: 118px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--card-color, var(--accent)) 12%, #1b1f27), #14171d 85%);
+  border: 1px solid color-mix(in srgb, var(--card-color, var(--accent)) 28%, var(--border-subtle));
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out), border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+.instrument-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--card-color, var(--accent));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 0 1px color-mix(in srgb, var(--card-color, var(--accent)) 35%, transparent);
+}
+.instrument-card.current {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), inset 0 0 12px rgba(229, 169, 82, 0.14);
+}
+.ic-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ic-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--card-color, var(--accent));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--card-color, var(--accent)) 65%, transparent);
+}
+.ic-audition {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 4px;
+  background: rgba(15, 18, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-secondary);
+}
+.ic-audition:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(229, 169, 82, 0.14);
+}
+.ic-audition svg { width: 13px; height: 13px; }
+.ic-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 2px;
+  border-radius: 4px;
+  background: rgba(10, 12, 16, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.ic-art .track-slot-art-svg {
+  width: 78px;
+  height: 36px;
+}
+.ic-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ic-info b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ic-info small {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 东方 Project 殿堂级 ZUN号专属红金光环名片 */
+.instrument-card[data-instrument="zun-trumpet"] {
+  background: linear-gradient(155deg, rgba(217, 43, 66, 0.24) 0%, rgba(242, 184, 75, 0.20) 48%, #161118 100%);
+  border: 1px solid rgba(242, 184, 75, 0.68);
+  box-shadow: 0 0 14px rgba(242, 184, 75, 0.16), inset 0 1px 0 rgba(255, 244, 204, 0.28);
+}
+.instrument-card[data-instrument="zun-trumpet"]:hover {
+  border-color: #ffe28a;
+  box-shadow: 0 6px 20px rgba(217, 43, 66, 0.32), 0 0 16px rgba(242, 184, 75, 0.35);
+}
+.instrument-card[data-instrument="zun-trumpet"] .ic-art {
+  background: radial-gradient(circle at 65% 50%, rgba(217, 43, 66, 0.26), rgba(16, 10, 18, 0.85));
+  border-color: rgba(242, 184, 75, 0.32);
+}
+.instrument-card[data-instrument="zun-trumpet"] .ic-info b {
+  color: #ffe699;
+}
 .zen-row { display: flex; align-items: center; gap: 8px; margin: 0 !important; }
 .zen-row kbd { min-width: 44px; text-align: center; font: 600 11.5px/1 var(--font-mono); color: var(--accent); background: var(--bg-0); border: 1px solid var(--border-default); border-radius: var(--radius-xs); padding: 5px; }
 
@@ -3467,14 +3950,95 @@ dialog.pedalboard-dialog .modal-body {
   color: #ffb3a7;
   animation: pulse 1s infinite;
 }
-.ai-send-btn, .ai-stop-btn {
+.ai-loading-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  background: rgba(229, 169, 82, 0.10);
+  border: 1px solid rgba(229, 169, 82, 0.42);
+  border-radius: var(--radius-md);
+}
+.ai-loading-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+.ai-loading-row .spinner {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  flex: none;
+}
+.ai-loading-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.ai-loading-pct {
+  font: 700 11.5px/1 var(--font-mono);
+  font-style: normal;
+  color: var(--accent);
+}
+.ai-loading-track {
+  height: 6px;
+  width: 100%;
+  background: var(--bg-0);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ai-loading-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), #ffd98a);
+  transition: width 200ms ease-out;
+}
+
+.ai-send-btn {
   flex: 1;
   height: 32px;
   min-height: 32px;
   gap: 6px;
   font-size: 12px;
+  position: relative;
+  overflow: hidden;
+}
+.ai-send-btn.is-loading {
+  background: var(--bg-3);
+  border: 1px solid var(--accent-border);
+  color: var(--text-primary);
+  opacity: 1;
+}
+.ai-send-btn.is-loading > *:not(.ai-btn-fill) {
+  position: relative;
+  z-index: 1;
+}
+.ai-send-btn .spinner {
+  width: 13px;
+  height: 13px;
+  border-width: 2px;
+}
+.ai-btn-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(229, 169, 82, 0.28);
+  transition: width 200ms ease-out;
+  pointer-events: none;
 }
 .ai-stop-btn {
+  flex: none;
+  padding: 0 10px;
+  height: 32px;
+  min-height: 32px;
+  font-size: 12px;
   background: var(--danger-subtle);
   border: 1px solid rgba(226, 93, 93, 0.55);
   color: #ffb3a7;
@@ -3542,4 +4106,267 @@ dialog.pedalboard-dialog .modal-body {
   #welcome[open] { grid-template-columns: minmax(0, 1fr); }
   .welcome-art { min-height: 150px; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
   .welcome-content { min-height: 0; padding: 22px; }
+}
+
+/* ---------- 16. Docked Pixel Dancers beside Shortcuts & Modern AI Chat + Skills ---------- */
+.mouseless-dock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #14171c;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-right: 6px;
+  position: relative;
+  min-height: 36px;
+}
+.mouseless-dock .mouseless-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+.dancer-dock {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px 2px 8px;
+  background: linear-gradient(180deg, rgba(28, 32, 42, 0.9), rgba(18, 21, 28, 0.95));
+  border: 1px solid rgba(229, 169, 82, 0.28);
+  border-radius: 6px;
+  height: 34px;
+}
+.dancer-dock.is-dancing {
+  border-color: rgba(245, 210, 128, 0.62);
+  box-shadow: 0 0 12px rgba(229, 169, 82, 0.18);
+}
+.ds-inline-floor {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 30px;
+}
+.dancer-dock .ds-actor {
+  padding: 0 2px;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  min-height: 0;
+  height: 30px;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  cursor: pointer;
+}
+.dancer-dock .ds-sprite {
+  display: inline-flex;
+  align-items: flex-end;
+  width: 22px;
+  height: 30px;
+}
+.dancer-dock .ds-sprite svg {
+  width: 22px;
+  height: 30px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
+}
+.ds-eq-mini {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  padding: 0 2px;
+}
+.ds-eq-mini i {
+  display: block;
+  width: 2.5px;
+  height: 22%;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #f5d280, #d48938);
+  transition: height 90ms ease-out;
+}
+.ds-roster-pill {
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 6px !important;
+  font-size: 10px !important;
+  white-space: nowrap;
+}
+.ds-hide-btn {
+  width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+}
+.dancer-dock .dancer-picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 310px;
+  max-height: 260px;
+  z-index: 60;
+  border: 1px solid rgba(229, 169, 82, 0.45);
+  border-radius: 8px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+}
+.dp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #f5d280;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* AI Skills Bar & Modern Copyable Chat Messages */
+.ai-skill-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ai-skill-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  margin-right: 2px;
+  text-transform: uppercase;
+}
+.ai-skill-chip {
+  height: 21px;
+  min-height: 21px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-2);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms, color 120ms;
+}
+.ai-skill-chip:hover {
+  border-color: rgba(229, 169, 82, 0.5);
+  color: var(--text-primary);
+}
+.ai-skill-chip.on {
+  background: rgba(229, 169, 82, 0.16);
+  border-color: rgba(229, 169, 82, 0.65);
+  color: #f5d280;
+  font-weight: 600;
+}
+.ai-msg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+.ai-msg-who {
+  font-weight: 600;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-msg-who em {
+  font-style: normal;
+  color: var(--accent);
+  font-weight: 500;
+}
+.ai-msg-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.ai-msg-btn {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 10px;
+  cursor: pointer;
+  transition: background 120ms, color 120ms, border-color 120ms;
+}
+.ai-msg-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+.ai-msg-btn.copied {
+  background: rgba(78, 198, 134, 0.18);
+  border-color: rgba(78, 198, 134, 0.55);
+  color: #7ee3ad;
+}
+.ai-msg-body {
+  user-select: text;
+  -webkit-user-select: text;
+  line-height: 1.55;
+  word-break: break-word;
+}
+.ai-msg-body code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f5d280;
+}
+.ai-msg-body strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.ai-fullaccess-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-default);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  margin-right: auto;
+  transition: background 140ms, border-color 140ms, color 140ms, box-shadow 140ms;
+}
+.ai-fullaccess-btn i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6c7382;
+  flex-shrink: 0;
+}
+.ai-fullaccess-btn b {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.ai-fullaccess-btn:hover {
+  border-color: rgba(245, 178, 86, 0.55);
+  color: var(--text-primary);
+}
+.ai-fullaccess-btn.on {
+  background: linear-gradient(135deg, rgba(235, 118, 52, 0.24), rgba(245, 184, 76, 0.2));
+  border-color: rgba(245, 165, 66, 0.85);
+  color: #ffd58a;
+  box-shadow: 0 0 14px rgba(235, 132, 54, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.ai-fullaccess-btn.on i {
+  background: #ff9f43;
+  box-shadow: 0 0 8px #ff9f43;
 }

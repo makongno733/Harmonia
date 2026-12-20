@@ -3,6 +3,12 @@
    Core Tokens, Reset, Base Controls, Motion, and Custom Scrollbars
    ========================================================================== */
 
+@font-face {
+  font-family: "HarmoniaDigits";
+  src: url("../assets/brand/harmonia-digits.woff") format("woff");
+  font-display: swap;
+}
+
 :root {
   /* Surface Hierarchy (Neutral Studio Graphite — zero purple, zero neon) */
   --bg-0: #111315;          /* Deepest canvas: grids, meters, recessed wells */

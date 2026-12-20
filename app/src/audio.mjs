@@ -14,10 +14,147 @@ import { AudioAssetLibrary, audioSegmentsForProject, AUDIO_SAMPLE_RATE } from '.
 import { resolveSamplerHit } from './sampler.mjs';
 import { buildTrackControls, decorateEvent } from './expression.mjs';
 
+let _zunCurve=null;
+function zunSaturationCurve(){
+  if(_zunCurve)return _zunCurve;
+  const n=512,curve=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const x=(i*2)/n-1;
+    // 非对称铜管过载曲线：保留偶次谐波的狂放金属张力
+    curve[i]=Math.tanh(x*2.4+0.12*x*x)*0.92;
+  }
+  _zunCurve=curve;
+  return curve;
+}
+
+/** 东方 Project 标志性 ZUN号（ZUNpet）专用合成器：双锯齿+脉冲铜管核、唇音上滑起音、延迟大颤音与鼻音共振峰。 */
+export function spawnZunpetVoice(ctx, event, when, duration, destination) {
+  const now = Math.max(when, ctx.currentTime);
+  const dur = Math.max(0.06, duration);
+  const freq = 440 * 2 ** (((event.pitch ?? 69) - 69) / 12);
+  const vel = Math.max(0.15, Math.min(1, event.velocity ?? 0.85));
+  const bend = event.pitchBend ?? 0;
+  const targetFreq = freq * 2 ** (bend / 12);
+
+  // 音色总线：鼻音共振峰 -> 铜管饱和 -> 动态低通 -> 包络增益
+  const outGain = ctx.createGain();
+  outGain.connect(destination);
+
+  const lpf = ctx.createBiquadFilter();
+  lpf.type = 'lowpass';
+  lpf.Q.value = 3.2;
+  lpf.frequency.setValueAtTime(Math.min(620, targetFreq * 1.4), now);
+  lpf.frequency.exponentialRampToValueAtTime(Math.min(6200, Math.max(2800, targetFreq * 7.5)), now + 0.032);
+  lpf.frequency.exponentialRampToValueAtTime(Math.min(4200, Math.max(2100, targetFreq * 4.8)), now + Math.min(0.22, dur));
+
+  const formant = ctx.createBiquadFilter();
+  formant.type = 'peaking';
+  formant.frequency.value = 2250;
+  formant.Q.value = 2.1;
+  formant.gain.value = 6.5;
+
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = zunSaturationCurve();
+  shaper.oversample = '2x';
+
+  const mixBus = ctx.createGain();
+  mixBus.gain.value = 0.85;
+  mixBus.connect(formant);
+  formant.connect(shaper);
+  shaper.connect(lpf);
+  lpf.connect(outGain);
+
+  // 三振荡器狂放铜管核
+  const osc1 = ctx.createOscillator();
+  osc1.type = 'sawtooth';
+  osc1.frequency.setValueAtTime(targetFreq, now);
+
+  const osc2 = ctx.createOscillator();
+  osc2.type = 'sawtooth';
+  osc2.frequency.setValueAtTime(targetFreq, now);
+
+  const osc3 = ctx.createOscillator();
+  osc3.type = 'square';
+  osc3.frequency.setValueAtTime(targetFreq, now);
+  const g3 = ctx.createGain();
+  g3.gain.value = 0.28;
+
+  // 放荡不羁的唇音上滑（-28 cents -> 0）
+  osc1.detune.setValueAtTime(-28, now);
+  osc1.detune.linearRampToValueAtTime(0, now + 0.028);
+  osc2.detune.setValueAtTime(-17, now);
+  osc2.detune.linearRampToValueAtTime(11, now + 0.028);
+  osc3.detune.setValueAtTime(-37, now);
+  osc3.detune.linearRampToValueAtTime(-9, now + 0.028);
+
+  // 延迟狂浪 ZUN 颤音（6.1 Hz，起音 110ms 后张开到 ±26 cents）
+  const lfo = ctx.createOscillator();
+  lfo.type = 'sine';
+  lfo.frequency.setValueAtTime(6.1, now);
+  const lfoDepth = ctx.createGain();
+  lfoDepth.gain.setValueAtTime(0, now);
+  lfoDepth.gain.setValueAtTime(0, now + 0.11);
+  lfoDepth.gain.linearRampToValueAtTime(26, now + 0.34);
+  lfo.connect(lfoDepth);
+  lfoDepth.connect(osc1.detune);
+  lfoDepth.connect(osc2.detune);
+  lfoDepth.connect(osc3.detune);
+
+  // 吐音铜管气声瞬态（PFF-TAA!）
+  const breath = ctx.createBufferSource();
+  breath.buffer = noise(ctx, 0.05, Math.floor((event.pitch || 60) * 31));
+  const breathBp = ctx.createBiquadFilter();
+  breathBp.type = 'bandpass';
+  breathBp.frequency.value = 2600;
+  breathBp.Q.value = 1.6;
+  const breathGain = ctx.createGain();
+  breathGain.gain.setValueAtTime(0.22 * vel, now);
+  breathGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+  breath.connect(breathBp);
+  breathBp.connect(breathGain);
+  breathGain.connect(mixBus);
+
+  osc1.connect(mixBus);
+  osc2.connect(mixBus);
+  osc3.connect(g3);
+  g3.connect(mixBus);
+
+  // 爆发力铜管包络
+  const peak = 0.34 * vel;
+  const sustain = peak * 0.84;
+  const release = 0.14;
+  const end = now + dur;
+  outGain.gain.setValueAtTime(0.0001, now);
+  outGain.gain.linearRampToValueAtTime(peak, now + 0.014);
+  outGain.gain.exponentialRampToValueAtTime(Math.max(0.0002, sustain), now + Math.min(0.09, dur));
+  outGain.gain.setValueAtTime(Math.max(0.0002, sustain), end);
+  outGain.gain.exponentialRampToValueAtTime(0.0001, end + release);
+
+  const stopAt = end + release + 0.03;
+  [osc1, osc2, osc3, lfo, breath].forEach((s) => { s.start(now); s.stop(stopAt); });
+
+  const allNodes = [osc1, osc2, osc3, lfo, breath, g3, lfoDepth, breathBp, breathGain, mixBus, formant, shaper, lpf, outGain];
+  return {
+    stop() {
+      const t = ctx.currentTime;
+      try {
+        outGain.gain.cancelScheduledValues(t);
+        outGain.gain.setValueAtTime(Math.max(0.0001, outGain.gain.value), t);
+        outGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+        [osc1, osc2, osc3, lfo, breath].forEach((s) => { try { s.stop(t + 0.04); } catch {} });
+      } catch {}
+    },
+    disconnect() {
+      allNodes.forEach((n) => { try { n.disconnect(); } catch {} });
+    }
+  };
+}
+
 // 统一入口：有采样音色库时走 SF2，否则回退到原有振荡器。
 // 试听、播放、WAV 与分轨都经过这里，保证音色一致。
 export function spawnVoice(ctx, bank, event, when, duration, destination, options = {}) {
   if(event.synth)return spawnSynthVoice(ctx,event.synth,event,when,duration,destination,options);
+  if(event.voiceId==='zun-trumpet')return spawnZunpetVoice(ctx,event,when,duration,destination);
   // bank 可以是单个音色库，也可以是 Map（libraryId → bank），用于混用内置与用户音色库
   let resolved = bank;
   if (bank instanceof Map) resolved = bank.get(event.libraryId || 'core') || bank.get('core') || null;
@@ -34,7 +171,9 @@ export function spawnVoice(ctx, bank, event, when, duration, destination, option
         destination,
         // 轨道音量与声像由混音通道统一负责；这里只做音色库响度校准。
         gain: programTrim(event.bank ?? 0, event.program ?? 0),
-        pan: 0
+        pan: 0,
+        isBass: event.instrument === 'bass',
+        isDrum: event.instrument === 'drums' || (event.bank ?? 0) === 128
       });
       if (handle) return handle;
     }
@@ -610,7 +749,7 @@ export class AudioEngine {
     }
     this.refreshGraph();
     const event = {
-      ...note, synth: track.synth, libraryId: track.voice?.libraryId||'core', trackId: track.id, instrument: track.instrument, gain: track.gain, pan: track.pan, start: 0,
+      ...note, synth: track.synth, libraryId: track.voice?.libraryId||'core', voiceId: track.voice?.instrumentId||null, trackId: track.id, instrument: track.instrument, gain: track.gain, pan: track.pan, start: 0,
       program: programForTrack(track), bank: bankForTrack(track)
     };
     const destination = this.destinationFor({ trackId: track.id }) || this.graph?.master || this.context.destination;

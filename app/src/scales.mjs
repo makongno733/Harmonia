@@ -53,3 +53,57 @@ export function isScaleId(value) {
 }
 
 export const SCALE_CHOICES = Object.entries(SCALES).map(([id, info]) => ({ id, ...info }));
+
+export const ROOT_NOTE_NAMES = Object.freeze(['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']);
+
+export const DEGREE_COLORS = Object.freeze([
+  '#f0b84b', // 1级 根音 · 琥珀金
+  '#eb7c52', // 2级 · 珊瑚橘
+  '#4ec98b', // 3级 · 翡翠绿
+  '#4cb8d9', // 4级 · 天青蓝
+  '#648ef0', // 5级 · 皇家蓝
+  '#a478e8', // 6级 · 丁香紫
+  '#e36ca3'  // 7级 · 玫粉红
+]);
+
+export const ROMAN_DEGREES = Object.freeze(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']);
+
+/** 返回指定音高在当前主音+调式下的调内级数（罗马数字 I–VII）与彩色编码。 */
+export function scaleDegreeInfo(pitch, root = 0, scale = 'ionian') {
+  const intervals = scaleIntervals(scale);
+  const semi = (((pitch - root) % 12) + 12) % 12;
+  const idx = intervals.indexOf(semi);
+  if (idx < 0) {
+    return { inScale: false, degree: null, roman: '', semi, color: null, isRoot: false };
+  }
+  const degree = idx + 1;
+  const roman = ROMAN_DEGREES[idx] || String(degree);
+  const color = DEGREE_COLORS[idx % DEGREE_COLORS.length];
+  return {
+    inScale: true,
+    degree,
+    roman,
+    semi,
+    isRoot: semi === 0,
+    color
+  };
+}
+
+/** 返回当前调式的完整调内级数图例数组（罗马数字 I–VII + 音名）。 */
+export function scaleDegreeLegend(root = 0, scale = 'ionian') {
+  const intervals = scaleIntervals(scale);
+  const r = ((root % 12) + 12) % 12;
+  return intervals.map((semi, idx) => {
+    const pc = (r + semi) % 12;
+    const degree = idx + 1;
+    const roman = ROMAN_DEGREES[idx] || String(degree);
+    return {
+      degree,
+      roman,
+      note: ROOT_NOTE_NAMES[pc],
+      semi,
+      isRoot: semi === 0,
+      color: DEGREE_COLORS[idx % DEGREE_COLORS.length]
+    };
+  });
+}
