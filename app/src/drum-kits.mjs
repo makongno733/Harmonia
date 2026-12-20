@@ -157,6 +157,26 @@ function tomFreqForPitch(pitch, scale) {
   return base * scale;
 }
 
+const _drumDriveBusCache = new WeakMap();
+function getSharedDrumDriveBus(ctx, destination, drive) {
+  if (!destination || drive <= 1.05 || typeof ctx?.createWaveShaper !== 'function') return destination;
+  let byDrive = _drumDriveBusCache.get(destination);
+  if (!byDrive) {
+    byDrive = new Map();
+    _drumDriveBusCache.set(destination, byDrive);
+  }
+  const key = Math.round(drive * 20);
+  let bus = byDrive.get(key);
+  if (!bus) {
+    bus = ctx.createWaveShaper();
+    bus.curve = getDriveCurve(drive);
+    bus.oversample = 'none';
+    bus.connect(destination);
+    byDrive.set(key, bus);
+  }
+  return bus;
+}
+
 export function spawnDrumKitVoice(ctx, kitId, event, when, _duration, destination) {
   const profile = DRUM_KIT_PROFILES[kitId];
   if (!profile) return null;
@@ -172,16 +192,9 @@ export function spawnDrumKitVoice(ctx, kitId, event, when, _duration, destinatio
   out.gain.value = Math.max(0.0001, vel * trim * 0.82);
   nodes.push(out);
 
-  let bus = out;
-  if (profile.drive > 1.05) {
-    const shaper = ctx.createWaveShaper();
-    shaper.curve = getDriveCurve(profile.drive);
-    shaper.oversample = 'none';
-    shaper.connect(out);
-    nodes.push(shaper);
-    bus = shaper;
-  }
-  out.connect(destination);
+  const targetBus = getSharedDrumDriveBus(ctx, destination, profile.drive);
+  out.connect(targetBus);
+  const bus = out;
 
   const mkOsc = (type, freq) => {
     const o = ctx.createOscillator();

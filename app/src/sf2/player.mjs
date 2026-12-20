@@ -50,8 +50,14 @@ export class SoundFontBank {
 
   presetFor(bank, program) {
     const font = this.font;
-    return font.presets.find((preset) => preset.bank === bank && preset.program === program)
-      || font.presets.find((preset) => preset.program === program && preset.bank !== 128)
+    const exact = font.presets.find((preset) => preset.bank === bank && preset.program === program);
+    if (exact) return exact;
+    if (bank === 128) {
+      return font.presets.find((preset) => preset.bank === 128 && preset.program === 0)
+        || font.presets.find((preset) => preset.bank === 128)
+        || null;
+    }
+    return font.presets.find((preset) => preset.program === program && preset.bank !== 128)
       || null;
   }
 }
@@ -97,12 +103,17 @@ export function scheduleVoice(ctx, bank, voice, options) {
   }
 
   const amp = ctx.createGain();
-  const panner = ctx.createStereoPanner();
   // 钢琴/弦乐/键盘按音区微立体声展开（低音略偏左、高音略偏右），贝斯与鼓保持居中扎实
   const keySpread = key >= 36 && !options.isBass && !options.isDrum ? ((key - 60) * 0.0065) : 0;
-  panner.pan.value = Math.max(-1, Math.min(1, pan + (voice.pan || 0) + keySpread));
+  const totalPan = Math.max(-1, Math.min(1, pan + (voice.pan || 0) + keySpread));
+  let panner = null;
+  if (Math.abs(totalPan) >= 0.015) {
+    panner = ctx.createStereoPanner();
+    panner.pan.value = totalPan;
+  }
 
   let head = source;
+  let filterNode = null;
   // 力度联动滤波器亮度：轻弹温暖柔和，重弹高频泛音自然打开（真实原声乐器动态）
   const velNorm = Math.max(0.08, Math.min(1, velocity / 127));
   if (voice.filterCents > 0 && voice.filterCents < 13400 && !bank.shouldBypassFilter(voice)) {
@@ -115,14 +126,16 @@ export function scheduleVoice(ctx, bank, voice, options) {
     filter.Q.value = Math.max(0.0001, Math.min(6, 10 ** (voice.filterQ / 200)));
     source.connect(filter);
     head = filter;
-  } else if (!options.isDrum && velNorm < 0.85) {
-    // 无内置滤波器时也对轻力度音符做柔和低通呼吸，增强表情层次
+    filterNode = filter;
+  } else if (!options.isDrum && velNorm < 0.72) {
+    // 无内置滤波器时仅对真正轻弹音符做柔和低通呼吸，强力度保持全频通透且显著降低离线滤波开销
     const dynFilter = ctx.createBiquadFilter();
     dynFilter.type = 'lowpass';
     dynFilter.frequency.value = Math.min(ctx.sampleRate / 2 - 200, 3200 + velNorm * 12500);
     dynFilter.Q.value = 0.55;
     source.connect(dynFilter);
     head = dynFilter;
+    filterNode = dynFilter;
   }
   // 表情（CC11）单独一层增益，避免和音量包络的自动化打架
   let expressionNode = null;
@@ -137,8 +150,12 @@ export function scheduleVoice(ctx, bank, voice, options) {
   }
   head.connect(expressionNode || amp);
   if (expressionNode) expressionNode.connect(amp);
-  amp.connect(panner);
-  panner.connect(destination);
+  if (panner) {
+    amp.connect(panner);
+    panner.connect(destination);
+  } else {
+    amp.connect(destination);
+  }
 
   const level = velocityGain(velocity) * gain * centibelsToGain(voice.attenuationCb);
   const peak = Math.max(0.00002, level);
@@ -167,8 +184,10 @@ export function scheduleVoice(ctx, bank, voice, options) {
   source.stop(endTime + 0.05);
 
   // sampleModes=3（循环到释放）必须在按键松开时关掉循环，尾音才自然。
+  // 离线渲染（OfflineAudioContext）不能用墙钟 setTimeout，避免中途错误切断循环音符。
+  const isOffline = typeof ctx?.startRendering === 'function';
   let loopTimer = null;
-  if (voice.loopMode === 3 && looped) {
+  if (!isOffline && voice.loopMode === 3 && looped) {
     const delayMs = Math.max(0, (noteOff - now) * 1000);
     loopTimer = typeof setTimeout === 'function' ? setTimeout(() => { try { source.loop = false; } catch {} }, delayMs) : null;
   }
@@ -179,8 +198,16 @@ export function scheduleVoice(ctx, bank, voice, options) {
     stopped = true;
     if (loopTimer) clearTimeout(loopTimer);
     try { source.stop((ctx.currentTime ?? 0) + 0.02); } catch {}
-    try { source.disconnect(); amp.disconnect(); panner.disconnect(); expressionNode?.disconnect(); } catch {}
+    try { source.disconnect(); filterNode?.disconnect(); amp.disconnect(); panner?.disconnect(); expressionNode?.disconnect(); } catch {}
   };
+  if (!isOffline) {
+    source.onended = () => {
+      if (stopped) return;
+      stopped = true;
+      if (loopTimer) clearTimeout(loopTimer);
+      try { source.disconnect(); filterNode?.disconnect(); amp.disconnect(); panner?.disconnect(); expressionNode?.disconnect(); } catch {}
+    };
+  }
 
   return { end: endTime, stop: cleanup, noteOff };
 }

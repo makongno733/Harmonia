@@ -365,7 +365,7 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
   dry.connect(compMix);
   compMix.connect(ampPre); ampPre.connect(shaper); shaper.connect(ampBass); ampBass.connect(ampMid); ampMid.connect(ampTreble);
   ampTreble.connect(cabLow); cabLow.connect(cabHigh); cabHigh.connect(ampOut);
-  ampOut.connect(chorusIn); chorusOut.connect(phaserIn); phaserOut.connect(tremoloIn); tremoloIn.connect(tremoloGain);
+  ampOut.connect(chorusIn); chorusOut.connect(phaserIn); phaserOut.connect(tremoloIn);
   tremoloOut.connect(delayIn); delayOut.connect(sgIn); sgOut.connect(phaseNode); phaseNode.connect(widthIn); widthOut.connect(fader);
   fader.connect(panner);
   panner.connect(analyser);
@@ -383,8 +383,9 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
     if (!on || amp.cab === 'direct') { cabLow.frequency.value = 20; cabHigh.frequency.value = 20000; }
     else if (amp.cab === 'closed') { cabLow.frequency.value = 95; cabHigh.frequency.value = 3900; }
     else { cabLow.frequency.value = 75; cabHigh.frequency.value = 5400; }
-    // 过载会大幅抬高小信号；按 drive 做固定补偿，避免换预设时音量跳变
-    ampOut.gain.value = Math.max(0, Math.min(1.6, on ? (amp.level * 1.6) / Math.max(1, 1 + amp.drive * 22) : 1));
+    // 过载会进入 tanh 软削波饱和区（输出受限于 [-1, 1]），不能线性除以 (1 + drive*22)（否则高驱动会把吉他/贝斯压低 18~24 dB）；
+    // 按 0.42 次幂做响度补偿，保证从清音到重金属失真全程响度稳定饱满。
+    ampOut.gain.value = Math.max(0, Math.min(1.6, on ? (amp.level * 1.12) / Math.pow(Math.max(1, 1 + amp.drive * 22), 0.42) : 1));
   };
   applyModPedals(pedals);
   const channel = {
@@ -489,13 +490,52 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
     masterSplitter.connect(masterAnalyserR, 1);
   }
 
+  // 主总线多段激励器（Master Goodizer）：与轨道级相同拓扑，默认旁通零染色
+  const mgIn = ctx.createGain();
+  const mgOut = ctx.createGain();
+  const mgDry = ctx.createGain();
+  const mgWet = ctx.createGain();
+  const mgLow = ctx.createBiquadFilter(); mgLow.type = 'lowshelf'; mgLow.frequency.value = 110;
+  const mgMid = ctx.createBiquadFilter(); mgMid.type = 'peaking'; mgMid.frequency.value = 360; mgMid.Q.value = 0.9;
+  const mgHigh = ctx.createBiquadFilter(); mgHigh.type = 'highshelf'; mgHigh.frequency.value = 8500;
+  const mgExciter = ctx.createWaveShaper();
+  mgExciter.oversample = '2x';
+  const mgCurve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) {
+    const x = (i / 1023) * 2 - 1;
+    mgCurve[i] = Math.tanh(x * 1.65 + 0.04 * x * x) / Math.tanh(1.65);
+  }
+  mgExciter.curve = mgCurve;
+  const mgDrive = ctx.createGain();
+  const mgTrim = ctx.createGain();
+  mgIn.connect(mgDry).connect(mgOut);
+  mgIn.connect(mgLow).connect(mgMid).connect(mgHigh).connect(mgDrive).connect(mgExciter).connect(mgTrim).connect(mgWet).connect(mgOut);
+  const applyMasterGoodizer = (g) => {
+    const on = g?.on === true && (g?.amount || 0) > 0.005;
+    const amt = on ? Math.max(0, Math.min(1, Number(g.amount) || 0)) : 0;
+    const cfg = GOODIZER_MODES[g?.mode] || GOODIZER_MODES.A;
+    mgLow.frequency.value = cfg.lowFreq;
+    mgLow.gain.value = cfg.low * amt * 0.7;
+    mgMid.frequency.value = cfg.midFreq;
+    mgMid.gain.value = cfg.mid * amt * 0.7;
+    mgHigh.frequency.value = cfg.highFreq;
+    mgHigh.gain.value = cfg.high * amt * 0.7;
+    const drv = 1 + cfg.drive * amt * 1.35;
+    mgDrive.gain.value = drv;
+    mgTrim.gain.value = 1 / Math.sqrt(drv);
+    mgDry.gain.value = 1 - amt * 0.55;
+    mgWet.gain.value = amt * 0.65;
+  };
+  applyMasterGoodizer(project.masterGoodizer);
+
   masterGain.connect(masterHpf);
   masterHpf.connect(masterAir);
+  masterAir.connect(mgIn);
   if (withLimiter) {
-    masterAir.connect(limiter);
+    mgOut.connect(limiter);
     limiter.connect(masterAnalyser);
   } else {
-    masterAir.connect(masterAnalyser);
+    mgOut.connect(masterAnalyser);
   }
   masterAnalyser.connect(ctx.destination);
 
@@ -540,11 +580,12 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
       }
       const level = Number.isFinite(nextProject.masterGain) ? nextProject.masterGain : DEFAULT_MASTER_GAIN;
       setSmoothParam(ctx, masterGain.gain, Math.max(0, Math.min(2.0, level)));
+      applyMasterGoodizer(nextProject.masterGoodizer);
     },
     dispose() {
       for (const channel of channels.values()) channel.dispose();
       reverb.dispose();
-      for (const node of [masterGain, masterHpf, masterAir, limiter, masterAnalyser, masterSplitter, masterAnalyserL, masterAnalyserR].filter(Boolean)) {
+      for (const node of [masterGain, masterHpf, masterAir, mgIn, mgOut, mgDry, mgWet, mgLow, mgMid, mgHigh, mgDrive, mgExciter, mgTrim, limiter, masterAnalyser, masterSplitter, masterAnalyserL, masterAnalyserR].filter(Boolean)) {
         try { node.disconnect(); } catch {}
       }
     }

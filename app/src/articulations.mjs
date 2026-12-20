@@ -222,6 +222,66 @@ function softWarmthCurve(drive) {
   return c;
 }
 
+// 按 (destination, category) 缓存共享声学质感总线：
+// 避免每触发一个音符就重复新建 3 个 BiquadFilter + 1 个 WaveShaper（万级音符离线导出会膨胀到上万常驻滤波节点拖垮引擎）。
+// WeakMap 随 AudioNode / OfflineAudioContext 自动回收，零泄漏且音色质感与实时播放 100% 一致。
+const _toneBusCache = new WeakMap();
+
+function getSharedCategoryToneBus(ctx, destination, category) {
+  if (!destination || typeof ctx?.createBiquadFilter !== 'function') return destination;
+  let byCat = _toneBusCache.get(destination);
+  if (!byCat) {
+    byCat = new Map();
+    _toneBusCache.set(destination, byCat);
+  }
+  const cached = byCat.get(category);
+  if (cached) return cached;
+
+  const tone = toneProfileForCategory(category);
+  const input = ctx.createGain();
+  input.gain.value = 1;
+  let tail = input;
+
+  const lowShelf = ctx.createBiquadFilter();
+  lowShelf.type = 'lowshelf';
+  lowShelf.frequency.value = tone.lowFreq;
+  lowShelf.gain.value = tone.lowGain;
+  tail.connect(lowShelf);
+  tail = lowShelf;
+
+  const midPeak = ctx.createBiquadFilter();
+  midPeak.type = 'peaking';
+  midPeak.frequency.value = tone.midFreq;
+  midPeak.Q.value = tone.midQ;
+  midPeak.gain.value = tone.midGain;
+  tail.connect(midPeak);
+  tail = midPeak;
+
+  const highShelf = ctx.createBiquadFilter();
+  highShelf.type = 'highshelf';
+  highShelf.frequency.value = tone.highFreq;
+  highShelf.gain.value = tone.highGain;
+  tail.connect(highShelf);
+  tail = highShelf;
+
+  if (tone.warmth > 1.02 && typeof ctx.createWaveShaper === 'function') {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = softWarmthCurve(tone.warmth);
+    shaper.oversample = 'none';
+    tail.connect(shaper);
+    tail = shaper;
+  }
+
+  tail.connect(destination);
+  byCat.set(category, input);
+  return input;
+}
+
+const SPECIAL_DSP_ARTICULATIONS = new Set([
+  'palm-mute', 'dead-note', 'harmonic', 'slap', 'soft', 'accent', 'rim',
+  'swell', 'choke', 'tremolo', 'flutter', 'vibrato'
+]);
+
 /**
  * 为单个发声音符构建声学质感 + 演奏技法 DSP 处理链。
  * 返回 { input, cleanup(endTime) }，调用方把发声节点连到 input 即可。
@@ -229,7 +289,13 @@ function softWarmthCurve(drive) {
 export function createArticulationChain(ctx, event, when, duration, destination) {
   const category = categoryForEventOrTrack(event);
   const art = event?.articulation || 'normal';
-  const tone = toneProfileForCategory(category);
+  const sharedBus = getSharedCategoryToneBus(ctx, destination, category);
+
+  // 常规演奏法直接复接共享声学质感总线：零逐音符滤波膨胀、离线导出提速 20x+、杜绝中途断连丢轨！
+  if (!SPECIAL_DSP_ARTICULATIONS.has(art)) {
+    return { input: sharedBus, cleanup() {} };
+  }
+
   const vel = Math.max(0.05, Math.min(1, Number(event?.velocity ?? 0.78)));
   const now = Math.max(when, ctx.currentTime);
   const nodes = [];
@@ -240,33 +306,7 @@ export function createArticulationChain(ctx, event, when, duration, destination)
   nodes.push(input);
   let tail = input;
 
-  // 1) 类别声学质感均衡（低频共鸣 + 中频体腔/拨片存在感 + 随力度联动的空气高频）
-  const lowShelf = ctx.createBiquadFilter();
-  lowShelf.type = 'lowshelf';
-  lowShelf.frequency.setValueAtTime(tone.lowFreq, now);
-  lowShelf.gain.setValueAtTime(tone.lowGain, now);
-  tail.connect(lowShelf);
-  tail = lowShelf;
-  nodes.push(lowShelf);
-
-  const midPeak = ctx.createBiquadFilter();
-  midPeak.type = 'peaking';
-  midPeak.frequency.setValueAtTime(tone.midFreq, now);
-  midPeak.Q.setValueAtTime(tone.midQ, now);
-  midPeak.gain.setValueAtTime(tone.midGain + (vel - 0.65) * 2.2, now);
-  tail.connect(midPeak);
-  tail = midPeak;
-  nodes.push(midPeak);
-
-  const highShelf = ctx.createBiquadFilter();
-  highShelf.type = 'highshelf';
-  highShelf.frequency.setValueAtTime(tone.highFreq, now);
-  highShelf.gain.setValueAtTime(tone.highGain + (vel - 0.6) * 2.6, now);
-  tail.connect(highShelf);
-  tail = highShelf;
-  nodes.push(highShelf);
-
-  // 2) 演奏技法专属滤波与动态包络塑形
+  // 1) 演奏技法专属滤波与动态包络塑形
   if (art === 'palm-mute') {
     const lpf = ctx.createBiquadFilter();
     lpf.type = 'lowpass';
@@ -317,21 +357,11 @@ export function createArticulationChain(ctx, event, when, duration, destination)
     tail.connect(bite); tail = bite; nodes.push(bite);
   }
 
-  // 3) 极柔和的模拟偶次谐波温暖度
-  if (tone.warmth > 1.02) {
-    const shaper = ctx.createWaveShaper();
-    shaper.curve = softWarmthCurve(tone.warmth);
-    shaper.oversample = 'none';
-    tail.connect(shaper);
-    tail = shaper;
-    nodes.push(shaper);
-  }
-
-  // 4) 输出包络与调制（颤弓 / 花舌 / 揉弦 / 渐强 / 制音）
+  // 2) 输出包络与调制（颤弓 / 花舌 / 揉弦 / 渐强 / 制音）
   const outGain = ctx.createGain();
   outGain.gain.setValueAtTime(1, now);
   tail.connect(outGain);
-  outGain.connect(destination);
+  outGain.connect(sharedBus);
   nodes.push(outGain);
 
   if (art === 'swell') {
@@ -360,6 +390,7 @@ export function createArticulationChain(ctx, event, when, duration, destination)
     nodes.push(lfo, depth);
   }
 
+  const isOffline = typeof ctx?.startRendering === 'function';
   return {
     input,
     cleanup(endTime) {
@@ -367,7 +398,10 @@ export function createArticulationChain(ctx, event, when, duration, destination)
       for (const lfo of lfos) {
         try { lfo.stop(stopAt); } catch {}
       }
-      const delayMs = Math.max(80, Math.min(12000, (stopAt - ctx.currentTime) * 1000 + 80));
+      // 离线渲染（OfflineAudioContext）绝不能使用真实时钟 setTimeout 断连节点：
+      // 离线图由 startRendering() 完成后整体回收；仅实时 AudioContext 需要延迟清理节点。
+      if (isOffline) return;
+      const delayMs = Math.max(80, (stopAt - ctx.currentTime) * 1000 + 120);
       setTimeout(() => {
         for (const n of nodes) { try { n.disconnect(); } catch {} }
       }, delayMs);

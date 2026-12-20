@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HARMONIA · 和律 v2.0.0 — 像素艺术 × AI 原生数字音乐工作站官网下载</title>
-  <meta name="description" content="HARMONIA · 和律 v2.0.0 官方下载站：融合像素实体硬件质感、BOSS 压铸单块效果器、FabFilter 频谱均衡、Docked Melodyne、专业采样切片与 Super Music Agent 2.0 自主编曲引擎。支持 macOS 与 Windows 免费开源下载。" />
-  <meta name="theme-color" content="#0b0d12" />
-  <meta property="og:title" content="HARMONIA · 和律 v2.0.0 — AI 原生像素艺术音乐工作站" />
-  <meta property="og:description" content="全内置 MIDI / 人声 / 采样 / 像素单块效果器 / AI 自主编曲 DAW，macOS & Windows 免费下载。" />
+  <title>HARMONIA · 和律 2.0 — 原创像素硬件数字音乐工作站</title>
+  <meta name="description" content="HARMONIA · 和律 v2.0.0 官方网站：极简奢华的硬件美学与硬核原生音频架构，集成 6 槽混音台、原创像素单块、8 段实时 FFT 均衡、停靠式音高精修、专业采样切片与 36 工具自主编曲引擎。支持 macOS Apple Silicon 与 Windows x64 免费开源下载。" />
+  <meta name="theme-color" content="#050505" />
+  <meta property="og:title" content="HARMONIA · 和律 2.0" />
+  <meta property="og:description" content="原创像素硬件美学 · AI 原生数字音乐工作站 · macOS & Windows 免费开源下载" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://harmonia.kongnoma279.com/" />
   <meta property="og:image" content="https://harmonia.kongnoma279.com/assets/screens/01-pro-console-workspace.png" />
@@ -16,504 +16,364 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-gold" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-cyan" aria-hidden="true"></div>
-
-  <!-- Top Studio Rack Header -->
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a class="brand" href="#top" aria-label="HARMONIA 首页">
-        <svg class="brand-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-          <rect x="1" y="1" width="30" height="30" rx="7" fill="#181c24" stroke="rgba(245,184,75,0.45)" stroke-width="1.2" />
-          <path d="M10.5 7.5C8.5 10.5 8.5 16.5 11.5 21.5h9c3-5 3-11 1-14" stroke="#f5b84b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-          <path d="M10 10.5h12" stroke="#f5b84b" stroke-width="1.5" stroke-linecap="round" />
-          <path d="M13.5 10.5v11M16 10.5v11M18.5 10.5v11" stroke="#eceff4" stroke-width="1.2" stroke-linecap="round" opacity=".88" />
-          <path d="M12.5 24.5h7" stroke="#f5b84b" stroke-width="1.8" stroke-linecap="round" />
-        </svg>
-        <span class="brand-word-wrap">
-          <svg class="brand-wordmark" viewBox="0 0 218 28" aria-label="HARMONIA" role="img">
-            <g fill="currentColor">
-              <path d="M3 4l4-2.5 3 2.5v9h10V4l4-2.5 3 2.5v20l-4 2.5-3-2.5v-8.5H10V24l-4 2.5-3-2.5V4zm2-1.2v22.4M25 2.8v22.4"/>
-              <path d="M44 2l3.8 1.8L57 24.5l-3.6 2-2.6-6.2H39.4l-2.6 6.2-3.4-2L44 2zm1.1 6.4L41 17.5h8.2L45.1 8.4z"/>
-              <path d="M63 4l4-2.5h10.5c4.5 0 7.5 2.6 7.5 6.8 0 3.3-1.8 5.6-4.8 6.4l5.4 9.8-4 2-5.1-10.8H69.5V24l-3.5 2.5L63 24V4zm6.5 1.2v8.2h6.8c2.4 0 3.8-1.4 3.8-4.1s-1.4-4.1-3.8-4.1h-6.8z"/>
-              <path d="M92 4l3.5-2.5 3 2.5 7.5 11.2L113.5 4l3-2.5 3.5 2.5v20l-3.5 2.5-3-2.5V10.6L106 21.8l-7.5-11.2V24l-3 2.5L92 24V4z"/>
-              <path d="M138.5 1.8c7.2 0 12 4.9 12 12.2s-4.8 12.2-12 12.2-12-4.9-12-12.2 4.8-12.2 12-12.2zm0 3.4c-3.9 0-6.2 3.3-6.2 8.8s2.3 8.8 6.2 8.8 6.2-3.3 6.2-8.8-2.3-8.8-6.2-8.8z"/>
-              <path d="M157 4l3.5-2.5 3 2.5 10.8 13.6V4l3.2-2.5 3.3 2.5v20l-3.3 2.5-3.2-2.5-10.8-13.6V24l-3 2.5L157 24V4z"/>
-              <path d="M188 4l3.5-2.5 3.5 2.5v20l-3.5 2.5-3.5-2.5V4z"/>
-              <path d="M206.5 2l3.8 1.8 7.7 20.7-3.6 2-2.3-6.2h-10.8l-2.3 6.2-3.4-2L206.5 2zm.9 6.4-3.7 9.1h7.6l-3.9-9.1z"/>
-            </g>
-          </svg>
-          <span class="brand-cn">和律</span>
-        </span>
-        <span class="ver-pill">v2.0.0</span>
-      </a>
-
-      <nav class="nav" aria-label="主导航">
-        <a href="#demo-deck">样曲试听</a>
-        <a href="#showcase">界面总览</a>
-        <a href="#features">核心特性</a>
-        <a href="#download">版本下载</a>
-        <a href="#guide">安装与校验</a>
+  <!-- Luxury Centered Masthead (Editorial Minimalism) -->
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <nav class="nav-left" aria-label="主导航">
+        <a href="#workstation">WORKSTATION</a>
+        <a href="#reference">REFERENCE</a>
+        <a href="#architecture">SPECIFICATIONS</a>
       </nav>
 
-      <div class="topbar-actions">
-        <a class="btn btn-ghost btn-sm" href="https://github.com/makongno733/Harmonia" target="_blank" rel="noopener noreferrer">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-1.94c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.07.79 2.15v3.19c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
-          GitHub
-        </a>
-        <a class="btn btn-gold btn-sm" id="nav-download-btn" href="#download">立即下载</a>
+      <a class="brand-center" href="#top" aria-label="HARMONIA 和律">
+        <svg class="brand-wordmark" viewBox="0 0 218 28" aria-label="HARMONIA" role="img">
+          <g fill="currentColor">
+            <path d="M3 4l4-2.5 3 2.5v9h10V4l4-2.5 3 2.5v20l-4 2.5-3-2.5v-8.5H10V24l-4 2.5-3-2.5V4zm2-1.2v22.4M25 2.8v22.4"/>
+            <path d="M44 2l3.8 1.8L57 24.5l-3.6 2-2.6-6.2H39.4l-2.6 6.2-3.4-2L44 2zm1.1 6.4L41 17.5h8.2L45.1 8.4z"/>
+            <path d="M63 4l4-2.5h10.5c4.5 0 7.5 2.6 7.5 6.8 0 3.3-1.8 5.6-4.8 6.4l5.4 9.8-4 2-5.1-10.8H69.5V24l-3.5 2.5L63 24V4zm6.5 1.2v8.2h6.8c2.4 0 3.8-1.4 3.8-4.1s-1.4-4.1-3.8-4.1h-6.8z"/>
+            <path d="M92 4l3.5-2.5 3 2.5 7.5 11.2L113.5 4l3-2.5 3.5 2.5v20l-3.5 2.5-3-2.5V10.6L106 21.8l-7.5-11.2V24l-3 2.5L92 24V4z"/>
+            <path d="M138.5 1.8c7.2 0 12 4.9 12 12.2s-4.8 12.2-12 12.2-12-4.9-12-12.2 4.8-12.2 12-12.2zm0 3.4c-3.9 0-6.2 3.3-6.2 8.8s2.3 8.8 6.2 8.8 6.2-3.3 6.2-8.8-2.3-8.8-6.2-8.8z"/>
+            <path d="M157 4l3.5-2.5 3 2.5 10.8 13.6V4l3.2-2.5 3.3 2.5v20l-3.3 2.5-3.2-2.5-10.8-13.6V24l-3 2.5L157 24V4z"/>
+            <path d="M188 4l3.5-2.5 3.5 2.5v20l-3.5 2.5-3.5-2.5V4z"/>
+            <path d="M206.5 2l3.8 1.8 7.7 20.7-3.6 2-2.3-6.2h-10.8l-2.3 6.2-3.4-2L206.5 2zm.9 6.4-3.7 9.1h7.6l-3.9-9.1z"/>
+          </g>
+        </svg>
+        <span class="brand-sub">和律 · EDITION 2.0</span>
+      </a>
+
+      <div class="nav-right">
+        <a href="#verify">MCP &amp; VERIFY</a>
+        <a href="https://github.com/makongno733/Harmonia" target="_blank" rel="noopener noreferrer">GITHUB ↗</a>
+        <a class="nav-cta" id="nav-dl-btn" href="#binaries">DOWNLOAD</a>
       </div>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero Section -->
+    <!-- Monumental Editorial Hero -->
     <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="status-pill">
-            <span class="led led-green" aria-hidden="true"></span>
-            <span>FLAGSHIP RELEASE v2.0.0 · macOS &amp; Windows 免费开源</span>
-          </div>
-
-          <h1 class="hero-title">
-            像素实体硬件质感<br />
-            <span class="title-accent">AI 原生数字音乐工作站</span>
+      <div class="container">
+        <div class="hero-center">
+          <p class="kicker" id="detected-os-meta">EDITION 2.0.0 · MACOS ARM64 &amp; WINDOWS X64</p>
+          <h1 class="editorial-title">
+            精工声学工作站，<br />
+            <em>为硬核编曲而生。</em>
           </h1>
-
-          <p class="hero-sub">
-            <strong>HARMONIA · 和律</strong> 将 FL Studio 的爽快交互、Cubase 专业控制台、BOSS 压铸像素单块效果器、FabFilter 频谱均衡、Docked Melodyne 音高精修、专业采样切片机与 <strong>Super Music Agent 2.0</strong> 融为一体——内置高质 MIDI 音源与像素伴舞，无需额外插件即可创作完整多轨作品。
+          <p class="editorial-sub">
+            原生多轨音频引擎 · 像素压铸硬件交互 · 36 工具自主编曲代理。<br />
+            无需外部插件依赖，打开即进入完整制作状态。
           </p>
 
-          <!-- Auto-OS Smart Download Panel -->
-          <div class="hero-download-panel">
-            <div class="os-detect-row">
-              <span class="os-tag" id="detected-os-label">正在识别您的操作系统…</span>
-              <span class="release-tag">GitHub Releases 全球直链 · 含 SHA-256</span>
-            </div>
-            <div class="hero-cta-row">
-              <a class="btn btn-gold btn-lg" id="primary-dl-btn" href="/download/macos">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
-                <span class="btn-label-stack">
-                  <strong id="primary-dl-title">下载 Harmonia v2.0.0 (macOS Apple Silicon)</strong>
-                  <small id="primary-dl-meta">Harmonia-2.0.0-macos-arm64.zip · 273 MB · macOS 14+</small>
-                </span>
-              </a>
-            </div>
-            <div class="secondary-dl-row" id="secondary-dl-row">
-              <a class="alt-dl-link" href="/download/windows">
-                <span class="alt-dl-dot cyan"></span>
-                <span>Windows 安装版 (.exe · 243 MB)</span>
-              </a>
-              <a class="alt-dl-link" href="/download/windows-portable">
-                <span class="alt-dl-dot gold"></span>
-                <span>Windows 便携版 (.zip · 311 MB)</span>
-              </a>
-              <a class="alt-dl-link" href="/download/macos">
-                <span class="alt-dl-dot emerald"></span>
-                <span>macOS Apple Silicon (.zip · 273 MB)</span>
-              </a>
-              <a class="alt-dl-link" href="/download/checksums">
-                <span class="alt-dl-dot muted"></span>
-                <span>SHA-256 校验表</span>
-              </a>
-            </div>
+          <div class="hero-actions">
+            <a class="btn-alabaster" id="primary-dl-btn" href="/download/macos">
+              <span id="primary-dl-title">下载 macOS (Apple Silicon)</span>
+              <small id="primary-dl-meta">v2.0.0 · 273 MB</small>
+            </a>
+            <a class="btn-hairline" id="secondary-dl-btn" href="/download/windows">
+              <span id="secondary-dl-title">Windows x64 安装版</span>
+              <small id="secondary-dl-meta">243 MB</small>
+            </a>
           </div>
 
-          <!-- LCD Spec Strip -->
-          <div class="lcd-specs" aria-label="核心规格">
-            <div class="lcd-cell">
-              <div class="lcd-num">36</div>
-              <div class="lcd-label">AI Agent 工具</div>
-            </div>
-            <div class="lcd-cell">
-              <div class="lcd-num">13</div>
-              <div class="lcd-label">像素伴舞角色</div>
-            </div>
-            <div class="lcd-cell">
-              <div class="lcd-num">60</div>
-              <div class="lcd-label">FPS 实时频谱</div>
-            </div>
-            <div class="lcd-cell">
-              <div class="lcd-num">252</div>
-              <div class="lcd-label">核心测试通过</div>
-            </div>
+          <div class="hero-footnote">
+            <a href="/download/windows-portable">Windows 绿色便携版</a>
+            <span class="dot"></span>
+            <a href="/download/checksums">SHA-256 校验</a>
+            <span class="dot"></span>
+            <a href="https://github.com/makongno733/Harmonia/releases/tag/v2.0.0" target="_blank" rel="noopener noreferrer">GitHub Release v2.0.0 ↗</a>
           </div>
         </div>
 
-        <!-- Right Column: Hardware Audio Deck + Live Preview -->
-        <div class="hero-stage" id="demo-deck">
-          <div class="rack-unit demo-player">
-            <div class="rack-screw tl" aria-hidden="true"></div>
-            <div class="rack-screw tr" aria-hidden="true"></div>
-            <div class="rack-screw bl" aria-hidden="true"></div>
-            <div class="rack-screw br" aria-hidden="true"></div>
-
-            <div class="deck-header">
-              <div class="deck-badge-row">
-                <span class="led led-amber" id="deck-led" aria-hidden="true"></span>
-                <span class="deck-kicker">BUILT-IN DEMO MASTER · 内置引擎全程渲染</span>
-              </div>
-              <span class="deck-bpm lcd-mini">186 BPM · E MINOR</span>
-            </div>
-
-            <div class="deck-track-info">
-              <img class="deck-art" src="/assets/Harmonia-512.png" alt="Harmonia 图标" width="52" height="52" />
-              <div class="deck-titles">
-                <h2>Alice Maestra · 紅蓮の魔導交響曲</h2>
-                <p>ZUN号交响力量金属 × 重音Teto · 13 音轨 · 14,541 音符 · 附带在安装包内</p>
-              </div>
-            </div>
-
-            <div class="spectrum-shell">
-              <canvas id="demo-visualizer" width="520" height="86" aria-label="音频实时频谱"></canvas>
-              <div class="spectrum-overlay-time">
-                <span class="lcd-time" id="audio-current">00:00</span>
-                <span class="lcd-sep">/</span>
-                <span class="lcd-time dim" id="audio-duration">03:38</span>
-              </div>
-            </div>
-
-            <div class="deck-controls">
-              <button class="play-hw-btn" id="demo-play-btn" type="button" aria-label="播放示范曲">
-                <svg class="icon-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 5.4a.9.9 0 0 1 1.35-.78l10.6 6.6a.9.9 0 0 1 0 1.56l-10.6 6.6A.9.9 0 0 1 7.5 18.6V5.4Z"/></svg>
-                <svg class="icon-pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
-              </button>
-
-              <div class="scrub-wrap">
-                <input id="demo-seek" class="hw-range" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
-                <div class="cue-chips" aria-label="章节快速跳转">
-                  <button type="button" class="cue-chip" data-cue="0">0:00 序幕</button>
-                  <button type="button" class="cue-chip" data-cue="34">0:34 ZUN号主旋</button>
-                  <button type="button" class="cue-chip" data-cue="68">1:08 Teto主歌</button>
-                  <button type="button" class="cue-chip" data-cue="130">2:10 魔导副歌</button>
-                  <button type="button" class="cue-chip" data-cue="182">3:02 终章狂飙</button>
-                </div>
-              </div>
-
-              <div class="vol-wrap" title="音量">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 9.5h3.2L12 5.5v13l-4.3-4H4.5Z"/><path d="M15.5 9.5a3.8 3.8 0 0 1 0 5M18 7a7.2 7.2 0 0 1 0 10"/></svg>
-                <input id="demo-vol" class="hw-range vol-range" type="range" min="0" max="1" step="0.01" value="0.82" aria-label="音量调节" />
-              </div>
-            </div>
-
-            <audio id="demo-audio" preload="metadata" src="/assets/Alice-Maestra-ZUN-PowerMetal-Teto.mp3"></audio>
-          </div>
-
-          <!-- Hero Main Screenshot Preview -->
-          <button class="hero-screen-card" type="button" data-lightbox-index="0" aria-label="点击全屏查看 Harmonia v2.0.0 主控制台界面">
-            <img src="/assets/screens/01-pro-console-workspace.png" alt="HARMONIA v2.0.0 Pro Console 主工作台界面截图" loading="eager" />
-            <span class="screen-badge">
-              <span class="led led-cyan" aria-hidden="true"></span>
-              实时捕获 · 点击放大查看 7 组 v2.0.0 实机界面
-            </span>
-          </button>
+        <!-- Precision Spec Rule -->
+        <div class="spec-ledger" aria-label="引擎核心指标">
+          <div><span class="sl-k">AUTONOMOUS TOOLS</span><span class="sl-v">36</span></div>
+          <div><span class="sl-k">INSERT ARCHITECTURE</span><span class="sl-v">6-SLOT · LUFS</span></div>
+          <div><span class="sl-k">ORIGINAL DSP</span><span class="sl-v">9 STOMP + FFT EQ</span></div>
+          <div><span class="sl-k">STAGE ENGINE</span><span class="sl-v">13 PIXEL UNITS</span></div>
+          <div><span class="sl-k">VERIFIED TESTS</span><span class="sl-v">256 / 256</span></div>
         </div>
       </div>
     </section>
 
-    <!-- 7-View Interactive Screenshot Gallery -->
-    <section class="section" id="showcase">
+    <!-- Full-Width Museum-Framed Live Workstation Stage -->
+    <section class="workstation-section" id="workstation">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">REAL STUDIO CAPTURE · 实机界面一览</span>
-          <h2>七大核心工作台，一屏尽揽专业深度与像素灵魂</h2>
-          <p>每一帧截图均来自 Harmonia v2.0.0 实机运行捕获——所有旋钮、脚踏开关、槽位拖拽、频谱与音轨能量条均直连真实音频引擎。</p>
-        </div>
-
-        <div class="showcase-shell rack-unit">
-          <div class="showcase-tabs" role="tablist" aria-label="工作台界面切换">
-            <button class="tab-btn active" role="tab" aria-selected="true" data-slide="0">01 专业主控台</button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-slide="1">02 Melodyne 人声</button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-slide="2">03 FL 步进 &amp; Agent</button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-slide="3">04 BOSS &amp; Pro-Q</button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-slide="4">05 Kontakt &amp; ZUN号</button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-slide="5">06 无鼠标指令流</button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-slide="6">07 专业采样切片</button>
+        <div class="monolith">
+          <div class="monolith-screen">
+            <button class="stage-img-trigger" id="stage-img-trigger" type="button" aria-label="点击全屏检视实机界面">
+              <img id="stage-img" src="/assets/screens/01-pro-console-workspace.png" alt="HARMONIA 2.0 专业主控台实机界面" loading="eager" />
+            </button>
           </div>
 
-          <div class="showcase-viewport">
-            <button class="slide-nav prev" id="slide-prev" type="button" aria-label="上一张截图">‹</button>
-            <figure class="showcase-figure">
-              <button class="showcase-zoom-btn" id="showcase-zoom" type="button" aria-label="全屏放大查看当前截图">
-                <img id="showcase-img" src="/assets/screens/01-pro-console-workspace.png" alt="Pro Console 主控台" />
-                <span class="zoom-hint">点击全屏高清查看</span>
-              </button>
-              <figcaption class="showcase-caption">
-                <div>
-                  <h3 id="showcase-title">Pro Console 专业主控台 &amp; RPG 装备槽音轨</h3>
-                  <p id="showcase-desc">左侧每一条乐器音轨都内置手绘像素乐器插画与实时音量动态能量槽；底部 6 槽可拖拽 Insert FX 混音台、Master LUFS 响度计与随节拍律动的 13 位像素伴舞同屏协同。</p>
-                </div>
-                <span class="lcd-counter" id="showcase-counter">01 / 07</span>
-              </figcaption>
-            </figure>
-            <button class="slide-nav next" id="slide-next" type="button" aria-label="下一张截图">›</button>
+          <div class="monolith-bar">
+            <div class="stage-tabs" role="tablist" aria-label="切换工作台模块">
+              <button class="stage-tab active" role="tab" aria-selected="true" data-slide="0">I · 主控台</button>
+              <button class="stage-tab" role="tab" aria-selected="false" data-slide="1">II · 音高精修</button>
+              <button class="stage-tab" role="tab" aria-selected="false" data-slide="2">III · 步进与代理</button>
+              <button class="stage-tab" role="tab" aria-selected="false" data-slide="3">IV · 单块与均衡</button>
+              <button class="stage-tab" role="tab" aria-selected="false" data-slide="4">V · 音源机架</button>
+              <button class="stage-tab" role="tab" aria-selected="false" data-slide="5">VI · 键盘流</button>
+              <button class="stage-tab" role="tab" aria-selected="false" data-slide="6">VII · 采样切片</button>
+            </div>
+
+            <div class="monolith-nav">
+              <span class="stage-index" id="stage-counter">01 / 07</span>
+              <button class="nav-sq" id="slide-prev" type="button" aria-label="上一张">←</button>
+              <button class="nav-sq" id="slide-next" type="button" aria-label="下一张">→</button>
+              <button class="nav-sq" id="stage-zoom" type="button" aria-label="全屏查看">⛶</button>
+            </div>
           </div>
 
-          <div class="filmstrip" id="showcase-filmstrip" aria-label="缩略图快速预览"></div>
+          <div class="monolith-caption">
+            <strong id="stage-title">PRO CONSOLE · 6 槽 Insert FX 混音台与像素乐器音轨</strong>
+            <p id="stage-desc">左侧每条音轨内置原创像素乐器插画与实时动态能量条（可横拉调增益、上下拖排位）；底部 6 槽可拖拽 Insert FX、Master LUFS 响度计与节拍伴舞引擎同屏协同。</p>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Six Flagship Feature Pillars -->
-    <section class="section" id="features">
+    <!-- Acoustic Reference Listening Room -->
+    <section class="reference-section" id="reference">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">FLAGSHIP ARCHITECTURE · 旗舰核心引擎</span>
-          <h2>为什么制作人与独立音乐人选择 HARMONIA</h2>
-          <p>不是套壳网页玩具，也不是传统冷冰冰的表格 DAW——它是一台把「创作直觉、专业混音与像素硬件浪漫」焊死在一起的本地音乐工作站。</p>
+        <div class="chapter-head">
+          <span class="chapter-kicker">ACOUSTIC REFERENCE</span>
+          <h2>原生引擎实时频谱试听</h2>
         </div>
 
-        <div class="feature-grid">
-          <article class="feature-card">
-            <div class="feat-icon gold">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/><path d="M18.5 3.5v3M17 5h3"/></svg>
+        <div class="acoustic-deck">
+          <div class="deck-top">
+            <div class="deck-track">
+              <button class="play-monolith" id="demo-play-btn" type="button" aria-label="播放试听曲">
+                <svg class="icon-play" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5L7 4.5z"/></svg>
+                <svg class="icon-pause" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+              </button>
+              <div>
+                <div class="deck-kicker-row">
+                  <span class="signal-dot" id="deck-led" aria-hidden="true"></span>
+                  <span>ORIGINAL MASTER · 100% ROYALTY-FREE</span>
+                </div>
+                <h3>Obsidian Overdrive</h3>
+                <p>148 BPM · D Minor · 44.1 kHz Stereo · 原创多声部合成与母带限幅</p>
+              </div>
+            </div>
+
+            <div class="deck-telemetry">
+              <div class="lcd-clock">
+                <span id="audio-current">00:00</span>
+                <span class="dim">/</span>
+                <span class="dim" id="audio-duration">00:54</span>
+              </div>
+              <label class="vol-line">
+                <span>OUTPUT</span>
+                <input id="demo-vol" class="hair-range" type="range" min="0" max="1" step="0.01" value="0.82" aria-label="输出音量" />
+              </label>
+            </div>
+          </div>
+
+          <div class="rta-chamber">
+            <canvas id="demo-visualizer" width="1080" height="86" aria-label="64 段实时 RTA 频谱分析仪"></canvas>
+          </div>
+
+          <div class="deck-bottom">
+            <input id="demo-seek" class="hair-range seek-line" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
+            <div class="cue-strip" aria-label="乐章定位">
+              <button type="button" class="cue-btn active" data-cue="0">I · 00:00 INTRO</button>
+              <button type="button" class="cue-btn" data-cue="6">II · 00:06 PULSE</button>
+              <button type="button" class="cue-btn" data-cue="13">III · 00:13 BRASS LEAD</button>
+              <button type="button" class="cue-btn" data-cue="26">IV · 00:26 PEAK</button>
+              <button type="button" class="cue-btn" data-cue="39">V · 00:39 FINALE</button>
+            </div>
+          </div>
+
+          <audio id="demo-audio" preload="metadata" src="/assets/harmonia-engine-demo.mp3"></audio>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architectural Engineering Specifications (Editorial Roman Numerals) -->
+    <section class="arch-section" id="architecture">
+      <div class="container">
+        <div class="chapter-head">
+          <span class="chapter-kicker">ENGINEERING ARCHITECTURE</span>
+          <h2>六大独立自研声学与交互子系统</h2>
+        </div>
+
+        <div class="atelier-grid">
+          <article class="atelier-cell">
+            <div class="cell-top">
+              <span class="roman">I</span>
+              <span class="sub-code">AUTONOMOUS AGENT</span>
             </div>
             <h3>Super Music Agent 2.0</h3>
-            <p>内置 <strong>36 个结构化编曲/混音/效果/采样工具</strong>，支持 DeepSeek 及任意 OpenAI 兼容 / 本地大模型。提供 SSE 流式思考、Full Access 自主模式、多轮自动乐理质检与 <strong>Live MCP Bridge</strong> 外部 Agent 直连。</p>
-            <ul class="feat-tags">
-              <li>36 Tools</li>
-              <li>多轮自我检查</li>
-              <li>MCP 直连</li>
-              <li>内置离线语音</li>
-            </ul>
+            <p>36 个结构化 DAW 工具直连底层工程状态。支持读谱分析、离线 PCM 混音听诊、动机展开、SSE 流式思考链、多轮 0–100 严苛乐理自检，以及标准 MCP 协议实时桥接外部 AI。</p>
+            <div class="cell-spec">36 TOOLS · PCM AUDIO AUDIT · LIVE MCP v2.1</div>
           </article>
 
-          <article class="feature-card">
-            <div class="feat-icon orange">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3.5" width="14" height="17" rx="2"/><circle cx="9" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15" cy="8.5" r="1.4" fill="currentColor"/><rect x="8" y="13.5" width="8" height="4" rx=".8"/></svg>
+          <article class="atelier-cell">
+            <div class="cell-top">
+              <span class="roman">II</span>
+              <span class="sub-code">HARDWARE DSP CHAIN</span>
             </div>
-            <h3>BOSS 像素单块 × Pro-Q × Soundgoodizer</h3>
-            <p>真正像素手绘的压铸单块踏板（混响、延迟、失真、压缩、合唱、均衡），带真实信号路由与可踩脚踏开关；内置 60fps FFT <strong>FabFilter 风格频谱均衡器</strong> 与一键音色激励 <strong>Soundgoodizer</strong>。</p>
-            <ul class="feat-tags">
-              <li>实体单块</li>
-              <li>真实 DSP 路由</li>
-              <li>60fps FFT EQ</li>
-              <li>Soundgoodizer</li>
-            </ul>
+            <h3>原创像素单块 × 8 段实时 FFT 均衡</h3>
+            <p>9 款原创压铸工业比例手绘像素单块，配备真实音频信号连线、脚踏旁通开关与串联顺序拖拽；集成 60fps 实时 FFT 参量均衡器与四档一键音色动态激励模块。</p>
+            <div class="cell-spec">9 STOMPBOXES · 60FPS FFT EQ · SG-1 EXCITER</div>
           </article>
 
-          <article class="feature-card">
-            <div class="feat-icon cyan">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h2.5l2-6 3 12 2.5-8 2 4H20"/><path d="M4 19h16" opacity=".45"/></svg>
+          <article class="atelier-cell">
+            <div class="cell-top">
+              <span class="roman">III</span>
+              <span class="sub-code">SAMPLING WORKSTATION</span>
             </div>
             <h3>Pro Sampler &amp; EDM Glitch Slicer</h3>
-            <p>拖入任意本地音频或下载采样，支持毫秒级波形缩放裁剪、自动瞬态切片、随机电音 Glitch 切片发生器与多采样垫即时触发，所有采样垫与效果槽均可自由拖拽排序。</p>
-            <ul class="feat-tags">
-              <li>瞬态切片</li>
-              <li>随机电音 Glitch</li>
-              <li>波形精剪</li>
-              <li>全槽位拖拽</li>
-            </ul>
+            <p>支持拖入本地音频或直接抓取工程轨道，提供毫秒级起止波形精剪、零交叉吸附、瞬态/节拍/刀片切分、16 枚可互换打击垫与 6 套电音随机切片重排引擎。</p>
+            <div class="cell-spec">WAV / MP3 / FLAC · 16 PADS · 6 GLITCH MODES</div>
           </article>
 
-          <article class="feature-card">
-            <div class="feat-icon rose">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3M8.5 21h7"/></svg>
+          <article class="atelier-cell">
+            <div class="cell-top">
+              <span class="roman">IV</span>
+              <span class="sub-code">PITCH &amp; VOCAL STUDIO</span>
             </div>
-            <h3>Docked Melodyne &amp; 虚拟歌声合成</h3>
-            <p>停靠式音高气泡与颤音/滑音/换气精修界面，深度对接 OpenUtau <code>.ustx</code> 与 UTAU / DiffSinger 声库渲染流程，人声清澈咬字精准，一键输出商业级成品。</p>
-            <ul class="feat-tags">
-              <li>Melodyne 音高块</li>
-              <li>自动滑音换气</li>
-              <li>.ustx 联动</li>
-              <li>UTAU / DiffSinger</li>
-            </ul>
+            <h3>停靠式音高精修工作台</h3>
+            <p>下区停靠式有机音高气泡编辑、自动滑音与换气微调；开放兼容标准 <code>.ustx</code> 开源歌声工程格式双向互导与本地歌声合成后台预测渲染，按下空格即响清澈人声。</p>
+            <div class="cell-spec">USTX I/O · PITCH BLOBS · AUTO PORTAMENTO</div>
           </article>
 
-          <article class="feature-card">
-            <div class="feat-icon emerald">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4v16M12 4v16M18 4v16"/><rect x="4" y="7" width="4" height="3.2" rx="1" fill="currentColor"/><rect x="10" y="13.5" width="4" height="3.2" rx="1" fill="currentColor"/><rect x="16" y="8.5" width="4" height="3.2" rx="1" fill="currentColor"/></svg>
+          <article class="atelier-cell">
+            <div class="cell-top">
+              <span class="roman">V</span>
+              <span class="sub-code">CONSOLE &amp; ERGONOMICS</span>
             </div>
-            <h3>Pro Console 混音台 &amp; 无鼠标操控</h3>
-            <p>6 槽可拖拽 Insert FX、Master LUFS 实时响度计、FL 步进音序器底部可拖拉增益条；钢琴卷帘窗支持 <strong>Q 写入 / W 删除 / E 裁剪</strong> 与全罗马数字彩色调式键盘，彻底解放触控板。</p>
-            <ul class="feat-tags">
-              <li>6 槽 Insert FX</li>
-              <li>LUFS 响度计</li>
-              <li>Q / W / E 无鼠标</li>
-              <li>罗马数字调式</li>
-            </ul>
+            <h3>Pro Console 混音台与无鼠标流</h3>
+            <p>IEC 对数推子、−3 dB 恒定功率声像、Sticky Master LUFS 响度与立体声相位表；钢琴窗支持 Q 长按写入 / W 删除 / E 裁剪与罗马数字调式键盘；全软件任意槽位自由拖拽。</p>
+            <div class="cell-spec">6 INSERT SLOTS · Q/W/E FLOW · UNIVERSAL DRAG</div>
           </article>
 
-          <article class="feature-card">
-            <div class="feat-icon violet">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="1.8"/><path d="M7.5 6v7M12 6v7M16.5 6v7"/><rect x="6.5" y="6" width="2" height="5" rx=".5" fill="currentColor"/><rect x="11" y="6" width="2" height="5" rx=".5" fill="currentColor"/><rect x="15.5" y="6" width="2" height="5" rx=".5" fill="currentColor"/></svg>
+          <article class="atelier-cell">
+            <div class="cell-top">
+              <span class="roman">VI</span>
+              <span class="sub-code">SYNTHESIS &amp; STAGE</span>
             </div>
-            <h3>RPG 乐器音轨、ZUN号与 13 位像素伴舞</h3>
-            <p>Kontakt 风格像素名片乐器库（自带爵士 The Lick 试听），特调狂放东方神主风 <strong>ZUN 号</strong>音源；左侧每条音轨宛如 RPG 角色装备槽，更有八云紫、咲夜、洛天依等 <strong>13 位高精像素伴舞</strong> 随鼓点起舞。</p>
-            <ul class="feat-tags">
-              <li>特调 ZUN 号</li>
-              <li>The Lick 试听</li>
-              <li>RPG 能量音轨</li>
-              <li>13 位像素伴舞</li>
-            </ul>
+            <h3>像素名片音源机架与动态音轨</h3>
+            <p>像素立绘小名片式音源机架配备 2 八度实时试听琴键与经典乐句试听，深度调校高穿透复古铜管合成内核；左侧 RPG 装备槽音轨与 13 位像素舞台角色随混音电平实时响应。</p>
+            <div class="cell-spec">POWER BRASS SYNTH · RPG TRACK SLOTS · 13 UNITS</div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Downloads Matrix -->
-    <section class="section" id="download">
+    <!-- Bespoke Binary Distribution Ledger -->
+    <section class="binaries-section" id="binaries">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">OFFICIAL DISTRIBUTION · 官方正式安装包</span>
-          <h2>下载 HARMONIA · 和律 v2.0.0</h2>
-          <p>所有安装包由 GitHub Releases 官方构建发布，经 <code>harmonia.kongnoma279.com</code> 边缘加速分流，内置《Alice Maestra》示范工程与母带样曲。</p>
+        <div class="chapter-head">
+          <span class="chapter-kicker">BINARY DISTRIBUTION · VERSION 2.0.0</span>
+          <h2>官方正式发行包</h2>
         </div>
 
-        <div class="download-grid">
-          <!-- macOS Card -->
-          <article class="dl-card" data-platform="macos">
-            <div class="dl-card-head">
-              <div class="os-badge macos">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.68-.83 1.14-1.98 1.01-3.13-.98.04-2.17.65-2.87 1.48-.63.72-1.18 1.9-1.03 3.02 1.1.08 2.21-.55 2.89-1.37z"/></svg>
-              </div>
-              <div>
-                <h3>macOS Apple Silicon</h3>
-                <span class="dl-sub">M1 / M2 / M3 / M4 · macOS 14+</span>
-              </div>
-              <span class="rec-badge" hidden>推荐</span>
+        <div class="ledger">
+          <div class="ledger-head">
+            <span>ARCHITECTURE</span>
+            <span>PACKAGE</span>
+            <span>SIZE</span>
+            <span>SHA-256 DIGEST</span>
+            <span class="align-r">RELEASE</span>
+          </div>
+
+          <div class="rt-row" data-platform="macos">
+            <div class="rt-os">
+              <strong>macOS · Apple Silicon</strong>
+              <small>M1–M4 · macOS 14+ <em class="rec-tag" hidden>RECOMMENDED</em></small>
             </div>
-
-            <div class="dl-meta-list">
-              <div><span>文件名</span><code>Harmonia-2.0.0-macos-arm64.zip</code></div>
-              <div><span>安装包体积</span><strong>273 MB</strong></div>
-              <div><span>包含内容</span><span>Harmonia.app + 内置音源 + 示范曲</span></div>
+            <div class="rt-file"><code>Harmonia-2.0.0-macos-arm64.zip</code></div>
+            <div class="rt-size">273 MB</div>
+            <div class="rt-sha">
+              <code title="5d99d4e03c5af4310cecd4591608014ce5a91ec2ab288cb3e6be4a05837291cd">5d99d4e0…837291cd</code>
+              <button class="copy-mini" type="button" data-copy="5d99d4e03c5af4310cecd4591608014ce5a91ec2ab288cb3e6be4a05837291cd">COPY</button>
             </div>
-
-            <a class="btn btn-gold btn-full" href="/download/macos">
-              下载 macOS 版 (.zip)
-            </a>
-
-            <div class="sha-row">
-              <span class="sha-label">SHA-256</span>
-              <code class="sha-code" title="5d99d4e03c5af4310cecd4591608014ce5a91ec2ab288cb3e6be4a05837291cd">5d99d4e0…837291cd</code>
-              <button class="copy-btn" type="button" data-copy="5d99d4e03c5af4310cecd4591608014ce5a91ec2ab288cb3e6be4a05837291cd">复制</button>
+            <div class="rt-act">
+              <a class="btn-row btn-alabaster" href="/download/macos">DOWNLOAD .ZIP</a>
             </div>
-          </article>
+          </div>
 
-          <!-- Windows Installer Card -->
-          <article class="dl-card" data-platform="windows">
-            <div class="dl-card-head">
-              <div class="os-badge windows">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.8 4.4v7.2H3V5.5zm8.8-1.2L21 3v8.6h-9.2V4.3zM3 12.5h7.8v7.1L3 18.5v-6zm8.8 0H21V21l-9.2-1.3v-7.2z"/></svg>
-              </div>
-              <div>
-                <h3>Windows x64 安装版</h3>
-                <span class="dl-sub">Windows 10 / 11 · 64-bit NSIS</span>
-              </div>
-              <span class="rec-badge" hidden>推荐</span>
+          <div class="rt-row" data-platform="windows">
+            <div class="rt-os">
+              <strong>Windows · x64 Installer</strong>
+              <small>Windows 10 / 11 · 安装向导 <em class="rec-tag" hidden>RECOMMENDED</em></small>
             </div>
-
-            <div class="dl-meta-list">
-              <div><span>文件名</span><code>Harmonia-Setup-x64.exe</code></div>
-              <div><span>安装包体积</span><strong>243 MB</strong></div>
-              <div><span>包含内容</span><span>图形安装向导 + 快捷方式 + 示范曲</span></div>
+            <div class="rt-file"><code>Harmonia-Setup-x64.exe</code></div>
+            <div class="rt-size">243 MB</div>
+            <div class="rt-sha">
+              <code title="4ed44ad7f362ae22f1a9be7edb64e80efc3eaa1014f93597e84c8c8c07320d51">4ed44ad7…07320d51</code>
+              <button class="copy-mini" type="button" data-copy="4ed44ad7f362ae22f1a9be7edb64e80efc3eaa1014f93597e84c8c8c07320d51">COPY</button>
             </div>
-
-            <a class="btn btn-cyan btn-full" href="/download/windows">
-              下载 Windows 安装包 (.exe)
-            </a>
-
-            <div class="sha-row">
-              <span class="sha-label">SHA-256</span>
-              <code class="sha-code" title="4ed44ad7f362ae22f1a9be7edb64e80efc3eaa1014f93597e84c8c8c07320d51">4ed44ad7…07320d51</code>
-              <button class="copy-btn" type="button" data-copy="4ed44ad7f362ae22f1a9be7edb64e80efc3eaa1014f93597e84c8c8c07320d51">复制</button>
+            <div class="rt-act">
+              <a class="btn-row btn-hairline" href="/download/windows">DOWNLOAD .EXE</a>
             </div>
-          </article>
+          </div>
 
-          <!-- Windows Portable Card -->
-          <article class="dl-card" data-platform="windows-portable">
-            <div class="dl-card-head">
-              <div class="os-badge portable">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4.2l2 2H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5v-11Z"/></svg>
-              </div>
-              <div>
-                <h3>Windows x64 便携版</h3>
-                <span class="dl-sub">免安装绿色版 · 解压即运行</span>
-              </div>
+          <div class="rt-row" data-platform="windows-portable">
+            <div class="rt-os">
+              <strong>Windows · x64 Portable</strong>
+              <small>免安装绿色包 · 解压即运行</small>
             </div>
-
-            <div class="dl-meta-list">
-              <div><span>文件名</span><code>Harmonia-2.0.0-win-x64-portable.zip</code></div>
-              <div><span>压缩包体积</span><strong>311 MB</strong></div>
-              <div><span>适用场景</span><span>U 盘携带 / 自定义路径免写注册表</span></div>
+            <div class="rt-file"><code>Harmonia-2.0.0-win-x64-portable.zip</code></div>
+            <div class="rt-size">311 MB</div>
+            <div class="rt-sha">
+              <code title="5dd6f8a0c0ba78f4cc4c22d423820ff746cc57a2979836a432bfcc428a546fc7">5dd6f8a0…28a546fc7</code>
+              <button class="copy-mini" type="button" data-copy="5dd6f8a0c0ba78f4cc4c22d423820ff746cc57a2979836a432bfcc428a546fc7">COPY</button>
             </div>
-
-            <a class="btn btn-outline btn-full" href="/download/windows-portable">
-              下载 Windows 便携版 (.zip)
-            </a>
-
-            <div class="sha-row">
-              <span class="sha-label">SHA-256</span>
-              <code class="sha-code" title="5dd6f8a0c0ba78f4cc4c22d423820ff746cc57a2979836a432bfcc428a546fc7">5dd6f8a0…28a546fc7</code>
-              <button class="copy-btn" type="button" data-copy="5dd6f8a0c0ba78f4cc4c22d423820ff746cc57a2979836a432bfcc428a546fc7">复制</button>
+            <div class="rt-act">
+              <a class="btn-row btn-hairline" href="/download/windows-portable">DOWNLOAD .ZIP</a>
             </div>
-          </article>
+          </div>
         </div>
 
-        <div class="release-strip">
-          <span>完整校验文件与历史版本：</span>
-          <a href="/download/checksums">SHA256SUMS-v2.0.0.txt</a>
-          <span class="sep">·</span>
-          <a href="https://github.com/makongno733/Harmonia/releases/tag/v2.0.0" target="_blank" rel="noopener noreferrer">GitHub Release v2.0.0 详情</a>
-          <span class="sep">·</span>
-          <a href="/api/release" target="_blank" rel="noopener noreferrer">JSON Release API</a>
+        <div class="ledger-note">
+          <span>完全免费开源 · 不配置任何 AI API Key 亦可离线使用全部编曲、混音与采样功能。</span>
+          <div class="ledger-links">
+            <a href="/download/checksums">SHA256SUMS.TXT</a>
+            <a href="/api/release">RELEASE JSON</a>
+            <a href="https://github.com/makongno733/Harmonia/releases/tag/v2.0.0" target="_blank" rel="noopener noreferrer">GITHUB RELEASE ↗</a>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Installation & MCP Guide -->
-    <section class="section" id="guide">
+    <!-- Quiet Terminal Verification & MCP Strip -->
+    <section class="verify-section" id="verify">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">QUICK START · 安装校验与 AI 联动</span>
-          <h2>三步上手，立刻开编</h2>
-        </div>
-
-        <div class="guide-shell rack-unit">
-          <div class="guide-tabs" role="tablist">
-            <button class="guide-tab active" role="tab" aria-selected="true" data-guide="mac">macOS 安装与首次启动</button>
-            <button class="guide-tab" role="tab" aria-selected="false" data-guide="win">Windows 安装与校验</button>
-            <button class="guide-tab" role="tab" aria-selected="false" data-guide="mcp">外部 AI MCP 联动</button>
+        <div class="verify-box">
+          <div class="verify-tabs" role="tablist">
+            <button class="v-tab active" role="tab" aria-selected="true" data-guide="mac">MACOS 首次启动</button>
+            <button class="v-tab" role="tab" aria-selected="false" data-guide="win">WINDOWS 校验</button>
+            <button class="v-tab" role="tab" aria-selected="false" data-guide="mcp">LIVE MCP BRIDGE</button>
           </div>
 
-          <div class="guide-panel active" data-guide-panel="mac">
-            <ol class="guide-steps">
-              <li>下载 <code>Harmonia-2.0.0-macos-arm64.zip</code> 并双击解压，将 <code>Harmonia.app</code> 拖入「应用程序」文件夹。</li>
-              <li>由于开源构建未使用 Apple 付费商业公证，首次打开若提示“已损坏”或“无法验证开发者”，打开终端运行下方命令解除隔离属性即可：</li>
-            </ol>
-            <div class="code-box">
-              <pre><code>xattr -cr /Applications/Harmonia.app &amp;&amp; open /Applications/Harmonia.app</code></pre>
-              <button class="copy-btn" type="button" data-copy="xattr -cr /Applications/Harmonia.app && open /Applications/Harmonia.app">复制命令</button>
+          <div class="v-panel active" data-guide-panel="mac">
+            <p>解压后将 <code>Harmonia.app</code> 拖入 <code>/Applications</code>。开源未签名构建首次启动若触发系统隔离拦截，在终端执行：</p>
+            <div class="cmd-row">
+              <code>xattr -cr /Applications/Harmonia.app &amp;&amp; open /Applications/Harmonia.app</code>
+              <button class="copy-mini" type="button" data-copy="xattr -cr /Applications/Harmonia.app && open /Applications/Harmonia.app">COPY</button>
             </div>
-            <div class="code-box subtle">
-              <pre><code>shasum -a 256 Harmonia-2.0.0-macos-arm64.zip</code></pre>
-              <button class="copy-btn" type="button" data-copy="shasum -a 256 Harmonia-2.0.0-macos-arm64.zip">校验 SHA-256</button>
+            <div class="cmd-row dim">
+              <code>shasum -a 256 Harmonia-2.0.0-macos-arm64.zip</code>
+              <button class="copy-mini" type="button" data-copy="shasum -a 256 Harmonia-2.0.0-macos-arm64.zip">COPY</button>
             </div>
           </div>
 
-          <div class="guide-panel" data-guide-panel="win">
-            <ol class="guide-steps">
-              <li>推荐下载 <code>Harmonia-Setup-x64.exe</code> 双击运行安装向导（或解压便携版运行 <code>Harmonia.exe</code>）。</li>
-              <li>如 Windows SmartScreen 弹出“Windows 已保护你的电脑”，点击 <strong>更多信息 → 仍要运行</strong> 即可正常安装启动。</li>
-              <li>在 PowerShell 中可随时核对安装包完整性：</li>
-            </ol>
-            <div class="code-box">
-              <pre><code>Get-FileHash -Algorithm SHA256 .\Harmonia-Setup-x64.exe</code></pre>
-              <button class="copy-btn" type="button" data-copy="Get-FileHash -Algorithm SHA256 .\Harmonia-Setup-x64.exe">复制命令</button>
+          <div class="v-panel" data-guide-panel="win">
+            <p>运行 <code>Harmonia-Setup-x64.exe</code>；如系统安全提示拦截，选择「更多信息 → 仍要运行」。在 PowerShell 中核验摘要：</p>
+            <div class="cmd-row">
+              <code>Get-FileHash -Algorithm SHA256 .\Harmonia-Setup-x64.exe</code>
+              <button class="copy-mini" type="button" data-copy="Get-FileHash -Algorithm SHA256 .\Harmonia-Setup-x64.exe">COPY</button>
             </div>
           </div>
 
-          <div class="guide-panel" data-guide-panel="mcp">
-            <ol class="guide-steps">
-              <li>Harmonia 内置 <strong>Super Music Agent 2.0</strong>，在软件右上角设置填入 DeepSeek 或任意 OpenAI 兼容 API Key 即可开启 AI 对话编曲（不填也可完整离线使用全部 DAW 功能）。</li>
-              <li>同时支持通过 MCP 协议将 Claude Desktop、Cursor、Antigravity 等外部 Agent 实时接入运行中的 Harmonia：</li>
-            </ol>
-            <div class="code-box">
-              <pre><code>git clone https://github.com/makongno733/Harmonia.git &amp;&amp; cd Harmonia &amp;&amp; npm install &amp;&amp; npm run mcp</code></pre>
-              <button class="copy-btn" type="button" data-copy="git clone https://github.com/makongno733/Harmonia.git && cd Harmonia && npm install && npm run mcp">复制命令</button>
+          <div class="v-panel" data-guide-panel="mcp">
+            <p>在软件内填入任意 OpenAI 兼容接口或本地模型地址即可启用内置 Agent；亦可启动标准 MCP Server 将外部 AI 客户端直连至运行中的 Harmonia：</p>
+            <div class="cmd-row">
+              <code>git clone https://github.com/makongno733/Harmonia.git &amp;&amp; cd Harmonia/app &amp;&amp; npm install &amp;&amp; npm run mcp</code>
+              <button class="copy-mini" type="button" data-copy="git clone https://github.com/makongno733/Harmonia.git && cd Harmonia/app && npm install && npm run mcp">COPY</button>
             </div>
           </div>
         </div>
@@ -524,39 +384,38 @@
   <footer class="footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img src="/assets/harmonia-icon.svg" alt="Harmonia" width="26" height="26" />
-        <div>
-          <strong>HARMONIA · 和律 v2.0.0</strong>
-          <p>An AI-native, pixel-art digital audio workstation · Hosted on Cloudflare Edge</p>
-        </div>
+        <strong>HARMONIA · 和律</strong>
+        <p>harmonia.kongnoma279.com — 独立开源项目。所有内置音频引擎、效果器、音色与像素界面均为原创实现，与任何第三方音频软硬件品牌无隶属、合作或背书关系。</p>
       </div>
-      <div class="footer-links">
-        <a href="https://github.com/makongno733/Harmonia" target="_blank" rel="noopener noreferrer">GitHub 源码</a>
-        <a href="https://github.com/makongno733/Harmonia/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="https://github.com/makongno733/Harmonia/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
-        <a href="/api/release">Release API</a>
-        <a href="/api/health">节点状态</a>
+      <div class="footer-nav">
+        <a href="https://github.com/makongno733/Harmonia" target="_blank" rel="noopener noreferrer">SOURCE</a>
+        <a href="https://github.com/makongno733/Harmonia/releases" target="_blank" rel="noopener noreferrer">RELEASES</a>
+        <a href="https://github.com/makongno733/Harmonia/issues" target="_blank" rel="noopener noreferrer">ISSUES</a>
+        <a href="/api/release">API</a>
+        <a href="/api/health">STATUS</a>
       </div>
     </div>
   </footer>
 
-  <!-- Fullscreen Lightbox Modal -->
-  <div class="lightbox" id="lightbox" hidden aria-modal="true" role="dialog" aria-label="界面高清预览">
-    <div class="lightbox-backdrop" id="lightbox-close-bg"></div>
-    <div class="lightbox-dialog">
-      <div class="lightbox-bar">
-        <div class="lightbox-meta">
-          <span class="lcd-counter" id="lb-counter">01 / 07</span>
-          <strong id="lb-title">Pro Console 专业主控台</strong>
+  <!-- Fullscreen Lightbox -->
+  <div class="lightbox" id="lightbox" hidden aria-modal="true" role="dialog" aria-label="实机高清检视">
+    <div class="lb-backdrop" id="lb-close-bg"></div>
+    <div class="lb-frame">
+      <div class="lb-top">
+        <div class="lb-meta">
+          <span class="stage-index" id="lb-counter">01 / 07</span>
+          <strong id="lb-title">PRO CONSOLE</strong>
         </div>
-        <button class="lightbox-close" id="lightbox-close" type="button" aria-label="关闭预览">✕</button>
+        <div class="lb-actions">
+          <button class="nav-sq" id="lb-prev" type="button" aria-label="上一张">←</button>
+          <button class="nav-sq" id="lb-next" type="button" aria-label="下一张">→</button>
+          <button class="nav-sq" id="lb-close" type="button" aria-label="关闭">✕</button>
+        </div>
       </div>
-      <div class="lightbox-stage">
-        <button class="slide-nav prev" id="lb-prev" type="button" aria-label="上一张">‹</button>
-        <img id="lb-img" src="/assets/screens/01-pro-console-workspace.png" alt="Pro Console 专业主控台" />
-        <button class="slide-nav next" id="lb-next" type="button" aria-label="下一张">›</button>
+      <div class="lb-media">
+        <img id="lb-img" src="/assets/screens/01-pro-console-workspace.png" alt="HARMONIA 实机高清预览" />
       </div>
-      <p class="lightbox-desc" id="lb-desc"></p>
+      <p class="lb-desc" id="lb-desc"></p>
     </div>
   </div>
 

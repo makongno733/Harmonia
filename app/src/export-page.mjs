@@ -35,7 +35,7 @@ api.onRun(async (payload) => {
     if (payload.project.soundfont !== false) {
       const libraryIds = new Set(['core']);
       for (const track of payload.project.tracks) {
-        if (track.kind === 'midi' && track.voice?.libraryId) libraryIds.add(track.voice.libraryId);
+        if ((track.kind || 'midi') === 'midi' && track.voice?.libraryId) libraryIds.add(track.voice.libraryId);
       }
       const banks = new Map();
       for (const libraryId of libraryIds) {
@@ -70,13 +70,23 @@ api.onRun(async (payload) => {
 
     if (project.tracks.some((track) => track.kind === 'sampler')) {
       api.progress({ stage: '加载采样', done: 0.3, total: 1 });
+      const inlineMap = payload.inlineSamples && typeof payload.inlineSamples === 'object' ? payload.inlineSamples : {};
       for (const id of samplerSampleIds(project)) {
         try {
+          if (inlineMap[id]) {
+            const raw = inlineMap[id];
+            const ab = raw instanceof ArrayBuffer ? raw.slice(0) : raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+            const decoded = await decodeContext.decodeAudioData(ab);
+            samplerAssets.set(id, { buffer: decoded, duration: decoded.duration });
+            continue;
+          }
           const response = await fetch(`museline://sample/${encodeURIComponent(id)}`);
           if (!response.ok) { missingAssets.push({ kind: 'sample', id }); continue; }
           const decoded = await decodeContext.decodeAudioData(await response.arrayBuffer());
           samplerAssets.set(id, { buffer: decoded, duration: decoded.duration });
-        } catch {}
+        } catch {
+          missingAssets.push({ kind: 'sample', id });
+        }
       }
     }
 

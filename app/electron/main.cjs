@@ -145,7 +145,7 @@ function transcodeM4a(source,target,options,done){
   });
 }
 
-async function exportBackgroundJob({project, options, name, path: testPath, voicebank}) {
+async function exportBackgroundJob({project, options, name, path: testPath, voicebank, inlineSamples}) {
   if (exportJob) throw new Error('已有导出任务在进行。');
   let target = testPath;
   if (!target) {
@@ -198,7 +198,7 @@ async function exportBackgroundJob({project, options, name, path: testPath, voic
       listen('export:done', payload => { void writeExportResult(job, payload); });
       listen('export:failed', fail);
       worker.loadFile(path.join(__dirname, 'export.html')).then(() => {
-        if (!job.settled) worker.webContents.send('export:run', {project, options: renderOptions, voicebank, soundfont: project.soundfont !== false});
+        if (!job.settled) worker.webContents.send('export:run', {project, options: renderOptions, voicebank, inlineSamples: inlineSamples || null, soundfont: project.soundfont !== false});
       }).catch(fail);
     } catch (error) { fail(error); }
   });
@@ -282,7 +282,7 @@ function setupIPC(){
   handle('recording:store',async({bytes,name,type})=>{if(!bytes||bytes.length>32*1024*1024)throw new Error('录音文件过大。');const extension=type==='webm'?'.webm':path.extname(String(name)).replace(/[^a-zA-Z0-9.]/g,'').slice(0,10)||'.audio';const file=userFile(path.join('recordings',Date.now()+'-'+require('node:crypto').randomUUID()+extension));await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,Buffer.from(bytes));return {path:file};});
   // 用户自装音色库（SF2）：导入后复制进应用数据目录，工程只引用 id。
   // 后台导出：隐藏窗口里渲染，取消 = 销毁窗口
-  handle('export:background', async ({project, options, voicebank}) => {
+  handle('export:background', async ({project, options, voicebank, inlineSamples}) => {
     const {validateProject} = await modelPromise;
     const snapshot = validateProject(project);
     const {format, sampleRate, channels, bitDepth} = options || {};
@@ -291,7 +291,7 @@ function setupIPC(){
     if (!selected?.sampleRates?.includes(sampleRate) || ![1, 2].includes(channels) || !selected.depths.includes(bitDepth)) {
       throw new Error('导出选项无效。');
     }
-    return exportBackgroundJob({project: snapshot, options, name: snapshot.name, voicebank});
+    return exportBackgroundJob({project: snapshot, options, name: snapshot.name, voicebank, inlineSamples});
   });
   handle('export:cancel',async()=>cancelExportJob());
   handle('font:import',async()=>{

@@ -1,41 +1,41 @@
-// HARMONIA · 和律 v2.0.0 官方下载站交互脚本
-// 负责操作系统自动检测、内置示范曲 Web Audio 频谱可视化播放器、7 屏实机展示与高清灯箱、以及一键复制。
+// HARMONIA · 和律 v2.0.0 — Minimalist Studio Workstation Interactions
+// Auto-OS binary targeting, 64-band RTA analyzer with peak-hold, 7-view workstation switcher & lightbox.
 
 const SCREENS = [
   {
     src: '/assets/screens/01-pro-console-workspace.png',
-    title: 'Pro Console 专业主控台 & RPG 装备槽音轨',
-    desc: '左侧每条 MIDI 音轨内置原创手绘像素乐器插画与实时音量动态能量条；底部 6 槽可拖拽 Insert FX 混音台、Master LUFS 实时响度计与随节拍起舞的 13 位像素伴舞同屏协同。'
+    title: 'PRO CONSOLE · 6 槽 Insert FX 混音台与像素乐器音轨',
+    desc: '左侧每条音轨内置原创像素乐器插画与实时动态能量条（可横拉调增益、上下拖排位）；底部 6 槽可拖拽 Insert FX、Master LUFS 响度计与节拍伴舞引擎同屏协同。'
   },
   {
-    src: '/assets/screens/02-melodyne-vocal-studio.png',
-    title: 'Docked Celemony Melodyne 人声精修工作台',
-    desc: '停靠式音高气泡块、滑音/颤音/换气自动雕琢，无缝联动 OpenUtau .ustx 工程与 UTAU / DiffSinger 声库渲染管线，让虚拟歌声清澈咬字精准。'
+    src: '/assets/screens/02-pitch-vocal-studio.png',
+    title: 'PITCH STUDIO · 底部停靠式人声音高精修工作台',
+    desc: '有机波形音高气泡、自动滑音与换气雕琢；开放兼容 .ustx 开源歌声工程格式双向互导与本地歌声合成后台预测渲染。'
   },
   {
-    src: '/assets/screens/03-fl-rack-and-agent2.png',
-    title: 'FL 步进音序器 & Super Music Agent 2.0',
-    desc: '16 步经典步进机，每条乐器下方均配有可左右拖拽的实时增益条；右侧 Super Music Agent 2.0 具备 36 个结构化工具、SSE 流式思考、Full Access 自主编曲与多轮乐理自检。'
+    src: '/assets/screens/03-step-rack-and-agent.png',
+    title: '16-STEP RACK & SUPER MUSIC AGENT 2.0',
+    desc: '16 步步进音序器（每条乐器下方可直接左右拖拉调节实时增益）；右侧 36 工具自主编曲 Agent 支持 SSE 流式思考链、权限控制与多轮乐理自检。'
   },
   {
-    src: '/assets/screens/04-boss-fabfilter-soundgoodizer.png',
-    title: 'BOSS 像素压铸单块 × FabFilter Pro-Q × Soundgoodizer',
-    desc: '像素风实体金属单块效果器完整呈现外壳、旋钮、脚踏开关与音频连线；配备 60fps FFT 实时频谱均衡器与四档 Soundgoodizer 音色激励旋钮。'
+    src: '/assets/screens/04-stompbox-fft-eq-rack.png',
+    title: '原创像素压铸单块 × 8 段实时 FFT 均衡 × SG-1 激励器',
+    desc: '9 款原创工业美学手绘像素单块（可踩脚踏开关、真实信号串联拖拽），配备 60fps 实时 FFT 参量均衡器与四档一键音色饱和激励模块。'
   },
   {
-    src: '/assets/screens/05-kontakt-zunpet-keyboard.png',
-    title: 'Kontakt 像素名片乐器库 & 狂放神主风 ZUN 号',
-    desc: '全新小名片式像素插画乐器选择面板，点击耳机即奏爵士经典 The Lick 试听；为东方力量金属深度调校的 ZUN 号音源具备真实爆裂感与高音穿透力。'
+    src: '/assets/screens/05-instrument-rack-keyboard.png',
+    title: '像素名片音源机架 · 复古铜管主音与 2 八度试听琴键',
+    desc: '像素立绘名片式乐器选择面板，内置 2 八度实时试听琴键与经典乐句试听；深度调校的高穿透复古铜管合成内核具备强劲主音表现力。'
   },
   {
     src: '/assets/screens/06-command-palette.png',
-    title: '无鼠标全键盘编曲流 & Cmd+K 指令面板',
-    desc: 'Q 长按延音写入、W 快速删除、E 剪刀裁剪，搭配彩色罗马数字调内级数钢琴键盘与毫秒响应的全局命令面板，笔记本触控板也能行云流水编曲。'
+    title: '无鼠标全键盘编曲流 & CMD+K 全局指令面板',
+    desc: 'Q 长按延音写入、W 快速删除、E 剪刀裁剪，搭配罗马数字彩色调式键盘与全局命令面板，脱离鼠标也能保持高速精密编曲。'
   },
   {
     src: '/assets/screens/07-pro-sampler-edm-slicer.png',
-    title: 'Pro Sampler & EDM Glitch Slicer 专业采样切片机',
-    desc: '拖拽导入本地音频采样，毫秒级波形起止精剪、瞬态切片分割与一键随机电音 Glitch 编排，并支持全部采样垫与效果槽位自由拖拽排序。'
+    title: 'PRO SAMPLER & EDM GLITCH SLICER 专业采样切片机',
+    desc: '拖入本地音频或抓取工程音轨，支持毫秒级波形精剪、瞬态/节拍切分、16 枚可互换打击垫与 6 套电音随机切片重排引擎。'
   }
 ];
 
@@ -43,51 +43,63 @@ function detectPlatform() {
   const ua = (navigator.userAgent || '').toLowerCase();
   const plat = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '').toLowerCase();
   if (plat.includes('win') || ua.includes('windows')) return 'windows';
-  if (plat.includes('mac') || ua.includes('mac os') || ua.includes('macintosh')) return 'macos';
   return 'macos';
 }
 
-function initPlatformCTA() {
+function initPlatformTargeting() {
   const os = detectPlatform();
-  const osLabel = document.getElementById('detected-os-label');
-  const primaryBtn = document.getElementById('primary-dl-btn');
-  const primaryTitle = document.getElementById('primary-dl-title');
-  const primaryMeta = document.getElementById('primary-dl-meta');
-  const navBtn = document.getElementById('nav-download-btn');
+  const meta = document.getElementById('detected-os-meta');
+  const pBtn = document.getElementById('primary-dl-btn');
+  const pTitle = document.getElementById('primary-dl-title');
+  const pMeta = document.getElementById('primary-dl-meta');
+  const sBtn = document.getElementById('secondary-dl-btn');
+  const sTitle = document.getElementById('secondary-dl-title');
+  const sMeta = document.getElementById('secondary-dl-meta');
+  const navBtn = document.getElementById('nav-dl-btn');
 
   if (os === 'windows') {
-    if (osLabel) osLabel.textContent = '已自动识别您的系统：Windows 64-bit';
-    if (primaryBtn) primaryBtn.href = '/download/windows';
-    if (primaryTitle) primaryTitle.textContent = '下载 Harmonia v2.0.0 (Windows 安装版)';
-    if (primaryMeta) primaryMeta.textContent = 'Harmonia-Setup-x64.exe · 243 MB · Windows 10 / 11';
+    if (meta) meta.textContent = 'DETECTED: WINDOWS X64';
+    if (pBtn) pBtn.href = '/download/windows';
+    if (pTitle) pTitle.textContent = '下载 Windows x64 安装版';
+    if (pMeta) pMeta.textContent = 'v2.0.0 · 243 MB';
+    if (sBtn) sBtn.href = '/download/macos';
+    if (sTitle) sTitle.textContent = 'macOS Apple Silicon';
+    if (sMeta) sMeta.textContent = '273 MB';
     if (navBtn) navBtn.href = '/download/windows';
   } else {
-    if (osLabel) osLabel.textContent = '已自动识别您的系统：macOS (Apple Silicon)';
-    if (primaryBtn) primaryBtn.href = '/download/macos';
-    if (primaryTitle) primaryTitle.textContent = '下载 Harmonia v2.0.0 (macOS Apple Silicon)';
-    if (primaryMeta) primaryMeta.textContent = 'Harmonia-2.0.0-macos-arm64.zip · 273 MB · macOS 14+';
+    if (meta) meta.textContent = 'DETECTED: MACOS APPLE SILICON';
+    if (pBtn) pBtn.href = '/download/macos';
+    if (pTitle) pTitle.textContent = '下载 macOS (Apple Silicon)';
+    if (pMeta) pMeta.textContent = 'v2.0.0 · 273 MB';
+    if (sBtn) sBtn.href = '/download/windows';
+    if (sTitle) sTitle.textContent = 'Windows x64 安装版';
+    if (sMeta) sMeta.textContent = '243 MB';
     if (navBtn) navBtn.href = '/download/macos';
   }
 
-  document.querySelectorAll('.dl-card').forEach((card) => {
-    const isMatch = card.dataset.platform === os;
-    card.classList.toggle('is-recommended', isMatch);
-    const badge = card.querySelector('.rec-badge');
-    if (badge) badge.hidden = !isMatch;
+  document.querySelectorAll('.rt-row').forEach((row) => {
+    const match = row.dataset.platform === os;
+    row.classList.toggle('is-recommended', match);
+    const badge = row.querySelector('.rec-tag');
+    if (badge) badge.hidden = !match;
+    const actBtn = row.querySelector('.btn-row');
+    if (actBtn) {
+      actBtn.classList.toggle('btn-alabaster', match);
+      actBtn.classList.toggle('btn-hairline', !match);
+    }
   });
 
-  // Auto-select matching install guide tab
   activateGuide(os === 'windows' ? 'win' : 'mac');
 }
 
-function formatTime(seconds) {
-  if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
+function formatTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '00:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function initDemoDeck() {
+function initReferenceDeck() {
   const audio = document.getElementById('demo-audio');
   const playBtn = document.getElementById('demo-play-btn');
   const seek = document.getElementById('demo-seek');
@@ -96,7 +108,7 @@ function initDemoDeck() {
   const durEl = document.getElementById('audio-duration');
   const led = document.getElementById('deck-led');
   const canvas = document.getElementById('demo-visualizer');
-  const cueBtns = Array.from(document.querySelectorAll('.cue-chip'));
+  const cueBtns = Array.from(document.querySelectorAll('.cue-btn'));
 
   if (!audio || !playBtn || !canvas) return;
   const ctx2d = canvas.getContext('2d');
@@ -106,21 +118,23 @@ function initDemoDeck() {
   let analyser = null;
   let freqData = null;
   let isSeeking = false;
-  let phase = 0;
+  let tPhase = 0;
+  const BANDS = 64;
+  const peaks = new Float32Array(BANDS);
 
   function ensureWebAudio() {
     if (audioCtx) {
       if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       return;
     }
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
     try {
-      audioCtx = new AudioCtx();
+      audioCtx = new AC();
       const src = audioCtx.createMediaElementSource(audio);
       analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 128;
-      analyser.smoothingTimeConstant = 0.78;
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.8;
       src.connect(analyser);
       analyser.connect(audioCtx.destination);
       freqData = new Uint8Array(analyser.frequencyBinCount);
@@ -129,34 +143,25 @@ function initDemoDeck() {
     }
   }
 
-  function syncPlayingUI() {
+  function syncPlayState() {
     const playing = !audio.paused && !audio.ended;
     playBtn.classList.toggle('is-playing', playing);
-    playBtn.setAttribute('aria-label', playing ? '暂停示范曲' : '播放示范曲');
-    if (led) {
-      led.classList.toggle('led-playing', playing);
-      led.classList.toggle('led-amber', !playing);
-    }
+    playBtn.setAttribute('aria-label', playing ? '暂停试听' : '播放试听');
+    if (led) led.classList.toggle('live', playing);
   }
 
-  function togglePlay() {
+  playBtn.addEventListener('click', () => {
     ensureWebAudio();
-    if (audio.paused) {
-      audio.play().catch(() => {});
-    } else {
-      audio.pause();
-    }
-  }
+    if (audio.paused) audio.play().catch(() => {});
+    else audio.pause();
+  });
 
-  playBtn.addEventListener('click', togglePlay);
-  audio.addEventListener('play', syncPlayingUI);
-  audio.addEventListener('pause', syncPlayingUI);
-  audio.addEventListener('ended', syncPlayingUI);
+  audio.addEventListener('play', syncPlayState);
+  audio.addEventListener('pause', syncPlayState);
+  audio.addEventListener('ended', syncPlayState);
 
   audio.addEventListener('loadedmetadata', () => {
-    if (durEl && Number.isFinite(audio.duration)) {
-      durEl.textContent = formatTime(audio.duration);
-    }
+    if (durEl && Number.isFinite(audio.duration)) durEl.textContent = formatTime(audio.duration);
   });
 
   audio.addEventListener('timeupdate', () => {
@@ -165,11 +170,10 @@ function initDemoDeck() {
       seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
     }
     let activeIdx = 0;
-    cueBtns.forEach((btn, idx) => {
-      const t = Number(btn.dataset.cue || 0);
-      if (audio.currentTime >= t - 0.5) activeIdx = idx;
+    cueBtns.forEach((b, i) => {
+      if (audio.currentTime >= Number(b.dataset.cue || 0) - 0.4) activeIdx = i;
     });
-    cueBtns.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIdx));
+    cueBtns.forEach((b, i) => b.classList.toggle('active', i === activeIdx));
   });
 
   if (seek) {
@@ -193,122 +197,111 @@ function initDemoDeck() {
     });
   }
 
-  cueBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const sec = Number(btn.dataset.cue || 0);
+  cueBtns.forEach((b) => {
+    b.addEventListener('click', () => {
       ensureWebAudio();
-      audio.currentTime = sec;
+      audio.currentTime = Number(b.dataset.cue || 0);
       if (audio.paused) audio.play().catch(() => {});
     });
   });
 
-  // Pixel hardware segmented spectrum analyzer
-  function drawVisualizer() {
-    requestAnimationFrame(drawVisualizer);
+  // Precision 64-band monochrome + amber peak-hold studio RTA
+  function renderRTA() {
+    requestAnimationFrame(renderRTA);
     const w = canvas.width;
     const h = canvas.height;
     ctx2d.clearRect(0, 0, w, h);
 
-    // Subtle horizontal dB guide lines
-    ctx2d.fillStyle = 'rgba(255,255,255,0.035)';
-    for (let y = 16; y < h; y += 18) {
-      ctx2d.fillRect(0, y, w, 1);
-    }
+    ctx2d.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx2d.fillRect(0, Math.floor(h * 0.25), w, 1);
+    ctx2d.fillRect(0, Math.floor(h * 0.55), w, 1);
+    ctx2d.fillRect(0, Math.floor(h * 0.82), w, 1);
 
-    const bars = 40;
-    const gap = 3;
-    const barW = Math.floor((w - gap * (bars - 1)) / bars);
     const playing = !audio.paused && !audio.ended;
-
     if (analyser && freqData && playing) {
       analyser.getByteFrequencyData(freqData);
     }
-    phase += playing ? 0.08 : 0.025;
+    tPhase += playing ? 0.06 : 0.018;
 
-    for (let i = 0; i < bars; i++) {
-      let norm;
+    const gap = 3;
+    const barW = Math.max(2, (w - gap * (BANDS - 1)) / BANDS);
+
+    for (let i = 0; i < BANDS; i++) {
+      let val;
       if (analyser && freqData && playing) {
-        const idx = Math.min(freqData.length - 1, Math.floor((i / bars) * (freqData.length * 0.82)));
-        norm = freqData[idx] / 255;
+        const bin = Math.min(freqData.length - 1, Math.floor(Math.pow(i / BANDS, 1.35) * (freqData.length * 0.85)));
+        val = freqData[bin] / 255;
       } else {
-        // Gentle idle hardware wave
-        const wave = Math.sin(phase + i * 0.34) * 0.5 + 0.5;
-        const env = Math.sin((i / (bars - 1)) * Math.PI);
-        norm = 0.08 + wave * env * 0.24;
+        const env = Math.sin((i / (BANDS - 1)) * Math.PI);
+        const ripple = (Math.sin(tPhase + i * 0.24) * 0.5 + 0.5) * 0.16;
+        val = 0.04 + env * (0.08 + ripple);
       }
 
-      const maxSegs = 12;
-      const activeSegs = Math.max(1, Math.round(norm * maxSegs));
+      if (val > peaks[i]) peaks[i] = val;
+      else peaks[i] = Math.max(val, peaks[i] - 0.009);
+
       const x = i * (barW + gap);
-      const segH = 4;
-      const segGap = 2;
+      const barH = Math.max(2, val * (h - 6));
+      const y = h - barH;
 
-      for (let s = 0; s < activeSegs; s++) {
-        const y = h - (s + 1) * (segH + segGap);
-        if (s >= 10) ctx2d.fillStyle = '#ff6289';
-        else if (s >= 7) ctx2d.fillStyle = '#f5b84b';
-        else if (s >= 4) ctx2d.fillStyle = '#5fd4ff';
-        else ctx2d.fillStyle = '#3ee08e';
-        ctx2d.fillRect(x, y, barW, segH);
-      }
+      ctx2d.fillStyle = playing ? 'rgba(242, 242, 239, 0.82)' : 'rgba(242, 242, 239, 0.22)';
+      ctx2d.fillRect(x, y, barW, barH);
+
+      const peakY = Math.max(1, h - Math.max(3, peaks[i] * (h - 6)) - 2);
+      ctx2d.fillStyle = playing ? '#c8a96e' : 'rgba(200, 169, 110, 0.45)';
+      ctx2d.fillRect(x, peakY, barW, 2);
     }
   }
 
-  drawVisualizer();
+  renderRTA();
 }
 
-let currentSlide = 0;
+let slideIndex = 0;
 
-function renderSlide(idx) {
-  currentSlide = (idx + SCREENS.length) % SCREENS.length;
-  const item = SCREENS[currentSlide];
+function setSlide(idx) {
+  slideIndex = (idx + SCREENS.length) % SCREENS.length;
+  const s = SCREENS[slideIndex];
+  const label = `${String(slideIndex + 1).padStart(2, '0')} / ${String(SCREENS.length).padStart(2, '0')}`;
 
-  const img = document.getElementById('showcase-img');
-  const title = document.getElementById('showcase-title');
-  const desc = document.getElementById('showcase-desc');
-  const counter = document.getElementById('showcase-counter');
+  const img = document.getElementById('stage-img');
+  const title = document.getElementById('stage-title');
+  const desc = document.getElementById('stage-desc');
+  const counter = document.getElementById('stage-counter');
 
   if (img) {
-    img.src = item.src;
-    img.alt = item.title;
+    img.src = s.src;
+    img.alt = s.title;
   }
-  if (title) title.textContent = item.title;
-  if (desc) desc.textContent = item.desc;
-  if (counter) counter.textContent = `${String(currentSlide + 1).padStart(2, '0')} / ${String(SCREENS.length).padStart(2, '0')}`;
+  if (title) title.textContent = s.title;
+  if (desc) desc.textContent = s.desc;
+  if (counter) counter.textContent = label;
 
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    const active = Number(btn.dataset.slide) === currentSlide;
+  document.querySelectorAll('.stage-tab').forEach((btn) => {
+    const active = Number(btn.dataset.slide) === slideIndex;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', String(active));
   });
 
-  document.querySelectorAll('.thumb-btn').forEach((btn) => {
-    btn.classList.toggle('active', Number(btn.dataset.slide) === currentSlide);
-  });
-
   const lb = document.getElementById('lightbox');
-  if (lb && !lb.hidden) {
-    syncLightbox();
-  }
+  if (lb && !lb.hidden) syncLightbox();
 }
 
 function syncLightbox() {
-  const item = SCREENS[currentSlide];
+  const s = SCREENS[slideIndex];
   const img = document.getElementById('lb-img');
   const title = document.getElementById('lb-title');
   const desc = document.getElementById('lb-desc');
   const counter = document.getElementById('lb-counter');
   if (img) {
-    img.src = item.src;
-    img.alt = item.title;
+    img.src = s.src;
+    img.alt = s.title;
   }
-  if (title) title.textContent = item.title;
-  if (desc) desc.textContent = item.desc;
-  if (counter) counter.textContent = `${String(currentSlide + 1).padStart(2, '0')} / ${String(SCREENS.length).padStart(2, '0')}`;
+  if (title) title.textContent = s.title;
+  if (desc) desc.textContent = s.desc;
+  if (counter) counter.textContent = `${String(slideIndex + 1).padStart(2, '0')} / ${String(SCREENS.length).padStart(2, '0')}`;
 }
 
-function openLightbox(idx) {
-  if (typeof idx === 'number') renderSlide(idx);
+function openLightbox() {
   const lb = document.getElementById('lightbox');
   if (!lb) return;
   syncLightbox();
@@ -323,91 +316,71 @@ function closeLightbox() {
   document.body.style.overflow = '';
 }
 
-function initShowcase() {
-  const filmstrip = document.getElementById('showcase-filmstrip');
-  if (filmstrip) {
-    filmstrip.innerHTML = SCREENS.map(
-      (s, i) => `
-      <button class="thumb-btn ${i === 0 ? 'active' : ''}" type="button" data-slide="${i}" aria-label="查看 ${s.title}">
-        <img src="${s.src}" alt="${s.title}" loading="lazy" />
-      </button>`
-    ).join('');
-
-    filmstrip.addEventListener('click', (e) => {
-      const btn = e.target.closest('.thumb-btn');
-      if (btn) renderSlide(Number(btn.dataset.slide));
-    });
-  }
-
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => renderSlide(Number(btn.dataset.slide)));
+function initWorkstationStage() {
+  document.querySelectorAll('.stage-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setSlide(Number(btn.dataset.slide)));
   });
-
-  document.getElementById('slide-prev')?.addEventListener('click', () => renderSlide(currentSlide - 1));
-  document.getElementById('slide-next')?.addEventListener('click', () => renderSlide(currentSlide + 1));
-  document.getElementById('showcase-zoom')?.addEventListener('click', () => openLightbox(currentSlide));
-
-  document.querySelectorAll('[data-lightbox-index]').forEach((el) => {
-    el.addEventListener('click', () => openLightbox(Number(el.dataset.lightboxIndex || 0)));
-  });
-
-  document.getElementById('lightbox-close')?.addEventListener('click', closeLightbox);
-  document.getElementById('lightbox-close-bg')?.addEventListener('click', closeLightbox);
-  document.getElementById('lb-prev')?.addEventListener('click', () => renderSlide(currentSlide - 1));
-  document.getElementById('lb-next')?.addEventListener('click', () => renderSlide(currentSlide + 1));
+  document.getElementById('slide-prev')?.addEventListener('click', () => setSlide(slideIndex - 1));
+  document.getElementById('slide-next')?.addEventListener('click', () => setSlide(slideIndex + 1));
+  document.getElementById('stage-zoom')?.addEventListener('click', openLightbox);
+  document.getElementById('stage-img-trigger')?.addEventListener('click', openLightbox);
+  document.getElementById('lb-close')?.addEventListener('click', closeLightbox);
+  document.getElementById('lb-close-bg')?.addEventListener('click', closeLightbox);
+  document.getElementById('lb-prev')?.addEventListener('click', () => setSlide(slideIndex - 1));
+  document.getElementById('lb-next')?.addEventListener('click', () => setSlide(slideIndex + 1));
 
   document.addEventListener('keydown', (e) => {
     const lb = document.getElementById('lightbox');
     if (lb && !lb.hidden) {
       if (e.key === 'Escape') closeLightbox();
-      else if (e.key === 'ArrowLeft') renderSlide(currentSlide - 1);
-      else if (e.key === 'ArrowRight') renderSlide(currentSlide + 1);
+      else if (e.key === 'ArrowLeft') setSlide(slideIndex - 1);
+      else if (e.key === 'ArrowRight') setSlide(slideIndex + 1);
     }
   });
 }
 
 function activateGuide(key) {
-  document.querySelectorAll('.guide-tab').forEach((btn) => {
+  document.querySelectorAll('.v-tab').forEach((btn) => {
     const active = btn.dataset.guide === key;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', String(active));
   });
-  document.querySelectorAll('.guide-panel').forEach((panel) => {
-    panel.classList.toggle('active', panel.dataset.guidePanel === key);
+  document.querySelectorAll('.v-panel').forEach((p) => {
+    p.classList.toggle('active', p.dataset.guidePanel === key);
   });
 }
 
 function initGuidesAndCopy() {
-  document.querySelectorAll('.guide-tab').forEach((btn) => {
+  document.querySelectorAll('.v-tab').forEach((btn) => {
     btn.addEventListener('click', () => activateGuide(btn.dataset.guide));
   });
 
-  document.querySelectorAll('.copy-btn').forEach((btn) => {
+  document.querySelectorAll('.copy-mini').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const text = btn.dataset.copy || '';
       if (!text) return;
       const orig = btn.textContent;
       try {
         await navigator.clipboard.writeText(text);
-        btn.textContent = '已复制 ✓';
+        btn.textContent = 'COPIED';
         btn.classList.add('copied');
         setTimeout(() => {
           btn.textContent = orig;
           btn.classList.remove('copied');
-        }, 1600);
+        }, 1500);
       } catch {
-        btn.textContent = '请手动复制';
+        btn.textContent = 'ERR';
         setTimeout(() => {
           btn.textContent = orig;
-        }, 1600);
+        }, 1500);
       }
     });
   });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  initPlatformCTA();
-  initDemoDeck();
-  initShowcase();
+  initPlatformTargeting();
+  initReferenceDeck();
+  initWorkstationStage();
   initGuidesAndCopy();
 });

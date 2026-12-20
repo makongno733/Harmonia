@@ -74,7 +74,7 @@ import {CONTROLLER_LANES,SUSTAIN_CC,EXPRESSION_CC,MODULATION_CC} from './express
 import {EQ_TYPES,EQ_PRESETS,EQ_MAX_BANDS,makeBand,normalizeBands,curvePoints,bandCurvePoints,frequencyToX,xToFrequency,presetBands} from './eq.mjs';
 import {encodeExport,formatInfo,limitTruePeak,normalizeBuffer,sliceBuffer} from './export.mjs';
 import {PCM_SAMPLE_RATES,rateLabel} from './audio-rates.mjs';
-import {renderProjectBuffer} from './audio.mjs';
+import {renderProjectBuffer,encodeWav} from './audio.mjs';
 
 const $=id=>document.getElementById(id), bridge=window.museline;
 const platform=bridge?.platform||(/Mac/i.test(navigator.platform||'')?'darwin':'win32');
@@ -6665,13 +6665,26 @@ async function runExport(options, { foreground = false } = {}){
   const snapshot=clone(project);
   try{
     if(!foreground && bridge?.exportBackground){
-      // 后台导出：渲染在隐藏窗口里进行，取消会销毁那个窗口
+      // 后台导出：先确保歌声库就绪，并附带内存中的采样器波形，避免后台进程丢歌声/丢采样轨
+      setProgress('正在准备导出资源…',0,1,true);
+      if(snapshot.tracks.some(track=>track.kind==='vocal'&&track.vocal?.engine!=='diffsinger')&&!state.voicebank){
+        await ensureVoicebankForProject().catch(()=>{});
+      }
+      const inlineSamples={};
+      if(snapshot.tracks.some(track=>track.kind==='sampler')){
+        for(const id of samplerSampleIds(snapshot)){
+          const entry=audio.samplerBuffers?.get(id);
+          if(entry?.buffer){
+            try{inlineSamples[id]=encodeWav(entry.buffer);}catch{}
+          }
+        }
+      }
       setProgress('正在后台导出…',0,1,true);
       const off=bridge.onExportProgress?.((payload)=>{setProgress(`后台导出：${payload.stage||'渲染中'}`,payload.done||0,payload.total||1,true);});
       let result;
       try{
         const voicebank=state.voicebank?{name:state.voicebank.name,entries:state.voicebank.entries,files:state.voicebank.files,otoText:state.voicebank.otoText,bankPitch:state.voicebank.bankPitch}:null;
-        result=await bridge.exportBackground({project:snapshot,options,voicebank});
+        result=await bridge.exportBackground({project:snapshot,options,voicebank,inlineSamples});
       }finally{off?.();}
       if(!result.ok)throw new Error(result.error);
       if(result.canceled){toast('已取消导出');return;}
@@ -6683,12 +6696,13 @@ async function runExport(options, { foreground = false } = {}){
     setProgress('正在渲染导出…',0,1,true);
     let vocalSegments = [];
     if(snapshot.tracks.some(track=>track.kind==='vocal')){
+      if(!state.voicebank)await ensureVoicebankForProject().catch(()=>{});
       setProgress('正在合成歌声…',0,1,true);
       vocalSegments = await buildVocalSegmentsForExport(snapshot);
     }
     if(snapshot.tracks.some(track=>track.kind==='audio'))await audio.prepareAudio(snapshot);
     if(snapshot.tracks.some(track=>track.kind==='sampler'))await audio.prepareSampler(snapshot);
-    const bank=snapshot.soundfont===false?null:(state.sf2||await ensureSoundFont());
+    const bank=snapshot.soundfont===false?null:(state.banks?.size?state.banks:(state.sf2||await ensureSoundFont()));
     let buffer=await renderProjectBuffer(snapshot,{bank,sampleRate:options.sampleRate,channels:options.channels,vocalSegments,audioSegments:audio.audioSegments,samplerAssets:audio.samplerBuffers,onRenderProgress:(done,total)=>setProgress("正在分段渲染…",done,total,true),shouldCancel:()=>state.exportCanceled});
     if(options.endBar>options.startBar){
       const secondsPerBar=240/snapshot.bpm;
@@ -6712,9 +6726,10 @@ async function doExportStems(){
   if(state.busy)return;state.busy=true;state.exportCanceled=false;$('export-pop')?.classList.add('hidden');setProgress('正在渲染分轨…',0,project.tracks.length+1,true);
   try{
     const snapshot=clone(project);
-    const bank=project.soundfont===false?null:(state.sf2||await ensureSoundFont());
+    const bank=project.soundfont===false?null:(state.banks?.size?state.banks:(state.sf2||await ensureSoundFont()));
     let vocalSegments = [];
     if(snapshot.tracks.some(track=>track.kind==='vocal')){
+      if(!state.voicebank)await ensureVoicebankForProject().catch(()=>{});
       setProgress('正在合成歌声…',0,1,true);
       vocalSegments = await buildVocalSegmentsForExport(snapshot);
     }

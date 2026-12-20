@@ -29,6 +29,7 @@
     "check:eq": "electron scripts/render-check.cjs test/eq-check.mjs EqCheck eq",
     "check:dynamics": "electron scripts/render-check.cjs test/comp-reverb-check.mjs CompReverb cr",
     "check:export": "electron scripts/render-check.cjs test/export-check.mjs ExportCheck export",
+    "check:multi-export": "electron scripts/render-check.cjs test/multi-track-export-check.mjs MultiTrackExportCheck multi-export",
     "check:bg-export": "electron scripts/export-bg-check.cjs export",
     "check:bg-cancel": "electron scripts/export-bg-check.cjs cancel",
     "check:bg-range": "electron scripts/export-bg-check.cjs range",
