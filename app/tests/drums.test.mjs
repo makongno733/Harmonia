@@ -76,3 +76,29 @@ test('调色板颜色都能解析出色相，且整体分散', () => {
   assert.ok(new Set(hues.map((hue) => Math.round(hue / 30))).size >= 6);
   assert.equal(hueOf('nope'), null);
 });
+
+// —— 扩展风格鼓组：金属 / Fusion / 摇滚 / 爵士 / 电子 / 808 ——
+import { instrumentsInCategory, searchInstruments, getInstrument } from '../src/instruments.mjs';
+import { CUSTOM_DRUM_KIT_IDS, DRUM_KIT_PROFILES, isCustomDrumKit } from '../src/drum-kits.mjs';
+
+test('鼓组扩展包含金属、现代重金属、Fusion 等至少 8 套风格鼓组', () => {
+  const drums = instrumentsInCategory('drums');
+  assert.ok(drums.length >= 8, `当前只有 ${drums.length} 套鼓组`);
+  for (const id of ['standard-kit', 'metal-kit', 'djent-metal-kit', 'fusion-kit', 'rock-room-kit', 'jazz-brush-kit', 'electronic-kit', 'tr808-kit']) {
+    const kit = getInstrument(id);
+    assert.ok(kit, `缺少鼓组 ${id}`);
+    assert.equal(kit.bank, 128);
+    assert.equal(kit.category, 'drums');
+  }
+  assert.ok(searchInstruments('金属').some((i) => i.id === 'metal-kit'));
+  assert.ok(searchInstruments('fusion').some((i) => i.id === 'fusion-kit'));
+});
+
+test('所有自定义 DSP 鼓组都有完整参数配置且标准鼓仍走 SF2', () => {
+  assert.equal(isCustomDrumKit('standard-kit'), false);
+  for (const id of CUSTOM_DRUM_KIT_IDS) {
+    assert.equal(isCustomDrumKit(id), true);
+    const profile = DRUM_KIT_PROFILES[id];
+    assert.ok(profile?.kick && profile?.snare && profile?.hat && profile?.tom && profile?.ride && profile?.crash, `${id} 缺少鼓件参数`);
+  }
+});

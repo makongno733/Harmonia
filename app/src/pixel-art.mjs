@@ -657,7 +657,7 @@ export function trackInstrumentArtId(track, family = 'piano') {
   if (id === 'koto') return 'koto';
   if (id === 'shamisen') return 'shamisen';
   if (id === 'shakuhachi') return 'shakuhachi';
-  if (id === 'standard-kit' || id === 'electronic-kit') return 'drums';
+  if (id === 'standard-kit' || id === 'electronic-kit' || id === 'metal-kit' || id === 'djent-metal-kit' || id === 'fusion-kit' || id === 'rock-room-kit' || id === 'jazz-brush-kit' || id === 'tr808-kit') return 'drums';
   if (id === 'square-lead' || id === 'saw-lead' || id === 'warm-pad' || id === 'polysynth' || id === 'crystal-bell') return 'synth';
   // 兼容仅含 voice.name / program 的工程
   const label = `${track.voice?.name || ''} ${track.name || ''}`.toLowerCase();

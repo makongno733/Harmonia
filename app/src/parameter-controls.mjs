@@ -8,6 +8,7 @@ export function parameterValue(ratio, min, max, logarithmic = false) {
   const t = Math.max(0, Math.min(1, ratio));
   return logarithmic && min > 0 ? min * (max / min) ** t : min + t * (max - min);
 }
+let _knobUid = 0;
 export function enhanceParameters(root) {
   root.querySelectorAll('.comp-fields input[type="number"],.pedal-knobs input[type="number"],.adsr-knobs input[type="number"],.synth-params input[type="number"]').forEach(input => {
     if (input.dataset.rotary) return;
@@ -19,7 +20,40 @@ export function enhanceParameters(root) {
     const label = input.getAttribute('aria-label') || input.parentElement.firstChild?.textContent?.trim() || input.id;
     const knob = document.createElement('div'); knob.className = 'knob parameter-knob'; knob.tabIndex = 0; knob.role = 'slider';
     knob.setAttribute('aria-label', label); knob.setAttribute('aria-valuemin', min); knob.setAttribute('aria-valuemax', max);
-    knob.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path class="knob-arc" d="M12 36 A17 17 0 1 1 36 36"/><path class="knob-arc-fill" d="M12 36 A17 17 0 1 1 36 36" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/><circle class="knob-face" cx="24" cy="24" r="13.5"/><line class="knob-needle" x1="24" y1="24" x2="24" y2="12.5"/></svg><output class="knob-value"></output>';
+    const kid = `hk${++_knobUid}`;
+    knob.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <radialGradient id="${kid}-cap" cx="34%" cy="28%" r="74%">
+          <stop offset="0%" stop-color="#646c7b"/>
+          <stop offset="46%" stop-color="#282d36"/>
+          <stop offset="100%" stop-color="#111318"/>
+        </radialGradient>
+        <linearGradient id="${kid}-ring" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="rgba(255,255,255,0.34)"/>
+          <stop offset="100%" stop-color="rgba(0,0,0,0.7)"/>
+        </linearGradient>
+      </defs>
+      <g class="knob-ticks" stroke="rgba(255,255,255,0.22)" stroke-width="1.15" stroke-linecap="round">
+        <line x1="24" y1="3.4" x2="24" y2="5.8" transform="rotate(-135 24 24)"/>
+        <line x1="24" y1="3.4" x2="24" y2="5.2" transform="rotate(-108 24 24)"/>
+        <line x1="24" y1="3.4" x2="24" y2="5.2" transform="rotate(-81 24 24)"/>
+        <line x1="24" y1="3.4" x2="24" y2="5.2" transform="rotate(-54 24 24)"/>
+        <line x1="24" y1="3.4" x2="24" y2="5.2" transform="rotate(-27 24 24)"/>
+        <line x1="24" y1="3.0" x2="24" y2="6.0" transform="rotate(0 24 24)" stroke="rgba(255,255,255,0.46)"/>
+        <line x1="24" y1="3.4" x2="24" y2="5.2" transform="rotate(27 24 24)"/>
+        <line x1="24" y1="3.4" x2="24" y2="5.2" transform="rotate(54 24 24)"/>
+        <line x1="24" y1="3.4" x2="24" y2="5.2" transform="rotate(81 24 24)"/>
+        <line x1="24" y1="3.4" x2="24" y2="5.2" transform="rotate(108 24 24)"/>
+        <line x1="24" y1="3.4" x2="24" y2="5.8" transform="rotate(135 24 24)"/>
+      </g>
+      <path class="knob-arc" d="M10.5 37.5 A19 19 0 1 1 37.5 37.5"/>
+      <path class="knob-arc-fill" d="M10.5 37.5 A19 19 0 1 1 37.5 37.5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+      <circle class="knob-shadow" cx="24" cy="25.6" r="14.5" fill="rgba(0,0,0,0.62)"/>
+      <circle class="knob-skirt" cx="24" cy="24" r="14" fill="#16191f" stroke="url(#${kid}-ring)" stroke-width="1"/>
+      <circle class="knob-face" cx="24" cy="24" r="11.2" fill="url(#${kid}-cap)"/>
+      <circle class="knob-top-ring" cx="24" cy="24" r="11.2" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.7"/>
+      <line class="knob-needle" x1="24" y1="21.5" x2="24" y2="12.2"/>
+    </svg><output class="knob-value"></output>`;
     const holder = document.createElement('span'); holder.className = 'parameter-control'; input.before(holder); holder.append(knob, input);
     if (input.type === 'range') { input.type = 'number'; input.classList.add('rotary-value'); }
     const sync = () => {
@@ -43,6 +77,13 @@ export function enhanceParameters(root) {
       knob.addEventListener('pointermove', move); knob.addEventListener('pointerup', end); knob.addEventListener('pointercancel', end);
     });
     knob.addEventListener('dblclick', () => { begin(); apply(original); commit(); });
+    knob.addEventListener('wheel', e => {
+      e.preventDefault(); e.stopPropagation(); begin();
+      const step = Number(input.step) || .01;
+      const mult = e.shiftKey ? 1 : 4;
+      const delta = (e.deltaY < 0 ? 1 : -1) * step * mult;
+      apply(Number(input.value) + delta); commit();
+    }, { passive: false });
     knob.addEventListener('keydown', e => {
       if (!['Home', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
       e.preventDefault(); e.stopPropagation(); begin();

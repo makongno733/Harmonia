@@ -3,35 +3,62 @@ import Speech
 
 let args = CommandLine.arguments
 if args.count < 2 {
-    fputs("Usage: harmonia-speech <audio-file> [locale]\n", stderr)
+    fputs("Usage: harmonia-speech <audio-file> [locale] [out-json-file]\n", stderr)
     exit(2)
 }
 
 let audioURL = URL(fileURLWithPath: args[1])
-let localeId = args.count >= 3 ? args[2] : "zh-CN"
+let localeId = args.count >= 3 && !args[2].isEmpty ? args[2] : "zh-CN"
+let outJsonPath: String? = args.count >= 4 && !args[3].isEmpty ? args[3] : nil
 
-let semaphore = DispatchSemaphore(value: 0)
-var authStatus: SFSpeechRecognizerAuthorizationStatus = .notDetermined
-
-SFSpeechRecognizer.requestAuthorization { status in
-    authStatus = status
-    semaphore.signal()
+func finish(ok: Bool, text: String = "", code: String = "", error: String = "", exitCode: Int32 = 0) -> Never {
+    if let path = outJsonPath {
+        var payload: [String: Any] = ["ok": ok, "text": text]
+        if !code.isEmpty { payload["code"] = code }
+        if !error.isEmpty { payload["error"] = error }
+        if let data = try? JSONSerialization.data(withJSONObject: payload, options: []) {
+            try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
+        }
+    }
+    if ok {
+        print(text)
+    } else {
+        fputs("\(code):\(error)\n", stderr)
+    }
+    exit(exitCode)
 }
-_ = semaphore.wait(timeout: .now() + 15)
+
+func waitForFlag(_ done: @escaping () -> Bool, timeout: TimeInterval) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while !done() && Date() < deadline {
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+    }
+    return done()
+}
+
+// 1) 请求语音识别权限（在 RunLoop 上等待，避免阻塞主线程导致系统回调卡死）
+var authDone = false
+var authStatus: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus()
+if authStatus == .notDetermined {
+    SFSpeechRecognizer.requestAuthorization { status in
+        DispatchQueue.main.async {
+            authStatus = status
+            authDone = true
+        }
+    }
+    _ = waitForFlag({ authDone }, timeout: 25)
+}
 
 guard authStatus == .authorized else {
-    fputs("ERR_AUTH:\(authStatus.rawValue)\n", stderr)
-    exit(3)
+    finish(ok: false, code: "ERR_AUTH", error: "status=\(authStatus.rawValue)", exitCode: 3)
 }
 
 guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeId)) ?? SFSpeechRecognizer() else {
-    fputs("ERR_NO_RECOGNIZER\n", stderr)
-    exit(4)
+    finish(ok: false, code: "ERR_NO_RECOGNIZER", error: "No speech recognizer for \(localeId)", exitCode: 4)
 }
 
 guard recognizer.isAvailable else {
-    fputs("ERR_UNAVAILABLE\n", stderr)
-    exit(5)
+    finish(ok: false, code: "ERR_UNAVAILABLE", error: "Speech recognizer unavailable", exitCode: 5)
 }
 
 func recognize(onDevice: Bool) -> (text: String, error: String?) {
@@ -42,26 +69,28 @@ func recognize(onDevice: Bool) -> (text: String, error: String?) {
             request.requiresOnDeviceRecognition = true
         }
     }
-    let done = DispatchSemaphore(value: 0)
+    var finished = false
     var bestText = ""
     var lastError: String? = nil
     let task = recognizer.recognitionTask(with: request) { result, error in
-        if let r = result {
-            let s = r.bestTranscription.formattedString
-            if !s.isEmpty { bestText = s }
-            if r.isFinal { done.signal() }
-        } else if let e = error {
-            lastError = e.localizedDescription
-            done.signal()
+        DispatchQueue.main.async {
+            if let r = result {
+                let s = r.bestTranscription.formattedString
+                if !s.isEmpty { bestText = s }
+                if r.isFinal { finished = true }
+            } else if let e = error {
+                lastError = e.localizedDescription
+                finished = true
+            }
         }
     }
-    if done.wait(timeout: .now() + 20) == .timedOut {
+    if !waitForFlag({ finished }, timeout: 22) {
         task.cancel()
     }
     return (bestText.trimmingCharacters(in: .whitespacesAndNewlines), lastError)
 }
 
-// 先尝试本机离线识别；若离线返回空则自动回退系统标准识别
+// 2) 先尝试本机离线识别；若离线返回空则自动回退系统标准识别
 var res = recognize(onDevice: true)
 if res.text.isEmpty {
     let fallback = recognize(onDevice: false)
@@ -73,12 +102,9 @@ if res.text.isEmpty {
 }
 
 if !res.text.isEmpty {
-    print(res.text)
-    exit(0)
+    finish(ok: true, text: res.text, exitCode: 0)
 }
 if let err = res.error {
-    fputs("ERR_RECOGNIZE:\(err)\n", stderr)
-    exit(7)
+    finish(ok: false, code: "ERR_RECOGNIZE", error: err, exitCode: 7)
 }
-print("")
-exit(0)
+finish(ok: true, text: "", exitCode: 0)

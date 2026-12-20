@@ -1,7 +1,7 @@
 {
   "name": "kithara",
   "productName": "HARMONIA",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "HARMONIA（和律）· macOS 作曲、编曲、采样与混音工作站",
   "private": true,
   "main": "electron/main.cjs",

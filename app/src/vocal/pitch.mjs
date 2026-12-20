@@ -9,7 +9,10 @@ export const DEFAULT_VOCAL_STYLE = Object.freeze({
   vibratoDepth: 0.22, // 半音
   vibratoDelay: 0.18, // 起音后多久开始颤音
   attack: 0.02,       // 音头淡入
-  release: 0.08       // 音尾淡出
+  release: 0.08,      // 音尾淡出
+  autoVibrato: true,  // 自动颤音（长音自然绽放，短音保持纯净）
+  autoBreath: true,   // 自动呼气（乐句起头/收尾气口自然带入呼吸感）
+  autoOpen: true      // 自动开阔度（随音高与力度动态调节张口明亮度）
 });
 
 export const CLEAR_LEAD_STYLE = Object.freeze({
@@ -19,7 +22,10 @@ export const CLEAR_LEAD_STYLE = Object.freeze({
   vibratoDepth: .10,
   vibratoDelay: .28,
   attack: .009,
-  release: .038
+  release: .038,
+  autoVibrato: true,
+  autoBreath: true,
+  autoOpen: true
 });
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -30,6 +36,10 @@ export function normalizeVocalStyle(style) {
   const output = { ...preset };
   for (const key of Object.keys(DEFAULT_VOCAL_STYLE)) {
     const fallback = preset[key];
+    if (typeof fallback === 'boolean') {
+      output[key] = source[key] === undefined ? fallback : Boolean(source[key]);
+      continue;
+    }
     const value = Number(source[key]);
     output[key] = Number.isFinite(value) ? value : fallback;
   }
@@ -113,6 +123,60 @@ export function pitchOffsetAt(voice, timeSeconds) {
     offset += Number(point.value) || 0;
   }
   return offset;
+}
+
+/**
+ * 自动歌姬表情规划器（自动颤音 + 自动呼气 + 自动开阔度）。
+ * 仅补全未手动指定的参数，绝不覆盖用户已经手绘或手动调整过的表情值。
+ */
+export function applyAutoVocalExpression(notes, style) {
+  const settings = normalizeVocalStyle(style);
+  if (!Array.isArray(notes) || !notes.length) return [];
+  return notes.map((note, index) => {
+    const prev = index > 0 ? notes[index - 1] : null;
+    const next = index < notes.length - 1 ? notes[index + 1] : null;
+    const dur = Math.max(0.01, Number(note.duration) || 0.25);
+    const pitch = Number(note.pitch ?? 60);
+    const vel = clamp(Number(note.velocity ?? 0.8), 0, 1);
+    const gapBefore = prev ? note.start - (prev.start + prev.duration) : Infinity;
+    const gapAfter = next ? next.start - (note.start + dur) : Infinity;
+    const out = { ...note };
+
+    // 1) 自动颤音：短音干净稳准，中长音逐渐绽放自然颤音曲线
+    if (settings.autoVibrato && !Number.isFinite(note.vib) && !(Array.isArray(note.vibCurve) && note.vibCurve.length)) {
+      if (dur < 0.36) {
+        out.vib = 0.08;
+      } else if (dur < 0.72) {
+        out.vib = Number((0.45 + (dur - 0.36) * 1.35).toFixed(2));
+      } else {
+        out.vib = Number(clamp(1.0 + (dur - 0.72) * 0.25, 1.0, 1.38).toFixed(2));
+        out.vibCurve = [
+          { at: 0.0, value: 0.0 },
+          { at: 0.28, value: 0.15 },
+          { at: 0.56, value: 0.92 },
+          { at: 0.82, value: 1.08 },
+          { at: 1.0, value: 0.62 }
+        ];
+      }
+    }
+
+    // 2) 自动呼气：乐句起头、长尾收束气口与轻柔低力度音符自然带入呼吸感
+    if (settings.autoBreath && !Number.isFinite(note.breath)) {
+      let b = 0.06;
+      if (gapBefore >= 0.26) b = Math.max(b, clamp(0.22 + Math.min(0.18, gapBefore * 0.16), 0.22, 0.38));
+      if (gapAfter >= 0.22 && dur >= 0.45) b = Math.max(b, clamp(0.20 + Math.min(0.16, dur * 0.08), 0.20, 0.36));
+      if (vel < 0.55) b = Math.max(b, 0.18);
+      out.breath = Number(clamp(b, 0, 0.85).toFixed(2));
+    }
+
+    // 3) 自动开阔度：音越高、力度越强，声道张口越开阔明亮；低音轻声柔和收敛
+    if (settings.autoOpen && !Number.isFinite(note.open)) {
+      const pitchNorm = clamp((pitch - 50) / 26, 0, 1); // D3..E5
+      const openVal = 0.50 + pitchNorm * 0.32 + vel * 0.18;
+      out.open = Number(clamp(openVal, 0.45, 1.0).toFixed(2));
+    }
+    return out;
+  });
 }
 
 /** 渲染用的振幅包络（0..1）：音头淡入、音尾淡出，超出的部分交给释放。 */

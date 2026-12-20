@@ -26,10 +26,42 @@ for (const out of paths) {
   const resources = path.join(bundle, 'Contents', 'Resources');
   await fs.copyFile('assets/brand/Harmonia.icns', path.join(resources, 'Harmonia.icns'));
   try {
-    const speechDst = path.join(resources, 'harmonia-speech');
-    await fs.copyFile('electron/harmonia-speech', speechDst);
-    await fs.chmod(speechDst, 0o755);
-  } catch {}
+    // 封装为独立的 HarmoniaSpeech.app（包含 Info.plist 与 NSSpeechRecognitionUsageDescription），
+    // 彻底避免 macOS TCC 因裸二进制缺少 UsageDescription 触发 SIGABRT (exit 134) 崩溃。
+    const speechApp = path.join(resources, 'HarmoniaSpeech.app');
+    const speechMacOS = path.join(speechApp, 'Contents', 'MacOS');
+    await fs.mkdir(speechMacOS, { recursive: true });
+    const speechBin = path.join(speechMacOS, 'harmonia-speech');
+    await fs.copyFile('electron/harmonia-speech', speechBin);
+    await fs.chmod(speechBin, 0o755);
+    const speechPlist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key>
+  <string>harmonia-speech</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.kongnoma.museline.speech</string>
+  <key>CFBundleName</key>
+  <string>HarmoniaSpeech</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>${pkg.version}</string>
+  <key>CFBundleVersion</key>
+  <string>${pkg.version}</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>将你的本机语音指令离线转写为文字，驱动 Harmonia AI 音乐创作助手。</string>
+</dict>
+</plist>
+`;
+    await fs.writeFile(path.join(speechApp, 'Contents', 'Info.plist'), speechPlist, 'utf8');
+    await promisify(execFile)('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', speechApp]);
+  } catch (e) {
+    console.warn('warning: failed to bundle HarmoniaSpeech.app:', e?.message || e);
+  }
   const helperDir = path.join(resources, 'diffsinger');
   await fs.mkdir(helperDir, { recursive: true });
   for (const [directory, files] of [

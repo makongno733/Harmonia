@@ -390,14 +390,19 @@ function setupIPC(){
     try{const raw=await fs.readFile(voicebankRootsFile(),'utf8');const list=JSON.parse(raw);return Array.isArray(list)?list.filter(item=>typeof item==='string'):[];}catch{return [];}
   };
   const builtinVoicebankRoots=()=>{
-    const roots=[path.join(app.getPath('userData'),'voicebanks'),path.join(__dirname,'..','voicebanks'),path.join(process.resourcesPath||'', 'voicebanks')];
-    // 开发/本机仓库：开源声库就放在 installers/opensource-voicebanks 下
+    const home=app.getPath('home');
+    const roots=[
+      path.join(app.getPath('userData'),'voicebanks'),
+      path.join(__dirname,'..','voicebanks'),
+      path.join(process.resourcesPath||'','voicebanks'),
+      path.join(app.getPath('music'),'Kithara 声库'),
+      path.join(home,'Documents','ChatGPT','music','installers','TETO-tandoku-100619'),
+      path.join(home,'Documents','ChatGPT','music','installers','opensource-voicebanks')
+    ];
+    // 开发/本机仓库：开源声库与重音テト都在 installers 下
     roots.push(path.join(__dirname,'..','..','installers','opensource-voicebanks'));
-    roots.push(path.join(app.getPath('music'),'Kithara 声库'));
-    const projectRoot=app.isPackaged?path.resolve(process.resourcesPath,'../../../../../..'):path.resolve(__dirname,'../..');
-    const recordings=path.join(projectRoot,'installers','TETO-tandoku-100619');
-    roots.push(recordings);
-    return roots;
+    roots.push(path.join(__dirname,'..','..','installers','TETO-tandoku-100619'));
+    return [...new Set(roots)];
   };
   handle('voicebank:library',async()=>{
     const custom=await readVoicebankRoots();
@@ -529,25 +534,53 @@ function setupIPC(){
     await fs.writeFile(tmpWav,Buffer.from(wavBytes));
     try{
       if(process.platform==='darwin'){
-        const candidates=[
-          path.join(process.resourcesPath||'','harmonia-speech'),
-          path.join(__dirname,'harmonia-speech')
+        const tmpOut=path.join(os.tmpdir(),`harmonia-voice-out-${Date.now()}-${Math.random().toString(36).slice(2,7)}.json`);
+        const appCandidates=[
+          path.join(process.resourcesPath||'','HarmoniaSpeech.app'),
+          path.join(__dirname,'HarmoniaSpeech.app')
         ];
-        let helper='';
-        for(const c of candidates){try{await fs.access(c);helper=c;break;}catch{}}
-        if(!helper)throw new Error('未找到本机语音识别组件（harmonia-speech）。');
-        const text=await new Promise((resolve,reject)=>{
-          execFile(helper,[tmpWav,String(lang||'zh-CN')],{timeout:30000},(err,stdout,stderr)=>{
-            if(err){
-              const msg=String(stderr||err.message||'');
-              if(msg.includes('ERR_AUTH'))return reject(new Error('请在 macOS「系统设置 → 隐私与安全性 → 语音识别」中允许 Harmonia 使用语音识别。'));
-              if(msg.includes('ERR_UNAVAILABLE'))return reject(new Error('系统语音识别服务暂不可用，请检查 macOS 听写/语音识别设置。'));
-              return reject(new Error('语音识别失败：'+(msg.trim()||'请再试一次')));
+        let speechApp='';
+        for(const c of appCandidates){try{await fs.access(path.join(c,'Contents','MacOS','harmonia-speech'));speechApp=c;break;}catch{}}
+        try{
+          if(speechApp){
+            await new Promise((resolve,reject)=>{
+              execFile('/usr/bin/open',['-W','-n','-g',speechApp,'--args',tmpWav,String(lang||'zh-CN'),tmpOut],{timeout:35000},(err,stdout,stderr)=>{
+                if(err)return reject(new Error('语音识别服务启动失败：'+String(stderr||err.message||'请重试').trim()));
+                resolve();
+              });
+            });
+            const raw=await fs.readFile(tmpOut,'utf8').catch(()=>'');
+            if(!raw)throw new Error('语音识别未返回结果，请检查系统设置 → 隐私与安全性 → 语音识别是否允许 HarmoniaSpeech。');
+            const parsed=JSON.parse(raw);
+            if(!parsed.ok){
+              if(parsed.code==='ERR_AUTH')throw new Error('请在 macOS「系统设置 → 隐私与安全性 → 语音识别」中允许 HarmoniaSpeech / Harmonia 使用语音识别。');
+              if(parsed.code==='ERR_UNAVAILABLE')throw new Error('系统语音识别服务暂不可用，请检查 macOS 听写/语音识别设置。');
+              throw new Error('语音识别失败：'+(parsed.error||parsed.code||'请重试'));
             }
-            resolve(String(stdout||'').trim());
+            return {text:String(parsed.text||'').trim(),engine:'macos-speech-app'};
+          }
+          const binCandidates=[
+            path.join(process.resourcesPath||'','harmonia-speech'),
+            path.join(__dirname,'harmonia-speech')
+          ];
+          let helper='';
+          for(const c of binCandidates){try{await fs.access(c);helper=c;break;}catch{}}
+          if(!helper)throw new Error('未找到本机语音识别组件（HarmoniaSpeech.app）。');
+          const text=await new Promise((resolve,reject)=>{
+            execFile(helper,[tmpWav,String(lang||'zh-CN')],{timeout:30000},(err,stdout,stderr)=>{
+              if(err){
+                const msg=String(stderr||err.message||'');
+                if(msg.includes('ERR_AUTH'))return reject(new Error('请在 macOS「系统设置 → 隐私与安全性 → 语音识别」中允许 Harmonia 使用语音识别。'));
+                if(msg.includes('ERR_UNAVAILABLE'))return reject(new Error('系统语音识别服务暂不可用，请检查 macOS 听写/语音识别设置。'));
+                return reject(new Error('语音识别失败：'+(msg.trim()||'请再试一次')));
+              }
+              resolve(String(stdout||'').trim());
+            });
           });
-        });
-        return {text,engine:'macos-speech'};
+          return {text,engine:'macos-speech'};
+        }finally{
+          fs.unlink(tmpOut).catch(()=>{});
+        }
       }
       if(process.platform==='win32'){
         const psScript=`Add-Type -AssemblyName System.Speech; $rec = New-Object System.Speech.Recognition.SpeechRecognitionEngine; $rec.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar)); $rec.SetInputToWaveFile($args[0]); $res = $rec.Recognize(); if ($res) { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Write-Output $res.Text }`;

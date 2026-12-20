@@ -281,6 +281,7 @@ export function validateProject(data) {
         addId(note.id);count++;
         if(!Number.isInteger(note.pitch)||note.pitch<0||note.pitch>127||!Number.isFinite(note.start)||note.start<0||!Number.isFinite(note.duration)||note.duration<=0||note.start+note.duration>pattern.length+.001||!Number.isFinite(note.velocity)||note.velocity<0||note.velocity>1)throw new Error('工程中有超出范围的音符。');
         if(note.lyric!==undefined&&(typeof note.lyric!=='string'||note.lyric.length>40))throw new Error('歌词过长或格式无效。');
+        if(note.articulation!==undefined&&(typeof note.articulation!=='string'||note.articulation.length>32))throw new Error('音符演奏法标识无效。');
         if(note.phonemes!==undefined&&(!Array.isArray(note.phonemes)||normalizePhonemes(note.phonemes).length!==note.phonemes.length))throw new Error('音素时长或别名无效。');
         for(const [key,{min,max}] of Object.entries(EXPRESSION_CURVES)){
           const points=note[key];

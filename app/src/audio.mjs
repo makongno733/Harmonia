@@ -13,6 +13,8 @@ import { loopSpan, spanLength, foldBeat } from './loop.mjs';
 import { AudioAssetLibrary, audioSegmentsForProject, AUDIO_SAMPLE_RATE } from './audio-assets.mjs';
 import { resolveSamplerHit } from './sampler.mjs';
 import { buildTrackControls, decorateEvent } from './expression.mjs';
+import { isCustomDrumKit, spawnDrumKitVoice } from './drum-kits.mjs';
+import { shapeEventForArticulation, createArticulationChain } from './articulations.mjs';
 
 let _zunCurve=null;
 function zunSaturationCurve(){
@@ -153,32 +155,55 @@ export function spawnZunpetVoice(ctx, event, when, duration, destination) {
 // 统一入口：有采样音色库时走 SF2，否则回退到原有振荡器。
 // 试听、播放、WAV 与分轨都经过这里，保证音色一致。
 export function spawnVoice(ctx, bank, event, when, duration, destination, options = {}) {
-  if(event.synth)return spawnSynthVoice(ctx,event.synth,event,when,duration,destination,options);
-  if(event.voiceId==='zun-trumpet')return spawnZunpetVoice(ctx,event,when,duration,destination);
-  // bank 可以是单个音色库，也可以是 Map（libraryId → bank），用于混用内置与用户音色库
-  let resolved = bank;
-  if (bank instanceof Map) resolved = bank.get(event.libraryId || 'core') || bank.get('core') || null;
-  if (resolved) {
-    const preset = resolved.presetFor(event.bank ?? 0, event.program ?? 0);
-    if (preset) {
-      const handle = scheduleNote(ctx, resolved, preset, event.pitch, {
-        when,
-        duration,
-        velocity: Math.round(Math.max(0, Math.min(1, event.velocity ?? .7)) * 127),
-        pitchBend: event.pitchBend ?? 0,
-        bend: options.bend,
-        expression: options.expression,
-        destination,
-        // 轨道音量与声像由混音通道统一负责；这里只做音色库响度校准。
-        gain: programTrim(event.bank ?? 0, event.program ?? 0),
-        pan: 0,
-        isBass: event.instrument === 'bass',
-        isDrum: event.instrument === 'drums' || (event.bank ?? 0) === 128
-      });
-      if (handle) return handle;
+  const shaped = shapeEventForArticulation(event, duration);
+  const effectivePitch = Math.max(0, Math.min(127, (shaped.pitch ?? 60) + (shaped.pitchOffset || 0)));
+  const effectiveEvent = { ...shaped, pitch: effectivePitch };
+  const effectiveDuration = shaped.duration;
+  const effectiveOptions = shaped.bendPoints
+    ? { ...options, bend: { range: 2, points: shaped.bendPoints } }
+    : options;
+
+  // 音色质感与演奏法共享 DSP 处理链（实时播放 / 试听 / 导出完全一致）
+  const chain = createArticulationChain(ctx, effectiveEvent, when, effectiveDuration, destination);
+  const dest = chain.input;
+
+  const spawnInner = (ev, w, d, opts) => {
+    if (ev.synth) return spawnSynthVoice(ctx, ev.synth, ev, w, d, dest, opts);
+    if (ev.voiceId === 'zun-trumpet') return spawnZunpetVoice(ctx, ev, w, d, dest);
+    if (isCustomDrumKit(ev.voiceId)) return spawnDrumKitVoice(ctx, ev.voiceId, { ...ev, trim: programTrim(ev.bank ?? 128, ev.program ?? 0) }, w, d, dest);
+    let resolved = bank;
+    if (bank instanceof Map) resolved = bank.get(ev.libraryId || 'core') || bank.get('core') || null;
+    if (resolved) {
+      const preset = resolved.presetFor(ev.bank ?? 0, ev.program ?? 0);
+      if (preset) {
+        const handle = scheduleNote(ctx, resolved, preset, ev.pitch, {
+          when: w,
+          duration: d,
+          velocity: Math.round(Math.max(0, Math.min(1, ev.velocity ?? .7)) * 127),
+          pitchBend: ev.pitchBend ?? 0,
+          bend: opts.bend,
+          expression: opts.expression,
+          destination: dest,
+          gain: programTrim(ev.bank ?? 0, ev.program ?? 0),
+          pan: 0,
+          isBass: ev.instrument === 'bass',
+          isDrum: ev.instrument === 'drums' || (ev.bank ?? 0) === 128
+        });
+        if (handle) return handle;
+      }
     }
+    return playVoice(ctx, { ...ev, gain: 1, pan: 0 }, w, d, dest);
+  };
+
+  if (shaped.extraFlam) {
+    // 装饰音（Flam）：主击前 24ms 叠加极轻前置滚击
+    const graceWhen = Math.max(ctx.currentTime, when - 0.024);
+    spawnInner({ ...effectiveEvent, velocity: effectiveEvent.velocity * 0.42 }, graceWhen, Math.min(0.08, effectiveDuration), effectiveOptions);
   }
-  return playVoice(ctx, { ...event, gain: 1, pan: 0 }, when, duration, destination);
+  const handle = spawnInner(effectiveEvent, when, effectiveDuration, effectiveOptions);
+  const endTime = handle?.end ?? (when + effectiveDuration + 0.3);
+  chain.cleanup(endTime);
+  return handle;
 }
 
 function noise(ctx,duration,seed=13){const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate);const samples=buffer.getChannelData(0);let value=seed|0;for(let i=0;i<samples.length;i++){value=(Math.imul(value,1664525)+1013904223)|0;samples[i]=(value>>>0)/2147483648-1;}return buffer;}

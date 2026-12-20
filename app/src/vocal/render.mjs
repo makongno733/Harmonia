@@ -9,7 +9,7 @@
 import { normalizePhonemes } from './articulation.mjs';
 import { resolveAlias } from './oto.mjs';
 import { renderClearLead, shapeClearLead } from './lead.mjs';
-import { planPitchCurve, pitchOffsetAt, gainAt, normalizeVocalStyle } from './pitch.mjs';
+import { planPitchCurve, pitchOffsetAt, gainAt, normalizeVocalStyle, applyAutoVocalExpression } from './pitch.mjs';
 
 export const DEFAULT_BANK_PITCH = 57; // A3
 const TAIL_TRIM = 0.02;
@@ -178,14 +178,15 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
   const output = new Float32Array(total);
   const misses = [];
   const settings = normalizeVocalStyle(style);
-  const voices = planPitchCurve(notes, settings);
+  const expressiveNotes = applyAutoVocalExpression(notes, settings);
+  const voices = planPitchCurve(expressiveNotes, settings);
   let rendered = 0;
   let psolaVoices = 0;
 
-  for (let index = 0; index < notes.length; index += 1) {
+  for (let index = 0; index < expressiveNotes.length; index += 1) {
     const voice = voices[index];
     let noteRendered = false;
-    for (const note of noteArticulations(notes[index], entries, language)) {
+    for (const note of noteArticulations(expressiveNotes[index], entries, language)) {
       const lyric = String(note.lyric ?? '').trim();
       if (!lyric) { misses.push({ lyric: '', reason: '没有歌词' }); continue; }
       const entry = note.entry;

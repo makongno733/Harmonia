@@ -83,9 +83,15 @@ export const INSTRUMENTS = Object.freeze([
   { id: 'polysynth', name: '复音合成', en: 'Polysynth', category: 'synth', bank: 0, program: 90, color: '#a8a5cf', trim: 0.76, tags: ['synth'] },
   { id: 'crystal-bell', name: '水晶铃音', en: 'FX Crystal', category: 'synth', bank: 0, program: 98, color: '#9ad9e8', trim: 1.9, tags: ['bell', '梦幻', '电音'] },
 
-  // 鼓组
-  { id: 'standard-kit', name: '标准鼓组', en: 'Standard Kit', category: 'drums', bank: 128, program: 0, color: '#99c3d1', trim: 0.42, tags: ['drums', '架子鼓'] },
-  { id: 'electronic-kit', name: '电子鼓组', en: 'Electronic Kit', category: 'drums', bank: 128, program: 24, color: '#8ab8e6', trim: 0.55, tags: ['drums', '808', '电子鼓'] }
+  // 鼓组（bank 128：标准鼓走内置 SF2，其余风格鼓组由独立 DSP 鼓机引擎驱动）
+  { id: 'standard-kit', name: '标准鼓组', en: 'Standard Kit', category: 'drums', bank: 128, program: 0, color: '#99c3d1', trim: 0.42, tags: ['drums', '架子鼓', 'pop', '流行', 'standard', '原声'] },
+  { id: 'metal-kit', name: '金属双踩鼓组', en: 'Metal Kit · Double Kick', category: 'drums', bank: 128, program: 16, color: '#e05a52', trim: 0.92, tags: ['drums', '架子鼓', 'metal', '金属', '重金属', '双踩', 'rock', 'power'] },
+  { id: 'djent-metal-kit', name: '现代重金属鼓', en: 'Modern Metal · Tight Trigger', category: 'drums', bank: 128, program: 17, color: '#ff6b4a', trim: 0.94, tags: ['drums', '架子鼓', 'metal', '金属', 'djent', '现代金属', '核', 'metalcore', '触发'] },
+  { id: 'fusion-kit', name: '融合爵士鼓组', en: 'Fusion Kit · Articulated', category: 'drums', bank: 128, program: 32, color: '#38c7b8', trim: 0.90, tags: ['drums', '架子鼓', 'fusion', '融合', '爵士融合', 'jazz', 'funk', '放克', '律动'] },
+  { id: 'rock-room-kit', name: '摇滚房间鼓组', en: 'Arena Rock Room Kit', category: 'drums', bank: 128, program: 8, color: '#d99a52', trim: 0.90, tags: ['drums', '架子鼓', 'rock', '摇滚', 'room', '房间', 'arena'] },
+  { id: 'jazz-brush-kit', name: '爵士刷鼓', en: 'Jazz Brush Kit', category: 'drums', bank: 128, program: 40, color: '#c4a87c', trim: 0.88, tags: ['drums', '架子鼓', 'jazz', '爵士', 'brush', '刷鼓', 'lofi', '轻柔'] },
+  { id: 'electronic-kit', name: '电子鼓组', en: 'Electronic Kit', category: 'drums', bank: 128, program: 24, color: '#6ba8f0', trim: 0.88, tags: ['drums', '电子鼓', 'electronic', '电子', 'edm', 'club', 'house'] },
+  { id: 'tr808-kit', name: 'TR-808 鼓机', en: 'TR-808 Sub Kit', category: 'drums', bank: 128, program: 25, color: '#e8a838', trim: 0.92, tags: ['drums', '808', 'tr808', '电子鼓', 'electronic', 'hiphop', 'trap', '嘻哈'] }
 ]);
 
 const BY_ID = new Map(INSTRUMENTS.map((instrument) => [instrument.id, instrument]));
