@@ -383,7 +383,12 @@ function setupIPC(){
     setVoicebankRoot(root);
     const prefixMapText=scanned.prefixMapBytes?decodeOtoBytes(scanned.prefixMapBytes):'';
     const characterText=scanned.characterBytes?decodeOtoBytes(scanned.characterBytes):'';
-    return {name:path.basename(root),path:root,entries:entries.slice(0,20000),files:scanned.files.slice(0,20000),otoText:otoTexts.join('\n'),prefixMapText,characterText,baseUrl:VOICEBANK_URL};
+    const base=path.basename(root);
+    const parent=path.basename(path.dirname(root));
+    const charName=(characterText.match(/^\s*name\s*=\s*(.+?)\s*$/im)||[])[1]||'';
+    const genericSub=/^([A-G]#?\d|voice|oto|wav|samples?|normal|core|append|vcv|cvvc)$/i.test(base);
+    const displayName=genericSub&&parent?`${parent} (${base})`:(charName&&genericSub?charName:base);
+    return {name:displayName,path:root,entries:entries.slice(0,20000),files:scanned.files.slice(0,20000),otoText:otoTexts.join('\n'),prefixMapText,characterText,baseUrl:VOICEBANK_URL};
   };
   ipcMain.handle('voicebank:open',async(event,payload)=>{
     if(event.sender!==window?.webContents)throw new Error('Unknown window');

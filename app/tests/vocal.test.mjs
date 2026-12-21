@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { decodeOtoBytes, parseOto, resolveAlias, lyricToKana, voicebankFingerprint } from '../src/vocal/oto.mjs';
+import { Voicebank } from '../src/vocal/index.mjs';
 
 const bankPath = path.resolve(import.meta.dirname, '../test/soundbanks/vowel-demo/oto.ini');
 const available = fs.existsSync(bankPath);
@@ -51,4 +52,15 @@ test('声库指纹随内容变化', () => {
   assert.notEqual(a, b);
   assert.notEqual(a, c);
   assert.match(a, /^bank-[0-9a-f]+-2$/);
+});
+
+test('Voicebank.fromIndex 保留完整路径，避免子文件夹名 A4/C3 导致语种与歌姬自动切换失效', () => {
+  const vb = Voicebank.fromIndex({
+    name: 'A4',
+    path: '/Users/demo/Music/Kithara 声库/hitsuboku-kumi-chn/A4',
+    entries: [],
+    files: [],
+    otoText: ''
+  });
+  assert.equal(vb.path, '/Users/demo/Music/Kithara 声库/hitsuboku-kumi-chn/A4');
 });

@@ -1326,19 +1326,24 @@ async function applyVoicebank(index){
   audio.setVoicebank(bank);
   return `已切换歌姬：${bank.name}`;
 }
-async function autoPickVoicebank(langHint='ja'){
+async function autoPickVoicebank(langHint='ja',preferHint=''){
   if(!bridge?.voicebankLibrary||!bridge?.voicebankLoad)return false;
   try{
     const lib=await bridge.voicebankLibrary();
     if(!lib?.ok||!lib.banks?.length)return false;
     const banks=lib.banks;
     const want=String(langHint||'ja').toLowerCase();
+    const wantsTeto=/teto|テト|重音/i.test(String(preferHint||''));
+    const tetoPick=banks.find(b=>/teto|テト|重音/i.test(`${b.name} ${b.folder} ${b.path}`)&&!/エクストラ|extra/i.test(`${b.folder} ${b.path}`)&&(b.aliases||0)>=80)
+      ||banks.find(b=>/単独|tandoku/i.test(`${b.folder} ${b.path}`)&&(b.aliases||0)>=80);
     const pick=(
+      (wantsTeto&&tetoPick)?tetoPick:
       want.startsWith('zh')?banks.find(b=>/chn|chinese|zh|kumi|luo|中文/i.test(`${b.name} ${b.folder} ${b.path}`)):
       want.startsWith('en')||want.startsWith('it')||want.startsWith('fr')||want.startsWith('es')||want.startsWith('de')?banks.find(b=>/matteo|eng|en\b/i.test(`${b.name} ${b.folder} ${b.path}`)):
-      (banks.find(b=>/単独|tandoku/i.test(`${b.folder} ${b.path}`))||banks.find(b=>/teto|テト/i.test(`${b.name} ${b.folder} ${b.path}`)&&!/エクストラ|extra/i.test(b.folder))||banks.find(b=>/minato|ponbo/i.test(`${b.name} ${b.folder}`)))
+      (tetoPick||banks.find(b=>/teto|テト/i.test(`${b.name} ${b.folder} ${b.path}`)&&!/エクストラ|extra/i.test(b.folder))||banks.find(b=>/minato|ponbo/i.test(`${b.name} ${b.folder}`)))
     )||banks[0];
     if(!pick?.path)return false;
+    if(state.voicebank?.path&&state.voicebank.path===pick.path)return true;
     const loaded=await bridge.voicebankLoad(pick.path);
     if(!loaded?.ok)return false;
     await applyVoicebank(loaded);
@@ -1349,18 +1354,37 @@ async function autoPickVoicebank(langHint='ja'){
   }catch{return false;}
 }
 async function ensureVoicebankForProject(){
-  const vocalTrack=project.tracks.find(t=>t.kind==='vocal');
+  const vocalTrack=project.tracks.find(t=>t.kind==='vocal'&&t.vocal?.engine!=='diffsinger');
   if(!vocalTrack)return;
   const lang=String(vocalTrack.vocal?.language||'ja').toLowerCase();
+  const preferHint=`${project.name||''} ${vocalTrack.name||''}`;
+  const wantsTeto=/teto|テト|重音/i.test(preferHint);
   const cur=state.voicebank;
-  const curLabel=`${cur?.name||''} ${cur?.path||''}`;
+  const curLabel=`${cur?.name||''} ${cur?.path||''} ${cur?.character?.name||''}`;
   const wrongExtra=cur&&(cur.entries?.length||0)<80;
   const wrongLang=cur&&(
     (lang.startsWith('zh')&&!/chn|chinese|zh|kumi|luo|中文/i.test(curLabel))||
-    (lang.startsWith('ja')&&/chn|chinese|matteo/i.test(curLabel))
+    (lang.startsWith('ja')&&/chn|chinese|kumi|matteo/i.test(curLabel))
   );
-  if(!cur||wrongExtra||wrongLang){
-    await autoPickVoicebank(lang);
+  const wrongSinger=cur&&wantsTeto&&!/teto|テト|重音|tandoku|単独/i.test(curLabel);
+  let cannotSingLyrics=false;
+  if(cur){
+    const sampleLyrics=[];
+    for(const pat of (vocalTrack.patterns||[])){
+      for(const n of (pat.notes||[])){
+        const ly=String(n?.lyric||'').trim();
+        if(ly)sampleLyrics.push(ly);
+        if(sampleLyrics.length>=12)break;
+      }
+      if(sampleLyrics.length>=12)break;
+    }
+    if(sampleLyrics.length){
+      const hits=sampleLyrics.filter(ly=>Boolean(cur.aliasFor(ly,lang))).length;
+      if(hits*2<sampleLyrics.length)cannotSingLyrics=true;
+    }
+  }
+  if(!cur||wrongExtra||wrongLang||wrongSinger||cannotSingLyrics){
+    await autoPickVoicebank(lang,preferHint);
   }
 }
 async function restoreVoicebank(){

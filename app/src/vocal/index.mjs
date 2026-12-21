@@ -34,8 +34,9 @@ export class VocalCache {
 }
 
 export class Voicebank {
-  constructor({ name, entries, files, otoText, prefixMapText = '', characterText = '', bankPitch = DEFAULT_BANK_PITCH, baseUrl, loadSample }) {
+  constructor({ name, path = '', entries, files, otoText, prefixMapText = '', characterText = '', bankPitch = DEFAULT_BANK_PITCH, baseUrl, loadSample }) {
     this.name = name || '未命名声库';
+    this.path = path || '';
     this.entries = entries || [];
     this.files = files || [];
     this.otoText = otoText || '';
@@ -57,6 +58,7 @@ export class Voicebank {
     const otoText = index.otoText ?? (bytes ? decodeOtoBytes(bytes) : '');
     return new Voicebank({
       name: index.name,
+      path: index.path || '',
       entries: index.entries ?? parseOto(otoText),
       files: index.files,
       otoText,
