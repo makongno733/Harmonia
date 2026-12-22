@@ -17,7 +17,7 @@ const knob = (label, path, value, min, max, step, unit = '', reset = null) => {
   return `<label class="pedal-knob"><span>${label}</span><input type="number" data-pedal-path="${path}" value="${Number(value).toFixed(digits)}" min="${min}" max="${max}" step="${step}" aria-label="${label}" data-unit="${unit}"${resetAttr}></label>`;
 };
 
-function stompBox({ id, switchId = id, on, knobsHtml, extraHtml = '', statusText, actionHtml = '' }) {
+function stompBox({ id, switchId = id, on, knobsHtml, knobCount = 2, extraHtml = '', statusText, actionHtml = '' }) {
   const theme = PEDAL_THEMES[id] || PEDAL_THEMES.eq;
   const style = [
     `--stomp-body:${theme.body}`,
@@ -29,7 +29,11 @@ function stompBox({ id, switchId = id, on, knobsHtml, extraHtml = '', statusText
     `--stomp-led:${theme.led}`
   ].join(';');
 
-  return `<section class="pedal stomp-box pedal-${id} ${theme.lightBody ? 'is-light-body' : ''} ${on ? 'on' : ''}" data-pedal="${id}" data-pedal-slot="${id}" draggable="true" style="${style}">
+  return `<section class="pedal stomp-box pedal-${id} ${theme.lightBody ? 'is-light-body' : ''} ${on ? 'on' : ''}" data-pedal="${id}" data-pedal-slot="${id}" data-knobs="${knobCount}" draggable="true" style="${style}">
+    <i class="stomp-screw tl" aria-hidden="true"></i>
+    <i class="stomp-screw tr" aria-hidden="true"></i>
+    <i class="stomp-screw bl" aria-hidden="true"></i>
+    <i class="stomp-screw br" aria-hidden="true"></i>
     <i class="stomp-jack stomp-jack-l" aria-hidden="true"></i>
     <i class="stomp-jack stomp-jack-r" aria-hidden="true"></i>
     <div class="stomp-deck">
@@ -41,7 +45,7 @@ function stompBox({ id, switchId = id, on, knobsHtml, extraHtml = '', statusText
         </span>
         <span class="stomp-cn">${theme.cn}</span>
       </div>
-      <div class="pedal-knobs">${knobsHtml}</div>
+      <div class="pedal-knobs pedal-knobs-n${knobCount}">${knobsHtml}</div>
       ${extraHtml}
     </div>
     <div class="stomp-ridge" aria-hidden="true"><i class="stomp-thumbscrew"></i></div>
@@ -199,6 +203,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
       html: stompBox({
         id: 'gate',
         on: pedals.gate.on,
+        knobCount: 2,
         knobsHtml: `${knob('阈值', 'gate.threshold', pedals.gate.threshold, -80, -10, 1, 'dB')}${knob('释放', 'gate.release', pedals.gate.release, 0.01, 1, 0.01, 's')}`
       })
     },
@@ -209,6 +214,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
       html: stompBox({
         id: 'comp',
         on: compActive,
+        knobCount: 4,
         knobsHtml: `${knob('阈值', 'comp.threshold', mix.compThreshold ?? -18, -60, 0, 1, 'dB')}${knob('比例', 'comp.ratio', mix.compRatio ?? 2.5, 1, 20, 0.1)}${knob('补偿', 'comp.makeup', mix.compMakeup ?? 0, -12, 24, 0.5, 'dB')}${knob('干湿', 'comp.mix', mix.compMix ?? 1, 0, 1, 0.01)}`,
         actionHtml: `<button type="button" class="pedal-more" data-pedal-detail="comp" title="详细压缩器" aria-label="详细压缩器">${icon('settings')}</button>`
       })
@@ -220,6 +226,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
       html: stompBox({
         id: 'amp',
         on: pedals.amp.on,
+        knobCount: 5,
         knobsHtml: `${knob('过载', 'amp.drive', pedals.amp.drive, 0, 1, 0.01)}${knob('低频', 'amp.bass', pedals.amp.bass, -12, 12, 0.5, 'dB')}${knob('中频', 'amp.mid', pedals.amp.mid, -12, 12, 0.5, 'dB')}${knob('高频', 'amp.treble', pedals.amp.treble, -12, 12, 0.5, 'dB')}${knob('电平', 'amp.level', pedals.amp.level, 0, 1.5, 0.01)}`,
         extraHtml: `<div class="stomp-cab-row"><select class="pedal-cab" data-pedal-cab="amp.cab" aria-label="箱体">${[['open', '开阔箱体'], ['closed', '密闭箱体'], ['direct', '直通']].map(([value, name]) => `<option value="${value}" ${pedals.amp.cab === value ? 'selected' : ''}>${name}</option>`).join('')}</select></div>`
       })
@@ -231,6 +238,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
       html: stompBox({
         id: 'chorus',
         on: pedals.chorus.on,
+        knobCount: 3,
         knobsHtml: `${knob('速率', 'chorus.rate', pedals.chorus.rate, 0.1, 8, 0.05, 'Hz')}${knob('深度', 'chorus.depth', pedals.chorus.depth, 0, 1, 0.01)}${knob('干湿', 'chorus.mix', pedals.chorus.mix, 0, 1, 0.01)}`
       })
     },
@@ -241,6 +249,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
       html: stompBox({
         id: 'phaser',
         on: pedals.phaser.on,
+        knobCount: 3,
         knobsHtml: `${knob('速率', 'phaser.rate', pedals.phaser.rate, 0.05, 5, 0.05, 'Hz')}${knob('深度', 'phaser.depth', pedals.phaser.depth, 0, 1, 0.01)}${knob('干湿', 'phaser.mix', pedals.phaser.mix, 0, 1, 0.01)}`
       })
     },
@@ -251,6 +260,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
       html: stompBox({
         id: 'tremolo',
         on: pedals.tremolo.on,
+        knobCount: 2,
         knobsHtml: `${knob('速率', 'tremolo.rate', pedals.tremolo.rate, 0.3, 14, 0.1, 'Hz')}${knob('深度', 'tremolo.depth', pedals.tremolo.depth, 0, 1, 0.01)}`
       })
     },
@@ -261,6 +271,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
       html: stompBox({
         id: 'delay',
         on: pedals.delay.on,
+        knobCount: 3,
         knobsHtml: `${knob('时间', 'delay.time', pedals.delay.time, 0.02, 1.2, 0.01, 's')}${knob('反馈', 'delay.feedback', pedals.delay.feedback, 0, 0.92, 0.01)}${knob('干湿', 'delay.mix', pedals.delay.mix, 0, 1, 0.01)}`
       })
     },
@@ -272,6 +283,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
         id: 'eq',
         switchId: 'eq3',
         on: eqActive,
+        knobCount: 3,
         knobsHtml: `${knob('低频', 'eq3.low', pedals.eq3.low, -18, 18, 0.5, 'dB')}${knob('中频', 'eq3.mid', pedals.eq3.mid, -18, 18, 0.5, 'dB')}${knob('高频', 'eq3.high', pedals.eq3.high, -18, 18, 0.5, 'dB')}`,
         statusText: `${eqBands.length} 段 PRO-Q`,
         actionHtml: `<button type="button" class="small-btn pedal-eq-open" data-pedal-detail="eq" title="打开交互式参数均衡曲线" aria-label="打开参数均衡器">${icon('eq')}曲线</button>`
@@ -284,6 +296,7 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
       html: stompBox({
         id: 'reverb',
         on: revActive,
+        knobCount: 1,
         knobsHtml: `${knob('发送', 'reverb.send', revSend, 0, 1, 0.01)}`,
         extraHtml: `<div class="pedal-rev-models" role="group" aria-label="混响类型">${REVERB_MODELS.map((m) => `<button type="button" class="rev-mini ${m.id === currentRevModel ? 'active' : ''}" data-pedal-rev-model="${m.id}" title="${m.name} (${m.en}) · ${m.best}">${m.name}</button>`).join('')}</div><div class="pedal-rev-sizes" role="group" aria-label="空间尺寸">${REVERB_SIZES.map((s) => `<button type="button" class="rev-size-mini ${s.id === currentRevSize ? 'active' : ''}" data-pedal-rev-size="${s.id}">${s.name}</button>`).join('')}</div>`,
         statusText: '共享总线',
@@ -299,10 +312,11 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
     ...orderedItems.map((it) => ({ id: it.id, label: it.flowLabel, on: it.on })),
     { id: 'goodizer', label: 'GOODIZER', on: pedals.goodizer.on }
   ];
+  const anyActive = orderedFlowNodes.some((n) => n.on);
   const dynamicFlowHtml = `<div class="pedal-flow" aria-label="音频信号流向（拖拽单块可调换顺序）">
     <span class="flow-end flow-in">IN</span>
-    ${orderedFlowNodes.map((n) => `<span class="flow-wire ${n.on ? 'on' : ''}"></span><span class="flow-node ${n.on ? 'on' : ''}" style="--node-led:${(PEDAL_THEMES[n.id] || PEDAL_THEMES.eq).led}">${n.label}</span>`).join('')}
-    <span class="flow-wire ${orderedFlowNodes.some((n) => n.on) ? 'on' : ''}"></span>
+    ${orderedFlowNodes.map((n) => `<span class="flow-wire ${n.on ? 'on' : ''}"></span><span class="flow-node ${n.on ? 'on' : ''}" data-flow-node="${n.id}" style="--node-led:${(PEDAL_THEMES[n.id] || PEDAL_THEMES.eq).led}">${n.label}</span>`).join('')}
+    <span class="flow-wire ${anyActive ? 'on' : ''}"></span>
     <span class="flow-end flow-out">OUT</span>
   </div>`;
 
@@ -327,7 +341,10 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
 
   return `<div class="pedalboard">
     <div class="pedal-top-bar">
-      <div class="pedal-presets" role="group" aria-label="音色预设">${PEDAL_PRESETS.map((preset) => `<button type="button" class="pedal-preset ${preset.id === presetId ? 'active' : ''}" data-pedal-preset="${preset.id}" title="${preset.name} · ${preset.en}">${preset.name}</button>`).join('')}</div>
+      <div class="pedal-top-row">
+        <div class="pedal-presets" role="group" aria-label="音色预设">${PEDAL_PRESETS.map((preset) => `<button type="button" class="pedal-preset ${preset.id === presetId ? 'active' : ''}" data-pedal-preset="${preset.id}" title="${preset.name} · ${preset.en}">${preset.name}</button>`).join('')}</div>
+        <button type="button" class="pedal-ab-btn ${anyActive ? 'wet' : 'dry'}" id="pedal-bypass-all" title="一键 A/B 干湿直通对比（快速对比加效果器前后的听感差异）"><i></i><span>${anyActive ? 'A/B · 效果开启' : 'A/B · 全链直通'}</span></button>
+      </div>
       ${dynamicFlowHtml}
     </div>
 

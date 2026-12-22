@@ -1,6 +1,6 @@
-// 歌声的音高轨迹与 SynthV AI / 疾走电音风格自动调教引擎：
+// 歌声的音高轨迹与大师级全自动调教引擎（14 款多元曲风 + XY 情绪盘 + 滑音/过冲/转音/Hard-Tune/换气）：
 // 支持连音滑音（portamento）、起音短滑音（しゃくり / scoop-in）、尾音自然下坠（fall-off）、
-// 颤音（vibrato）、自动呼气（autoBreath）与自动张口度（autoOpen）。
+// R&B/国风转音（melisma）、未来电音硬锁（hardTune）、颤音（vibrato）、自动呼气（autoBreath）与自动张口度（autoOpen）。
 
 import { curveAt, normalizeCurve } from './articulation.mjs';
 
@@ -14,28 +14,40 @@ export const DEFAULT_VOCAL_STYLE = Object.freeze({
   autoVibrato: true,  // 自动颤音（长音自然绽放，短音保持纯净）
   autoBreath: true,   // 自动呼气（乐句起头/收尾气口自然带入呼吸感）
   autoOpen: true,     // 自动开阔度（随音高与力度动态调节张口明亮度）
-  autoScoop: true     // SynthV AI 自动起音短滑音与尾音自然收束
+  autoScoop: true     // AI 自动起音短滑音与尾音自然收束
 });
 
 export const CLEAR_LEAD_STYLE = Object.freeze({
   preset: 'clear-lead',
-  portamento: .024,
+  portamento: 0.024,
   vibratoRate: 5.6,
-  vibratoDepth: .10,
-  vibratoDelay: .28,
-  attack: .009,
-  release: .038,
+  vibratoDepth: 0.10,
+  vibratoDelay: 0.28,
+  attack: 0.009,
+  release: 0.038,
   autoVibrato: true,
   autoBreath: true,
   autoOpen: true,
   autoScoop: false
 });
 
+export const VOCAL_STYLE_CATEGORIES = Object.freeze([
+  { id: 'all', name: '全部风格' },
+  { id: 'pop', name: '流行·疾走' },
+  { id: 'emotion', name: '抒情·国风' },
+  { id: 'stage', name: '摇滚·戏剧' },
+  { id: 'stylized', name: '灵魂·电音' }
+]);
+
 export const VOCAL_STYLE_PRESETS = Object.freeze({
   'synthv-ai': Object.freeze({
     preset: 'synthv-ai',
-    label: 'SynthV AI · 全自动拟真',
-    hint: '自动起音短滑音、换气、自然尾音下坠与动态颤音',
+    category: 'pop',
+    accent: '#5fd4ff',
+    badge: '全自动',
+    label: 'AI 拟真 · 灵魂全自动',
+    shortName: 'AI 拟真',
+    hint: '人类级自然起音短滑音、有机换气、尾音柔滑下坠与动态颤音',
     portamento: 0.048,
     vibratoRate: 5.5,
     vibratoDepth: 0.20,
@@ -48,13 +60,22 @@ export const VOCAL_STYLE_PRESETS = Object.freeze({
     autoScoop: true,
     scoopSemis: -1.6,
     scoopSec: 0.048,
+    overshoot: 0.08,
     fallSemis: -0.45,
-    tensionBoost: 1.4
+    tensionBoost: 1.4,
+    breathBias: 0,
+    openBias: 0.02,
+    melisma: 'none',
+    hardTune: false
   }),
   hyperpop: Object.freeze({
     preset: 'hyperpop',
-    label: '疾走电音 · 透明清脆',
-    hint: '利落起音上滑、清脆咬字、高张力明亮流行主唱',
+    category: 'pop',
+    accent: '#ff6f9c',
+    badge: '术力口',
+    label: '疾走术力口 · 高能电音',
+    shortName: '疾走术力口',
+    hint: '利落起音上滑、清脆咬字微过冲、高张力明亮流行主唱',
     portamento: 0.032,
     vibratoRate: 6.1,
     vibratoDepth: 0.17,
@@ -69,21 +90,66 @@ export const VOCAL_STYLE_PRESETS = Object.freeze({
     scoopSec: 0.038,
     overshoot: 0.28,
     fallSemis: -0.35,
-    tensionBoost: 2.8
+    tensionBoost: 2.8,
+    breathBias: -0.02,
+    openBias: 0.08,
+    melisma: 'none',
+    hardTune: false
+  }),
+  yoasobi: Object.freeze({
+    preset: 'yoasobi',
+    category: 'pop',
+    accent: '#58e2c2',
+    badge: '夜游疾走',
+    label: '夜游疾走 · 清亮切音',
+    shortName: '夜游疾走',
+    hint: '超敏捷高频咬字、零拖泥带水短连音、都市霓虹晶莹临场感',
+    portamento: 0.018,
+    vibratoRate: 6.4,
+    vibratoDepth: 0.12,
+    vibratoDelay: 0.26,
+    attack: 0.005,
+    release: 0.026,
+    autoVibrato: true,
+    autoBreath: true,
+    autoOpen: true,
+    autoScoop: true,
+    scoopSemis: -1.1,
+    scoopSec: 0.026,
+    overshoot: 0.16,
+    fallSemis: -0.22,
+    tensionBoost: 2.2,
+    breathBias: -0.01,
+    openBias: 0.10,
+    melisma: 'none',
+    hardTune: false
   }),
   'clear-lead': Object.freeze({
     ...CLEAR_LEAD_STYLE,
-    label: '明弦 · 透明日系流行',
-    hint: '清澈贴脸的现代流行主唱，音准稳健干脆',
+    category: 'pop',
+    accent: '#f5b84b',
+    badge: '清澈流行',
+    label: '明弦流行 · 透明贴脸',
+    shortName: '明弦流行',
+    hint: '清澈贴脸的现代流行主唱，音准稳健干脆、极易融入伴奏',
     scoopSemis: 0,
     scoopSec: 0,
+    overshoot: 0,
     fallSemis: 0,
-    tensionBoost: 1.0
+    tensionBoost: 1.0,
+    breathBias: 0,
+    openBias: 0.04,
+    melisma: 'none',
+    hardTune: false
   }),
   ballad: Object.freeze({
     preset: 'ballad',
-    label: '日系抒情 · 温柔气声',
-    hint: '柔滑连音、深情渐进颤音与细腻换气呼吸感',
+    category: 'emotion',
+    accent: '#9fb4ff',
+    badge: '抒情气声',
+    label: '治愈抒情 · 温柔气声',
+    shortName: '治愈抒情',
+    hint: '柔滑连音、深情渐进颤音、充沛呼吸感与叹息式句尾回落',
     portamento: 0.078,
     vibratoRate: 5.0,
     vibratoDepth: 0.27,
@@ -96,17 +162,110 @@ export const VOCAL_STYLE_PRESETS = Object.freeze({
     autoScoop: true,
     scoopSemis: -1.3,
     scoopSec: 0.060,
+    overshoot: 0,
     fallSemis: -0.55,
-    tensionBoost: -0.4
+    tensionBoost: -0.6,
+    breathBias: 0.12,
+    openBias: -0.06,
+    melisma: 'none',
+    hardTune: false
+  }),
+  guofeng: Object.freeze({
+    preset: 'guofeng',
+    category: 'emotion',
+    accent: '#e87a64',
+    badge: '国风戏韵',
+    label: '国风戏韵 · 婉转拖腔',
+    shortName: '国风戏韵',
+    hint: '中式戏腔上挑拐音、长音婉转细密小颤与飘逸清扬收尾',
+    portamento: 0.068,
+    vibratoRate: 6.6,
+    vibratoDepth: 0.25,
+    vibratoDelay: 0.14,
+    attack: 0.014,
+    release: 0.078,
+    autoVibrato: true,
+    autoBreath: true,
+    autoOpen: true,
+    autoScoop: true,
+    scoopSemis: -1.9,
+    scoopSec: 0.056,
+    overshoot: 0.22,
+    fallSemis: 0.35,
+    tensionBoost: 0.8,
+    breathBias: 0.08,
+    openBias: 0.02,
+    melisma: 'guofeng',
+    hardTune: false
+  }),
+  ethereal: Object.freeze({
+    preset: 'ethereal',
+    category: 'emotion',
+    accent: '#c59bff',
+    badge: '空灵仙音',
+    label: '空灵仙音 · 梦幻飘渺',
+    shortName: '空灵仙音',
+    hint: '羽柔无棱角起音、飘渺空气假声感、轻盈悬浮式微颤',
+    portamento: 0.095,
+    vibratoRate: 4.8,
+    vibratoDepth: 0.16,
+    vibratoDelay: 0.24,
+    attack: 0.032,
+    release: 0.12,
+    autoVibrato: true,
+    autoBreath: true,
+    autoOpen: true,
+    autoScoop: true,
+    scoopSemis: -0.9,
+    scoopSec: 0.072,
+    overshoot: 0,
+    fallSemis: -0.30,
+    tensionBoost: -1.4,
+    breathBias: 0.24,
+    openBias: -0.10,
+    melisma: 'none',
+    hardTune: false
+  }),
+  'whisper-asmr': Object.freeze({
+    preset: 'whisper-asmr',
+    category: 'emotion',
+    accent: '#e0b8ff',
+    badge: '耳语叙事',
+    label: '耳语叙事 · 贴耳轻唱',
+    shortName: '耳语轻唱',
+    hint: '极近场温柔轻语、细腻高气声比例与轻柔气息停顿',
+    portamento: 0.054,
+    vibratoRate: 4.5,
+    vibratoDepth: 0.09,
+    vibratoDelay: 0.30,
+    attack: 0.024,
+    release: 0.095,
+    autoVibrato: true,
+    autoBreath: true,
+    autoOpen: true,
+    autoScoop: true,
+    scoopSemis: -0.65,
+    scoopSec: 0.052,
+    overshoot: 0,
+    fallSemis: -0.40,
+    tensionBoost: -2.0,
+    breathBias: 0.34,
+    openBias: -0.16,
+    melisma: 'none',
+    hardTune: false
   }),
   rock: Object.freeze({
     preset: 'rock',
-    label: '燃系摇滚 · 张力爆发',
-    hint: '强力起音上冲、高张力嘶鸣感与爆发颤音',
+    category: 'stage',
+    accent: '#ff8247',
+    badge: '燃系摇滚',
+    label: '燃系摇滚 · 嘶鸣张力',
+    shortName: '燃系摇滚',
+    hint: '强力大跨度起音上冲、高胸声张力爆发与热烈尾音颤音',
     portamento: 0.028,
     vibratoRate: 6.3,
-    vibratoDepth: 0.24,
-    vibratoDelay: 0.18,
+    vibratoDepth: 0.26,
+    vibratoDelay: 0.17,
     attack: 0.006,
     release: 0.032,
     autoVibrato: true,
@@ -115,20 +274,145 @@ export const VOCAL_STYLE_PRESETS = Object.freeze({
     autoScoop: true,
     scoopSemis: -2.4,
     scoopSec: 0.036,
-    overshoot: 0.35,
-    fallSemis: -0.4,
-    tensionBoost: 3.6
+    overshoot: 0.36,
+    fallSemis: -0.45,
+    tensionBoost: 3.6,
+    breathBias: 0.02,
+    openBias: 0.12,
+    melisma: 'none',
+    hardTune: false
+  }),
+  'opera-drama': Object.freeze({
+    preset: 'opera-drama',
+    category: 'stage',
+    accent: '#f0c45c',
+    badge: '交响美声',
+    label: '交响美声 · 戏剧歌剧',
+    shortName: '交响美声',
+    hint: '宽幅饱满共鸣张口、宏大稳健歌剧颤音与剧场级强弱起伏',
+    portamento: 0.062,
+    vibratoRate: 5.7,
+    vibratoDepth: 0.44,
+    vibratoDelay: 0.12,
+    attack: 0.016,
+    release: 0.085,
+    autoVibrato: true,
+    autoBreath: true,
+    autoOpen: true,
+    autoScoop: true,
+    scoopSemis: -1.2,
+    scoopSec: 0.052,
+    overshoot: 0.12,
+    fallSemis: -0.25,
+    tensionBoost: 2.0,
+    breathBias: -0.04,
+    openBias: 0.16,
+    melisma: 'none',
+    hardTune: false
+  }),
+  'rnb-soul': Object.freeze({
+    preset: 'rnb-soul',
+    category: 'stylized',
+    accent: '#f59c42',
+    badge: 'R&B 转音',
+    label: 'R&B / Soul · 丝滑转音',
+    shortName: 'R&B 转音',
+    hint: '长音自动融入丝滑灵魂转音拐折、丝绒圆润中频与松弛律动',
+    portamento: 0.082,
+    vibratoRate: 5.3,
+    vibratoDepth: 0.24,
+    vibratoDelay: 0.20,
+    attack: 0.015,
+    release: 0.072,
+    autoVibrato: true,
+    autoBreath: true,
+    autoOpen: true,
+    autoScoop: true,
+    scoopSemis: -1.75,
+    scoopSec: 0.058,
+    overshoot: 0.14,
+    fallSemis: -0.68,
+    tensionBoost: -0.2,
+    breathBias: 0.10,
+    openBias: -0.02,
+    melisma: 'rnb',
+    hardTune: false
+  }),
+  'jazz-citypop': Object.freeze({
+    preset: 'jazz-citypop',
+    category: 'stylized',
+    accent: '#6ad9a8',
+    badge: 'CityPop',
+    label: 'CityPop / 爵士 · 慵懒微醺',
+    shortName: 'CityPop 爵士',
+    hint: '复古都市微滑进拍、温暖丝滑中频与随性爵士尾音下滑',
+    portamento: 0.072,
+    vibratoRate: 5.1,
+    vibratoDepth: 0.18,
+    vibratoDelay: 0.24,
+    attack: 0.015,
+    release: 0.068,
+    autoVibrato: true,
+    autoBreath: true,
+    autoOpen: true,
+    autoScoop: true,
+    scoopSemis: -1.45,
+    scoopSec: 0.055,
+    overshoot: 0.06,
+    fallSemis: -0.75,
+    tensionBoost: -0.5,
+    breathBias: 0.09,
+    openBias: -0.04,
+    melisma: 'none',
+    hardTune: false
+  }),
+  'hard-tune': Object.freeze({
+    preset: 'hard-tune',
+    category: 'stylized',
+    accent: '#42e3ff',
+    badge: '电音锁音',
+    label: '未来电音 · 机械锁音',
+    shortName: '电音锁音',
+    hint: '零滑音阶梯 Hard-Tune 音准硬锁、冷峻未来电子流行质感',
+    portamento: 0,
+    vibratoRate: 0,
+    vibratoDepth: 0,
+    vibratoDelay: 1.5,
+    attack: 0.004,
+    release: 0.024,
+    autoVibrato: false,
+    autoBreath: false,
+    autoOpen: true,
+    autoScoop: false,
+    scoopSemis: 0,
+    scoopSec: 0,
+    overshoot: 0,
+    fallSemis: 0,
+    tensionBoost: 3.0,
+    breathBias: -0.08,
+    openBias: 0.14,
+    melisma: 'none',
+    hardTune: true
   }),
   source: Object.freeze({
     ...DEFAULT_VOCAL_STYLE,
     preset: 'source',
-    label: '原始声库 · 自然直出',
-    hint: '保留声库原生音色与自然微表情',
+    category: 'pop',
+    accent: '#98a4b8',
+    badge: '原生直出',
+    label: '原声直出 · 零修饰',
+    shortName: '原声直出',
+    hint: '保留声库原生录音质感与自然微表情，不做额外风格渲染',
     autoScoop: false,
     scoopSemis: 0,
     scoopSec: 0,
+    overshoot: 0,
     fallSemis: 0,
-    tensionBoost: 0
+    tensionBoost: 0,
+    breathBias: 0,
+    openBias: 0,
+    melisma: 'none',
+    hardTune: false
   })
 });
 
@@ -158,39 +442,67 @@ export function normalizeVocalStyle(style) {
     const value = Number(source[key]);
     output[key] = Number.isFinite(value) ? value : fallback;
   }
-  output.portamento = clamp(output.portamento, 0, 0.6);
-  output.vibratoRate = clamp(output.vibratoRate, 0, 12);
-  output.vibratoDepth = clamp(output.vibratoDepth, 0, 1.2);
+
+  // XY 情绪调音盘（可选，默认 0.5 中性，确保向后兼容旧工程与单测）
+  const hasEnergy = Number.isFinite(Number(source.moodEnergy));
+  const hasAir = Number.isFinite(Number(source.moodAir));
+  const moodEnergy = hasEnergy ? clamp(Number(source.moodEnergy), 0, 1) : 0.5;
+  const moodAir = hasAir ? clamp(Number(source.moodAir), 0, 1) : 0.5;
+  output.moodEnergy = moodEnergy;
+  output.moodAir = moodAir;
+  const energyDelta = moodEnergy - 0.5; // -0.5 .. +0.5
+  const airDelta = moodAir - 0.5;       // -0.5 .. +0.5
+
+  output.hardTune = source.hardTune !== undefined ? Boolean(source.hardTune) : Boolean(presetObj.hardTune);
+  output.melisma = typeof source.melisma === 'string' ? source.melisma : (presetObj.melisma || 'none');
+
+  if (output.hardTune) {
+    output.portamento = 0;
+    output.vibratoDepth = 0;
+    output.autoScoop = false;
+  } else {
+    output.portamento = clamp(output.portamento * (1 - energyDelta * 0.35 + airDelta * 0.25), 0, 0.6);
+    output.vibratoRate = clamp(output.vibratoRate + energyDelta * 0.9 - airDelta * 0.4, 0, 12);
+    output.vibratoDepth = clamp(output.vibratoDepth * (1 + airDelta * 0.55 + energyDelta * 0.22), 0, 1.2);
+  }
   output.vibratoDelay = clamp(output.vibratoDelay, 0, 1.5);
-  output.attack = clamp(output.attack, 0, 0.3);
-  output.release = clamp(output.release, 0, 1);
-  // 透传预设的高级调教特征（起音滑音/过冲/尾音下坠/张力）
-  output.scoopSemis = Number.isFinite(Number(source.scoopSemis)) ? Number(source.scoopSemis) : (presetObj.scoopSemis ?? (output.autoScoop ? -1.4 : 0));
-  output.scoopSec = Number.isFinite(Number(source.scoopSec)) ? Number(source.scoopSec) : (presetObj.scoopSec ?? (output.autoScoop ? 0.044 : 0));
-  output.overshoot = Number.isFinite(Number(source.overshoot)) ? Number(source.overshoot) : (presetObj.overshoot ?? 0);
-  output.fallSemis = Number.isFinite(Number(source.fallSemis)) ? Number(source.fallSemis) : (presetObj.fallSemis ?? (output.autoScoop ? -0.35 : 0));
-  output.tensionBoost = Number.isFinite(Number(source.tensionBoost)) ? Number(source.tensionBoost) : (presetObj.tensionBoost ?? 0);
+  output.attack = clamp(output.attack * (1 - energyDelta * 0.45 + airDelta * 0.35), 0.003, 0.3);
+  output.release = clamp(output.release * (1 + airDelta * 0.4), 0.012, 1);
+
+  // 透传预设的高级调教特征（起音滑音/过冲/尾音下坠/张力/气声偏置/开阔度偏置）
+  const baseScoop = Number.isFinite(Number(source.scoopSemis)) ? Number(source.scoopSemis) : (presetObj.scoopSemis ?? (output.autoScoop ? -1.4 : 0));
+  output.scoopSemis = output.hardTune ? 0 : Number((baseScoop * (1 + energyDelta * 0.45)).toFixed(3));
+  output.scoopSec = output.hardTune ? 0 : (Number.isFinite(Number(source.scoopSec)) ? Number(source.scoopSec) : (presetObj.scoopSec ?? (output.autoScoop ? 0.044 : 0)));
+  output.overshoot = output.hardTune ? 0 : Number(clamp((Number.isFinite(Number(source.overshoot)) ? Number(source.overshoot) : (presetObj.overshoot ?? 0)) + Math.max(0, energyDelta) * 0.16, 0, 0.6).toFixed(3));
+  output.fallSemis = output.hardTune ? 0 : (Number.isFinite(Number(source.fallSemis)) ? Number(source.fallSemis) : (presetObj.fallSemis ?? (output.autoScoop ? -0.35 : 0)));
+  const baseTension = Number.isFinite(Number(source.tensionBoost)) ? Number(source.tensionBoost) : (presetObj.tensionBoost ?? 0);
+  output.tensionBoost = Number(clamp(baseTension + energyDelta * 3.0 - airDelta * 1.2, -4, 6).toFixed(2));
+  const baseBreathBias = Number.isFinite(Number(source.breathBias)) ? Number(source.breathBias) : (presetObj.breathBias ?? 0);
+  output.breathBias = Number(clamp(baseBreathBias + airDelta * 0.36 - Math.max(0, energyDelta) * 0.08, -0.15, 0.55).toFixed(3));
+  const baseOpenBias = Number.isFinite(Number(source.openBias)) ? Number(source.openBias) : (presetObj.openBias ?? 0);
+  output.openBias = Number(clamp(baseOpenBias + energyDelta * 0.22 - airDelta * 0.14, -0.3, 0.3).toFixed(3));
   return output;
 }
 
 /**
- * 给定音符序列，返回每个音符的起始/结束时间与音高曲线参数（含自动起音短滑音与尾音自然下坠）。
+ * 给定音符序列，返回每个音符的起始/结束时间与音高曲线参数（含自动起音短滑音、转音弯折、Hard-Tune 硬锁与尾音自然下坠）。
  */
 export function planPitchCurve(notes, style) {
   const settings = normalizeVocalStyle(style);
-  const useAutoScoop = Boolean(settings.autoScoop && settings.scoopSemis && settings.scoopSec > 0);
+  const useAutoScoop = Boolean(!settings.hardTune && settings.autoScoop && settings.scoopSemis && settings.scoopSec > 0);
   return notes.map((note, index) => {
     const previous = index > 0 ? notes[index - 1] : null;
     const next = index < notes.length - 1 ? notes[index + 1] : null;
     const gap = previous ? note.start - (previous.start + previous.duration) : Infinity;
     const gapAfter = next ? next.start - (note.start + note.duration) : Infinity;
-    const connected = settings.preset === 'clear-lead'
-      ? gap >= -0.025 && gap <= 0.05 && Math.abs((previous?.pitch ?? note.pitch) - note.pitch) <= 5
-      : gap <= 0.12;
+    const connected = settings.hardTune
+      ? false
+      : settings.preset === 'clear-lead'
+        ? gap >= -0.025 && gap <= 0.05 && Math.abs((previous?.pitch ?? note.pitch) - note.pitch) <= 5
+        : gap <= 0.12;
     const glide = previous && connected ? settings.portamento : 0;
     const fromPitch = glide > 0 ? previous.pitch : note.pitch;
 
-    // SynthV AI / 疾走电音起音短滑音（しゃくり）：在乐句首音或上行大跳（>= 3 半音）前加一段利落的短上滑
     const upwardLeap = previous ? note.pitch - previous.pitch : 0;
     const isPhraseStart = gap > 0.22;
     let scoopSemis = 0;
@@ -206,10 +518,17 @@ export function planPitchCurve(notes, style) {
         overshoot = settings.overshoot || 0;
       }
     }
-    // 乐句收尾长音（>= 0.55s 且后有气口）：结尾 16% 微微自然下坠（フォール）
+
+    // 乐句收尾长音（>= 0.55s 且后有气口）：结尾 18% 自然下坠或国风轻挑
     const fallSemis = useAutoScoop && gapAfter > 0.22 && note.duration >= 0.55 && !note.pit && !(Array.isArray(note.pitCurve) && note.pitCurve.length)
       ? (settings.fallSemis || 0)
       : 0;
+
+    // R&B / 国风自动转音装饰（Melisma）：仅在较长音且无手绘 pitCurve 时生效
+    let melisma = 'none';
+    if (!settings.hardTune && settings.melisma && settings.melisma !== 'none' && note.duration >= 0.48 && !note.pit && !(Array.isArray(note.pitCurve) && note.pitCurve.length)) {
+      melisma = settings.melisma;
+    }
 
     return {
       start: note.start,
@@ -221,14 +540,16 @@ export function planPitchCurve(notes, style) {
       scoopSec,
       overshoot,
       fallSemis,
+      melisma,
+      hardTune: settings.hardTune,
       bend: Array.isArray(note.drift) ? note.drift.slice().sort((a, b) => a.offset - b.offset) : [],
       pitCurve: normalizeCurve(note.pitCurve, 'pitCurve'),
       pit: clamp(Number(note.pit ?? 0), -12, 12),
       vibrato: {
-        rate: clamp(Number(note.vibratoRate ?? settings.vibratoRate), 0, 12),
-        depth: settings.vibratoDepth,
-        scale: clamp(Number(note.vib ?? 1), 0, 2),
-        curve: normalizeCurve(note.vibCurve, 'vibCurve'),
+        rate: settings.hardTune ? 0 : clamp(Number(note.vibratoRate ?? settings.vibratoRate), 0, 12),
+        depth: settings.hardTune ? 0 : settings.vibratoDepth,
+        scale: settings.hardTune ? 0 : clamp(Number(note.vib ?? 1), 0, 2),
+        curve: settings.hardTune ? [] : normalizeCurve(note.vibCurve, 'vibCurve'),
         delay: settings.vibratoDelay
       },
       velocity: clamp(Number(note.velocity ?? 0.8), 0, 1)
@@ -240,6 +561,16 @@ export function planPitchCurve(notes, style) {
 export function pitchOffsetAt(voice, timeSeconds) {
   const local = timeSeconds - voice.start;
   const duration = Math.max(0.01, voice.end - voice.start);
+  const progress = clamp(local / duration, 0, 1);
+
+  if (voice.hardTune) {
+    // 未来电音机械锁音：除明确手绘曲线外强制归零，手绘曲线按半音阶梯量化
+    let hard = 0;
+    if (voice.pitCurve?.length) hard += Math.round(curveAt(voice.pitCurve, progress, 0));
+    else if (voice.pit) hard += Math.round(voice.pit);
+    return hard;
+  }
+
   let offset = 0;
 
   if (voice.glide > 0 && local < voice.glide) {
@@ -252,7 +583,6 @@ export function pitchOffsetAt(voice, timeSeconds) {
   if (voice.scoopSec > 0 && voice.scoopSemis && local >= 0 && local < voice.scoopSec * 1.8) {
     if (local < voice.scoopSec) {
       const t = clamp(local / voice.scoopSec, 0, 1);
-      // 指数加速上扬：前 40% 迅捷上冲，后 60% 精准锁死目标音高
       const curve = 1 - Math.pow(1 - t, 2.4);
       offset += voice.scoopSemis * (1 - curve);
     }
@@ -262,7 +592,17 @@ export function pitchOffsetAt(voice, timeSeconds) {
     }
   }
 
-  const progress = clamp(local / duration, 0, 1);
+  // R&B / 国风细腻转音装饰（中后段优雅弯折）
+  if (voice.melisma === 'rnb' && progress > 0.52 && progress < 0.86) {
+    const u = (progress - 0.52) / 0.34;
+    // 经典 R&B 三音小回旋：微上扬 +2 半音后柔滑回落至 -0.35 半音再归位
+    offset += Math.sin(u * Math.PI) * (0.95 * Math.sin(u * Math.PI * 2) - 0.28);
+  } else if (voice.melisma === 'guofeng' && progress > 0.42 && progress < 0.88) {
+    const u = (progress - 0.42) / 0.46;
+    // 国风戏腔小拐音：轻挑大二度余韵后优雅回落
+    offset += Math.sin(u * Math.PI) * (0.85 * Math.sin(u * Math.PI * 1.5) + 0.18);
+  }
+
   const depth = Math.min(1.6, voice.vibrato.depth * curveAt(voice.vibrato.curve, progress, voice.vibrato.scale ?? 1));
   if (depth > 0 && local > voice.vibrato.delay) {
     const fade = clamp((local - voice.vibrato.delay) / 0.12, 0, 1);
@@ -297,6 +637,9 @@ export function pitchOffsetAt(voice, timeSeconds) {
 export function applyAutoVocalExpression(notes, style) {
   const settings = normalizeVocalStyle(style);
   if (!Array.isArray(notes) || !notes.length) return [];
+  const breathBias = settings.breathBias || 0;
+  const openBias = settings.openBias || 0;
+
   return notes.map((note, index) => {
     const prev = index > 0 ? notes[index - 1] : null;
     const next = index < notes.length - 1 ? notes[index + 1] : null;
@@ -307,8 +650,10 @@ export function applyAutoVocalExpression(notes, style) {
     const gapAfter = next ? next.start - (note.start + dur) : Infinity;
     const out = { ...note };
 
-    // 1) 自动颤音：短音干净稳准，中长音逐渐绽放自然颤音曲线
-    if (settings.autoVibrato && !Number.isFinite(note.vib) && !(Array.isArray(note.vibCurve) && note.vibCurve.length)) {
+    // 1) 自动颤音：短音干净稳准，中长音逐渐绽放自然颤音曲线（Hard-Tune 禁用颤音）
+    if (settings.hardTune && !Number.isFinite(note.vib)) {
+      out.vib = 0;
+    } else if (settings.autoVibrato && !Number.isFinite(note.vib) && !(Array.isArray(note.vibCurve) && note.vibCurve.length)) {
       if (dur < 0.36) {
         out.vib = 0.08;
       } else if (dur < 0.72) {
@@ -328,22 +673,79 @@ export function applyAutoVocalExpression(notes, style) {
     // 2) 自动呼气：乐句起头、长尾收束气口与轻柔低力度音符自然带入呼吸感
     if (settings.autoBreath && !Number.isFinite(note.breath)) {
       const isBallad = settings.preset === 'ballad';
-      let b = isBallad ? 0.14 : 0.06;
-      if (gapBefore >= 0.26) b = Math.max(b, clamp(0.22 + Math.min(0.18, gapBefore * 0.16), 0.22, 0.38));
-      if (gapAfter >= 0.22 && dur >= 0.45) b = Math.max(b, clamp(0.20 + Math.min(0.16, dur * 0.08), 0.20, 0.36));
-      if (vel < 0.55) b = Math.max(b, 0.18);
+      let b = (isBallad ? 0.14 : 0.06) + Math.max(0, breathBias);
+      if (gapBefore >= 0.26) b = Math.max(b, clamp(0.22 + Math.min(0.18, gapBefore * 0.16) + breathBias * 0.5, 0.22, 0.55));
+      if (gapAfter >= 0.22 && dur >= 0.45) b = Math.max(b, clamp(0.20 + Math.min(0.16, dur * 0.08) + breathBias * 0.5, 0.20, 0.52));
+      if (vel < 0.55) b = Math.max(b, 0.18 + Math.max(0, breathBias * 0.5));
       out.breath = Number(clamp(b, 0, 0.85).toFixed(2));
     }
 
     // 3) 自动开阔度：音越高、力度越强，声道张口越开阔明亮；低音轻声柔和收敛
     if (settings.autoOpen && !Number.isFinite(note.open)) {
       const pitchNorm = clamp((pitch - 50) / 26, 0, 1);
-      const brightBias = (settings.preset === 'hyperpop' || settings.preset === 'rock') ? 0.08 : 0;
+      const brightBias = (settings.preset === 'hyperpop' || settings.preset === 'rock') ? 0.08 : openBias;
       const openVal = 0.50 + brightBias + pitchNorm * 0.32 + vel * 0.18;
-      out.open = Number(clamp(openVal, 0.45, 1.0).toFixed(2));
+      out.open = Number(clamp(openVal, 0.40, 1.0).toFixed(2));
     }
     return out;
   });
+}
+
+/**
+ * 智能多语种歌词分词器：
+ * 直接粘贴一整段中文、日文假名或英文歌词（无需手动敲空格），自动按音节切分并识别主导语种。
+ */
+export function tokenizeSmartLyrics(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return { tokens: [], language: 'ja' };
+  const cleaned = text.replace(/[，。！？、；：""''（）()【】\[\]《》<>…·—~,.!?;:]+/g, ' ').trim();
+  const smallKana = new Set(['ゃ', 'ゅ', 'ょ', 'ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ', 'ャ', 'ュ', 'ョ', 'ァ', 'ィ', 'ゥ', 'ェ', 'ォ']);
+  const tokens = [];
+  let zhCount = 0;
+  let jaCount = 0;
+  let enCount = 0;
+
+  for (const chunk of cleaned.split(/\s+/).filter(Boolean)) {
+    // 若用户本身就用空格分好了短词（例如 "ka ki ku" 或 "月 の 窓"），保留拉丁词完整，对连续 CJK / 假名自动逐拍拆分
+    if (/^[a-zA-Z0-9'-]+$/.test(chunk)) {
+      tokens.push(chunk);
+      enCount += 1;
+      continue;
+    }
+    let buf = '';
+    const chars = Array.from(chunk);
+    for (let i = 0; i < chars.length; i += 1) {
+      const ch = chars[i];
+      const isKana = /[\u3040-\u30ff]/.test(ch);
+      const isHan = /[\u4e00-\u9fff]/.test(ch);
+      if (isKana) {
+        if (buf) { tokens.push(buf); buf = ''; }
+        jaCount += 1;
+        const next = chars[i + 1];
+        if (next && smallKana.has(next)) {
+          tokens.push(ch + next);
+          i += 1;
+        } else {
+          tokens.push(ch);
+        }
+      } else if (isHan) {
+        if (buf) { tokens.push(buf); buf = ''; }
+        zhCount += 1;
+        tokens.push(ch);
+      } else if (/[a-zA-Z0-9'-]/.test(ch)) {
+        buf += ch;
+        enCount += 1;
+      }
+    }
+    if (buf) tokens.push(buf);
+  }
+
+  let language = 'ja';
+  if (jaCount > 0 && jaCount >= zhCount * 0.4) language = 'ja';
+  else if (zhCount > 0 && zhCount >= enCount) language = 'zh';
+  else if (enCount > 0 && zhCount === 0 && jaCount === 0) language = 'en';
+
+  return { tokens, language };
 }
 
 /** 渲染用的振幅包络（0..1）：音头淡入、音尾淡出，超出的部分交给释放。 */

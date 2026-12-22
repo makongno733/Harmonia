@@ -1,4 +1,5 @@
 import { buildDiffSingerSegments } from './vocal/diffsinger.mjs';
+import { buildBuiltinVocalSegments } from './vocal/builtin-singers.mjs';
 // 后台导出页：在隐藏窗口（独立渲染进程）里完成渲染与编码。
 // 主进程按块接收字节写入文件；点“取消”时主进程直接销毁这个窗口，渲染随之中断。
 
@@ -97,7 +98,14 @@ api.onRun(async (payload) => {
     vocalSegments.push(...diff.segments);
     for (const miss of diff.misses) missingAssets.push({ kind: 'library', id: 'diffsinger:' + miss.reason.slice(0, 80) });
 
-    if (project.tracks.some((track) => track.kind === 'vocal' && track.vocal?.engine !== 'diffsinger') && payload.voicebank) {
+    const builtin = await buildBuiltinVocalSegments({
+      project,
+      decodeContext: vocalContext,
+      onProgress: ({ done, total }) => api.progress({ stage: `内置歌姬合成 ${done}/${total}`, done: 0.42, total: 1 })
+    });
+    vocalSegments.push(...builtin.segments);
+
+    if (project.tracks.some((track) => track.kind === 'vocal' && track.vocal?.engine !== 'diffsinger' && track.vocal?.engine !== 'builtin') && payload.voicebank) {
       api.progress({ stage: '渲染歌声', done: 0.4, total: 1 });
       const voicebank = Voicebank.fromIndex({ ...payload.voicebank, baseUrl: 'museline://voicebank/' });
       const result = await buildVocalSegments({

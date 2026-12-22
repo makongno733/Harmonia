@@ -25,79 +25,113 @@ export function enhanceParameters(root) {
     const isGoodizer = Boolean(input.closest('.soundgoodizer-dock'));
     if (isGoodizer) {
       knob.classList.add('goodizer-knob');
-      knob.innerHTML = `<svg viewBox="0 0 80 80" aria-hidden="true">
+      knob.innerHTML = `<svg viewBox="0 0 96 96" aria-hidden="true">
         <defs>
           <radialGradient id="${kid}-glow" cx="50%" cy="50%" r="52%">
-            <stop offset="55%" stop-color="rgba(255,198,64,0.42)"/>
+            <stop offset="48%" stop-color="rgba(255,200,66,0.48)"/>
             <stop offset="100%" stop-color="rgba(255,168,32,0)"/>
           </radialGradient>
-          <radialGradient id="${kid}-cap" cx="35%" cy="28%" r="72%">
-            <stop offset="0%" stop-color="#ffe799"/>
-            <stop offset="32%" stop-color="#e5a632"/>
-            <stop offset="76%" stop-color="#8f5a12"/>
-            <stop offset="100%" stop-color="#3d2406"/>
+          <radialGradient id="${kid}-cap" cx="32%" cy="26%" r="76%">
+            <stop offset="0%" stop-color="#fff0b5"/>
+            <stop offset="28%" stop-color="#eab03d"/>
+            <stop offset="72%" stop-color="#9c6315"/>
+            <stop offset="100%" stop-color="#422706"/>
           </radialGradient>
-          <radialGradient id="${kid}-center" cx="38%" cy="32%" r="70%">
-            <stop offset="0%" stop-color="#3a332b"/>
-            <stop offset="65%" stop-color="#1d1914"/>
+          <radialGradient id="${kid}-center" cx="36%" cy="30%" r="72%">
+            <stop offset="0%" stop-color="#4a4136"/>
+            <stop offset="56%" stop-color="#221d17"/>
             <stop offset="100%" stop-color="#0d0b09"/>
           </radialGradient>
+          <linearGradient id="${kid}-bevel" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(255,244,200,0.85)"/>
+            <stop offset="50%" stop-color="rgba(180,120,30,0.2)"/>
+            <stop offset="100%" stop-color="rgba(0,0,0,0.85)"/>
+          </linearGradient>
         </defs>
-        <circle class="sg-halo" cx="40" cy="40" r="38" fill="url(#${kid}-glow)"/>
-        <path class="knob-arc" d="M16.5 63.5 A33 33 0 1 1 63.5 63.5" fill="none" stroke="rgba(255,215,130,0.16)" stroke-width="4" stroke-linecap="round"/>
-        <path class="knob-arc-fill" d="M16.5 63.5 A33 33 0 1 1 63.5 63.5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" fill="none" stroke="#ffcb52" stroke-width="4.4" stroke-linecap="round"/>
-        <circle cx="40" cy="42" r="26.5" fill="rgba(0,0,0,0.68)"/>
-        <circle cx="40" cy="40" r="26" fill="url(#${kid}-cap)" stroke="#ffe8a8" stroke-width="1"/>
-        <circle cx="40" cy="40" r="20.5" fill="url(#${kid}-center)" stroke="rgba(255,214,120,0.45)" stroke-width="1.1"/>
+        <circle class="sg-halo" cx="48" cy="48" r="46" fill="url(#${kid}-glow)"/>
+        <g class="knob-ticks" stroke="rgba(255,222,145,0.34)" stroke-width="1.4" stroke-linecap="round">
+          <line x1="48" y1="4.5" x2="48" y2="8.5" transform="rotate(-135 48 48)"/>
+          <line x1="48" y1="5" x2="48" y2="8" transform="rotate(-108 48 48)"/>
+          <line x1="48" y1="5" x2="48" y2="8" transform="rotate(-81 48 48)"/>
+          <line x1="48" y1="5" x2="48" y2="8" transform="rotate(-54 48 48)"/>
+          <line x1="48" y1="5" x2="48" y2="8" transform="rotate(-27 48 48)"/>
+          <line x1="48" y1="3.8" x2="48" y2="9" transform="rotate(0 48 48)" stroke="rgba(255,232,165,0.75)"/>
+          <line x1="48" y1="5" x2="48" y2="8" transform="rotate(27 48 48)"/>
+          <line x1="48" y1="5" x2="48" y2="8" transform="rotate(54 48 48)"/>
+          <line x1="48" y1="5" x2="48" y2="8" transform="rotate(81 48 48)"/>
+          <line x1="48" y1="5" x2="48" y2="8" transform="rotate(108 48 48)"/>
+          <line x1="48" y1="4.5" x2="48" y2="8.5" transform="rotate(135 48 48)"/>
+        </g>
+        <path class="knob-arc" d="M21 75 A38 38 0 1 1 75 75" fill="none" stroke="rgba(255,215,130,0.16)" stroke-width="4.5" stroke-linecap="round"/>
+        <path class="knob-arc-fill" d="M21 75 A38 38 0 1 1 75 75" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" fill="none" stroke="#ffcf59" stroke-width="4.8" stroke-linecap="round"/>
+        <circle cx="48" cy="51.5" r="31.5" fill="rgba(0,0,0,0.74)"/>
+        <circle cx="48" cy="48" r="31" fill="url(#${kid}-cap)" stroke="url(#${kid}-bevel)" stroke-width="1.4"/>
+        <circle cx="48" cy="48" r="24.5" fill="url(#${kid}-center)" stroke="rgba(255,222,135,0.52)" stroke-width="1.2"/>
+        <circle cx="48" cy="48" r="20.5" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="0.9"/>
         <g class="knob-rotor">
-          <line class="knob-needle" x1="40" y1="36" x2="40" y2="21.5" stroke="#ffe494" stroke-width="3.2" stroke-linecap="round"/>
-          <circle cx="40" cy="24" r="2.2" fill="#fff7d6"/>
+          <line class="knob-needle" x1="48" y1="43" x2="48" y2="25.5" stroke="#ffdf85" stroke-width="3.8" stroke-linecap="round"/>
+          <circle cx="48" cy="28" r="2.6" fill="#fff9e2"/>
         </g>
       </svg><output class="knob-value"></output>`;
     } else if (inStomp) {
       knob.classList.add('boss-knob');
-      knob.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">
+      knob.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">
         <defs>
-          <radialGradient id="${kid}-cap" cx="34%" cy="28%" r="72%">
-            <stop offset="0%" stop-color="#eef2f8"/>
-            <stop offset="36%" stop-color="#bfc7d4"/>
-            <stop offset="78%" stop-color="#7c8594"/>
-            <stop offset="100%" stop-color="#4e5563"/>
+          <radialGradient id="${kid}-cap" cx="32%" cy="26%" r="76%">
+            <stop offset="0%" stop-color="#f7fafe"/>
+            <stop offset="28%" stop-color="#d5dde8"/>
+            <stop offset="68%" stop-color="#8b95a6"/>
+            <stop offset="100%" stop-color="#4e5665"/>
           </radialGradient>
-          <radialGradient id="${kid}-skirt" cx="35%" cy="30%" r="72%">
-            <stop offset="0%" stop-color="#3a404c"/>
-            <stop offset="60%" stop-color="#191c22"/>
-            <stop offset="100%" stop-color="#0b0d11"/>
+          <radialGradient id="${kid}-skirt" cx="34%" cy="26%" r="74%">
+            <stop offset="0%" stop-color="#48505f"/>
+            <stop offset="48%" stop-color="#1e222b"/>
+            <stop offset="86%" stop-color="#0f1217"/>
+            <stop offset="100%" stop-color="#07090c"/>
           </radialGradient>
+          <linearGradient id="${kid}-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(255,255,255,0.44)"/>
+            <stop offset="50%" stop-color="rgba(255,255,255,0.08)"/>
+            <stop offset="100%" stop-color="rgba(0,0,0,0.85)"/>
+          </linearGradient>
         </defs>
-        <g class="knob-ticks" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" stroke-linecap="round">
-          <line x1="24" y1="2.8" x2="24" y2="5.6" transform="rotate(-135 24 24)"/>
-          <line x1="24" y1="3.1" x2="24" y2="5.1" transform="rotate(-90 24 24)"/>
-          <line x1="24" y1="3.1" x2="24" y2="5.1" transform="rotate(-45 24 24)"/>
-          <line x1="24" y1="2.4" x2="24" y2="5.8" transform="rotate(0 24 24)" stroke="rgba(255,255,255,0.58)"/>
-          <line x1="24" y1="3.1" x2="24" y2="5.1" transform="rotate(45 24 24)"/>
-          <line x1="24" y1="3.1" x2="24" y2="5.1" transform="rotate(90 24 24)"/>
-          <line x1="24" y1="2.8" x2="24" y2="5.6" transform="rotate(135 24 24)"/>
+        <g class="knob-ticks" stroke="rgba(230,238,250,0.34)" stroke-width="1.35" stroke-linecap="round">
+          <line x1="32" y1="2.8" x2="32" y2="6.6" transform="rotate(-135 32 32)"/>
+          <line x1="32" y1="3.4" x2="32" y2="6.0" transform="rotate(-108 32 32)"/>
+          <line x1="32" y1="3.4" x2="32" y2="6.0" transform="rotate(-81 32 32)"/>
+          <line x1="32" y1="3.4" x2="32" y2="6.0" transform="rotate(-54 32 32)"/>
+          <line x1="32" y1="3.4" x2="32" y2="6.0" transform="rotate(-27 32 32)"/>
+          <line x1="32" y1="2.2" x2="32" y2="7.0" transform="rotate(0 32 32)" stroke="rgba(255,255,255,0.72)" stroke-width="1.6"/>
+          <line x1="32" y1="3.4" x2="32" y2="6.0" transform="rotate(27 32 32)"/>
+          <line x1="32" y1="3.4" x2="32" y2="6.0" transform="rotate(54 32 32)"/>
+          <line x1="32" y1="3.4" x2="32" y2="6.0" transform="rotate(81 32 32)"/>
+          <line x1="32" y1="3.4" x2="32" y2="6.0" transform="rotate(108 32 32)"/>
+          <line x1="32" y1="2.8" x2="32" y2="6.6" transform="rotate(135 32 32)"/>
         </g>
-        <path class="knob-arc" d="M10.5 37.5 A19 19 0 1 1 37.5 37.5"/>
-        <path class="knob-arc-fill" d="M10.5 37.5 A19 19 0 1 1 37.5 37.5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
-        <circle class="knob-shadow" cx="24" cy="25.8" r="15.2" fill="rgba(0,0,0,0.72)"/>
-        <circle class="knob-skirt" cx="24" cy="24" r="14.6" fill="url(#${kid}-skirt)" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+        <path class="knob-arc" d="M14.3 49.7 A25 25 0 1 1 49.7 49.7"/>
+        <path class="knob-arc-fill" d="M14.3 49.7 A25 25 0 1 1 49.7 49.7" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+        <ellipse class="knob-shadow" cx="32" cy="36.2" rx="22.2" ry="21.4" fill="rgba(0,0,0,0.8)"/>
+        <circle class="knob-skirt" cx="32" cy="32" r="21.2" fill="url(#${kid}-skirt)" stroke="url(#${kid}-rim)" stroke-width="1.15"/>
         <g class="knob-rotor">
-          <g class="boss-flutes" stroke="#080a0d" stroke-width="2" stroke-linecap="round">
-            <line x1="24" y1="10" x2="24" y2="12.5" transform="rotate(0 24 24)"/>
-            <line x1="24" y1="10" x2="24" y2="12.5" transform="rotate(45 24 24)"/>
-            <line x1="24" y1="10" x2="24" y2="12.5" transform="rotate(90 24 24)"/>
-            <line x1="24" y1="10" x2="24" y2="12.5" transform="rotate(135 24 24)"/>
-            <line x1="24" y1="10" x2="24" y2="12.5" transform="rotate(180 24 24)"/>
-            <line x1="24" y1="10" x2="24" y2="12.5" transform="rotate(225 24 24)"/>
-            <line x1="24" y1="10" x2="24" y2="12.5" transform="rotate(270 24 24)"/>
-            <line x1="24" y1="10" x2="24" y2="12.5" transform="rotate(315 24 24)"/>
+          <g class="boss-flutes" stroke="#07090d" stroke-width="2.6" stroke-linecap="round">
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(0 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(30 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(60 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(90 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(120 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(150 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(180 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(210 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(240 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(270 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(300 32 32)"/>
+            <line x1="32" y1="12.2" x2="32" y2="16.2" transform="rotate(330 32 32)"/>
           </g>
-          <circle class="boss-cap" cx="24" cy="24" r="10.4" fill="url(#${kid}-cap)" stroke="#171b22" stroke-width="0.9"/>
-          <circle cx="24" cy="24" r="8.8" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="0.6"/>
-          <line class="boss-pointer" x1="24" y1="22.5" x2="24" y2="11.2" stroke="#101318" stroke-width="2.5" stroke-linecap="round"/>
-          <line class="boss-pointer-tip" x1="24" y1="14.2" x2="24" y2="9.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+          <circle class="boss-cap" cx="32" cy="32" r="14.8" fill="url(#${kid}-cap)" stroke="#13171f" stroke-width="1.2"/>
+          <circle cx="32" cy="32" r="12.6" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="0.75"/>
+          <circle cx="32" cy="32" r="8.8" fill="none" stroke="rgba(20,24,32,0.16)" stroke-width="0.6"/>
+          <line class="boss-pointer" x1="32" y1="30" x2="32" y2="14.6" stroke="#11151d" stroke-width="3.6" stroke-linecap="round"/>
+          <line class="boss-pointer-tip" x1="32" y1="19.2" x2="32" y2="11.6" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
         </g>
       </svg><output class="knob-value"></output>`;
     } else {
@@ -137,7 +171,7 @@ export function enhanceParameters(root) {
     }
     const holder = document.createElement('span'); holder.className = 'parameter-control'; input.before(holder); holder.append(knob, input);
     if (input.type === 'range') { input.type = 'number'; input.classList.add('rotary-value'); }
-    const center = isGoodizer ? 40 : 24;
+    const center = isGoodizer ? 48 : inStomp ? 32 : 24;
     const sync = () => {
       const value = Number(input.value);
       const ratio = parameterRatio(value, min, max, logarithmic);

@@ -458,7 +458,7 @@ export const AGENT_TOOLS = [
         properties: {
           name: { type: 'string' },
           language: { type: 'string', enum: ['ja', 'zh', 'en'] },
-          preset: { type: 'string', enum: ['synthv-ai', 'hyperpop', 'clear-lead', 'ballad', 'rock', 'source'] },
+          preset: { type: 'string', enum: ['synthv-ai', 'hyperpop', 'yoasobi', 'clear-lead', 'ballad', 'guofeng', 'ethereal', 'whisper-asmr', 'rock', 'opera-drama', 'rnb-soul', 'jazz-citypop', 'hard-tune', 'source'] },
           motif: { type: 'string', description: '带歌词的紧凑旋律串，如 "E4:0.5|き F#4:0.5|み G4:1|の"' },
           lyrics: { type: 'string', description: '若无motif时按音节分配的歌词文本' },
           startBar: { type: 'integer' },
@@ -493,7 +493,7 @@ export const AGENT_TOOLS = [
         type: 'object',
         properties: {
           trackId: { type: 'string' },
-          preset: { type: 'string', enum: ['synthv-ai', 'hyperpop', 'clear-lead', 'ballad', 'rock', 'source'] },
+          preset: { type: 'string', enum: ['synthv-ai', 'hyperpop', 'yoasobi', 'clear-lead', 'ballad', 'guofeng', 'ethereal', 'whisper-asmr', 'rock', 'opera-drama', 'rnb-soul', 'jazz-citypop', 'hard-tune', 'source'] },
           autoScoop: { type: 'boolean' },
           vibratoDepth: { type: 'number' },
           breathiness: { type: 'number' },

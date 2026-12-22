@@ -257,6 +257,12 @@ function setupIPC(){
     await diffsinger.writeSettings(app.getPath('userData'),{voicebank:picked.filePaths[0]});
     return {path:picked.filePaths[0],probe:await diffsinger.probe(app.getPath('userData'))};
   });
+  handle('diffsinger:set-voicebank',async(payload)=>{
+    const target=String(payload?.path||'').trim();
+    if(!target)throw new Error('声库路径无效。');
+    await diffsinger.writeSettings(app.getPath('userData'),{voicebank:target});
+    return {path:target,probe:await diffsinger.probe(app.getPath('userData'))};
+  });
   handle('project:open-path',async(file)=>{
     const {isProjectPath}=await projectFilePromise;
     if(!isProjectPath(file))throw new Error('请选择 .teamo 或 .museline 工程。');
@@ -408,10 +414,12 @@ function setupIPC(){
       path.join(process.resourcesPath||'','voicebanks'),
       path.join(app.getPath('music'),'Kithara 声库'),
       path.join(home,'Documents','ChatGPT','music','installers','TETO-tandoku-100619'),
+      path.join(home,'Documents','ChatGPT','music','installers','Chiaki'),
       path.join(home,'Documents','ChatGPT','music','installers','opensource-voicebanks')
     ];
-    // 开发/本机仓库：开源声库与重音テト都在 installers 下
+    // 开发/本机仓库：开源声库、Chiaki 神经声库与重音テト都在 installers 下
     roots.push(path.join(__dirname,'..','..','installers','opensource-voicebanks'));
+    roots.push(path.join(__dirname,'..','..','installers','Chiaki'));
     roots.push(path.join(__dirname,'..','..','installers','TETO-tandoku-100619'));
     return [...new Set(roots)];
   };

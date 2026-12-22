@@ -51,13 +51,18 @@ async function walk(dir, depth, found) {
   if (found.length >= MAX_BANKS) return;
   let entries;
   try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; }
+  const hasDsConfig = entries.some((entry) => entry.isFile() && entry.name.toLowerCase() === 'dsconfig.yaml');
+  if (hasDsConfig) {
+    found.push({ name: path.basename(dir), path: dir, oto: path.join(dir, 'dsconfig.yaml'), aliases: 1000, engine: 'diffsinger' });
+    return;
+  }
   const hasOto = entries.some((entry) => entry.isFile() && entry.name.toLowerCase() === 'oto.ini');
   if (hasOto) {
     const otoPath = path.join(dir, 'oto.ini');
     const aliases = await countAliases(otoPath);
     // 作者目录里常有一个 0 字节的占位 oto.ini（真正的配置在下一层），计数为 0 的直接跳过。
     if (aliases > 0) {
-      found.push({ name: dir.split(path.sep).filter(Boolean).slice(-2).join(' / ') || path.basename(dir), path: dir, oto: otoPath, aliases });
+      found.push({ name: dir.split(path.sep).filter(Boolean).slice(-2).join(' / ') || path.basename(dir), path: dir, oto: otoPath, aliases, engine: 'utau' });
       return;
     }
   }
@@ -91,6 +96,7 @@ async function listVoicebanks(roots = []) {
         folder: path.basename(item.path),
         path: item.path,
         aliases: item.aliases,
+        engine: item.engine || 'utau',
         license: described.license,
         root
       });

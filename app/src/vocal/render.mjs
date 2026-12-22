@@ -209,12 +209,19 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
 
   if (settings.preset === 'clear-lead') shapeClearLead(output, sampleRate);
   else {
-    // 温和直流去除 + 防削波保护
+    // 温和直流去除 + 按调音风格张力做轻度临场感/柔和塑形 + 防削波保护
     const dc = 1 - Math.exp((-2 * Math.PI * 65) / sampleRate);
+    const tension = Math.max(-3.5, Math.min(4.5, Number(settings.tensionBoost) || 0));
+    const shelfAlpha = 1 - Math.exp((-2 * Math.PI * 2600) / sampleRate);
+    const airMix = tension >= 0 ? tension * 0.055 : tension * 0.075;
     let base = 0;
+    let low = 0;
     for (let i = 0; i < output.length; i++) {
       base += dc * (output[i] - base);
-      const s = output[i] - base;
+      const clean = output[i] - base;
+      low += shelfAlpha * (clean - low);
+      const high = clean - low;
+      const s = clean + high * airMix;
       output[i] = Math.abs(s) > 0.92 ? Math.tanh(s) : s;
     }
   }

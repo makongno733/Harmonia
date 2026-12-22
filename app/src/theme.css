@@ -7977,3 +7977,921 @@ input[type="range"]:not(.pro-fader):not(.fader):not(.send-oval):not(.cs-fader)::
 .track-row {
   transition: border-color 110ms ease, background 110ms ease, box-shadow 110ms ease;
 }
+
+
+/* ============================================================================
+   21. HARMONIA Flagship v2.1 — 歌姬舞台 · 殿堂级大旋钮逼真单块 · 全界面丝滑美学升级
+   ============================================================================ */
+
+/* ---------- 21A. 顶部走带迷你实时频谱 LCD & 丝滑微交互 ---------- */
+.transport-lcd {
+  gap: 8px;
+  padding: 3px 9px;
+  background: linear-gradient(180deg, #0b0e14 0%, #111620 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.t-mini-spec {
+  display: block;
+  width: 54px;
+  height: 16px;
+  border-radius: 2px;
+  background: rgba(6, 9, 14, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* 全面丝滑化主工作区细节：精致顶边高光与统一硬件深度 */
+.titlebar {
+  background: linear-gradient(180deg, #1b1f29 0%, #14171f 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.transport {
+  background: linear-gradient(180deg, #171b24 0%, #12151d 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.lower-tab-bar {
+  background: rgba(9, 11, 16, 0.72);
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+.ltab {
+  border-radius: 4px;
+  transition: background 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease, border-color 140ms ease, transform 80ms ease, box-shadow 140ms ease;
+}
+.ltab.active {
+  background: linear-gradient(180deg, rgba(245, 184, 75, 0.24) 0%, rgba(245, 184, 75, 0.11) 100%);
+  border-color: rgba(245, 184, 75, 0.65);
+  color: #ffe8a8;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 180, 0.32), 0 0 10px rgba(245, 184, 75, 0.16);
+}
+dialog::backdrop {
+  background: rgba(6, 8, 12, 0.68);
+  backdrop-filter: blur(5px);
+}
+dialog[open] {
+  animation: harmoniaModalIn 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes harmoniaModalIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---------- 21B. 殿堂级超逼真单块效果器 × 大尺寸实体金属旋钮 ---------- */
+.pedalboard-dialog {
+  width: min(1240px, 95vw);
+  max-width: 95vw;
+}
+.pedalboard-dialog .modal-body {
+  padding: 12px 16px 16px;
+}
+.pedal-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pedal-ab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid rgba(245, 184, 75, 0.48);
+  background: linear-gradient(180deg, #272219 0%, #17140e 100%);
+  color: #ffe399;
+  font: 700 10.5px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 235, 175, 0.2), 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 90ms ease, filter 120ms ease, border-color 140ms ease, background 140ms ease;
+}
+.pedal-ab-btn:hover { filter: brightness(1.12); transform: translateY(-0.5px); }
+.pedal-ab-btn:active { transform: translateY(1px); }
+.pedal-ab-btn i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #58e094;
+  box-shadow: 0 0 8px rgba(88, 224, 148, 0.85);
+}
+.pedal-ab-btn.dry {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, #212630 0%, #151922 100%);
+  color: #9ba8bd;
+}
+.pedal-ab-btn.dry i {
+  background: #677285;
+  box-shadow: none;
+}
+
+/* Soundgoodizer 巨型拉丝阳极金主旋钮升级 */
+.pedalboard-dialog .sg-giant-dial .knob.goodizer-knob svg {
+  width: 88px;
+  height: 88px;
+}
+.pedalboard-dialog .soundgoodizer-dock {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(255, 198, 72, 0.14) 0%, rgba(20, 16, 10, 0.94) 68%),
+    linear-gradient(180deg, #221c12 0%, #141009 100%);
+  border: 1px solid rgba(255, 206, 98, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 234, 170, 0.25), 0 8px 22px rgba(0, 0, 0, 0.52);
+}
+
+/* 逼真压铸金属单块踏板外壳（锤纹金属光泽 + 四角嵌入式螺丝 + 立体倒角 + 真实光影） */
+.pedalboard-dialog .pedal-board-deck {
+  padding: 12px 10px;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.04) 0%, transparent 55%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.015) 0 1px, transparent 1px 24px),
+    linear-gradient(180deg, #101319 0%, #090b0f 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.82);
+}
+.pedalboard-dialog .pedal.stomp-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 10px;
+  padding: 7px 8px 7px;
+  min-height: 274px;
+  height: auto;
+  gap: 5px;
+  background:
+    radial-gradient(140% 75% at 22% 6%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.04) 44%, transparent 66%),
+    repeating-radial-gradient(circle at 18% 28%, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+    linear-gradient(168deg, var(--stomp-light) 0%, var(--stomp-body) 42%, var(--stomp-dark) 100%);
+  border: 1.5px solid rgba(0, 0, 0, 0.72);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.44),
+    inset 2px 0 2px rgba(255, 255, 255, 0.2),
+    inset -2px -4px 4px rgba(0, 0, 0, 0.54),
+    0 12px 24px rgba(0, 0, 0, 0.68),
+    0 2px 4px rgba(0, 0, 0, 0.5);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 160ms ease;
+}
+.pedalboard-dialog .pedal.stomp-box:hover {
+  transform: translateY(-1.5px);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.5),
+    inset 2px 0 2px rgba(255, 255, 255, 0.24),
+    inset -2px -4px 4px rgba(0, 0, 0, 0.54),
+    0 15px 28px rgba(0, 0, 0, 0.76),
+    0 0 14px color-mix(in srgb, var(--stomp-accent) 22%, transparent);
+}
+.pedalboard-dialog .pedal.stomp-box.on {
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.5),
+    inset 2px 0 2px rgba(255, 255, 255, 0.22),
+    inset -2px -4px 4px rgba(0, 0, 0, 0.52),
+    0 14px 26px rgba(0, 0, 0, 0.72),
+    0 0 18px color-mix(in srgb, var(--stomp-accent) 28%, transparent);
+}
+.pedalboard-dialog .pedal.stomp-box:not(.on) {
+  filter: saturate(0.76) brightness(0.9);
+}
+
+/* 四角嵌入式金属十字螺丝 */
+.stomp-screw {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 32%, #e8eef7 0%, #8e98aa 55%, #373f4d 100%);
+  border: 0.7px solid rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.65), 0 1px 1px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 4;
+}
+.stomp-screw::after {
+  content: '';
+  position: absolute;
+  inset: 2px 0.8px;
+  background: rgba(15, 19, 26, 0.75);
+  transform: rotate(-32deg);
+}
+.stomp-screw.tl { top: 4px; left: 4px; }
+.stomp-screw.tr { top: 4px; right: 4px; }
+.stomp-screw.bl { bottom: 4px; left: 4px; }
+.stomp-screw.br { bottom: 4px; right: 4px; }
+
+/* 深凹拉丝铝旋钮控制舱 */
+.pedalboard-dialog .pedal.stomp-box .stomp-deck {
+  flex: 1 1 auto;
+  min-height: 152px;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 80% at 50% 0%, #232833 0%, #13161e 55%, #0c0e13 100%);
+  border: 1.5px solid #07090d;
+  border-radius: 6px;
+  padding: 6px 7px 8px;
+  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow:
+    inset 0 4px 12px rgba(0, 0, 0, 0.88),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 1.5px 0 rgba(255, 255, 255, 0.24);
+}
+.pedalboard-dialog .pedal.stomp-box .stomp-deck-top {
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* 红宝石玻璃质感 CHECK LED（开启时强烈白热内芯 + 红光漫射光晕） */
+.pedalboard-dialog .pedal.stomp-box .stomp-led-wrap {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #3a414e 0%, #101319 72%);
+  border: 1.5px solid #768196;
+  box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255, 255, 255, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #6a2f2f 0%, #2a1010 75%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  transition: background 120ms ease, box-shadow 160ms ease;
+}
+.pedalboard-dialog .pedal.stomp-box.on .pedal-led {
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ff8a80 28%, var(--stomp-led, #ff3224) 68%, #9c0d06 100%);
+  box-shadow:
+    0 0 6px 1px var(--stomp-led, #ff3224),
+    0 0 14px 3px rgba(255, 50, 36, 0.62),
+    inset 0 1px 1px #ffffff;
+}
+
+/* 大尺寸高质感旋钮网格（按旋钮数量自动匹配最大人体工学尺寸） */
+.pedalboard-dialog .pedal.stomp-box .pedal-knobs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 6px;
+  align-items: center;
+  justify-items: center;
+  align-content: center;
+  flex: 1;
+  padding: 2px 0;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knobs-n1 {
+  grid-template-columns: 1fr;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knobs-n2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knobs-n3 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 6px;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knobs-n3 > .pedal-knob:nth-child(3) {
+  grid-column: 1 / -1;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knobs-n4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 6px;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knobs-n5 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 2px;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knob > span {
+  font: 700 10px/1.1 var(--font-sans);
+  letter-spacing: 0.04em;
+  color: #dce4f2;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knob .knob.boss-knob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), filter 120ms ease;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knob .knob.boss-knob:hover {
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--stomp-accent) 42%, transparent));
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knob .knob.boss-knob.is-dragging {
+  transform: scale(1.09);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--stomp-accent) 68%, transparent));
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knob .knob.boss-knob .knob-value {
+  font: 700 9.5px/1.15 var(--font-mono);
+  color: #b7c4d9;
+  background: rgba(5, 7, 11, 0.72);
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 34px;
+  text-align: center;
+}
+.pedalboard-dialog .pedal.stomp-box[data-knobs="1"] .pedal-knob .knob.boss-knob svg { width: 66px; height: 66px; }
+.pedalboard-dialog .pedal.stomp-box[data-knobs="2"] .pedal-knob .knob.boss-knob svg { width: 58px; height: 58px; }
+.pedalboard-dialog .pedal.stomp-box[data-knobs="3"] .pedal-knob .knob.boss-knob svg { width: 52px; height: 52px; }
+.pedalboard-dialog .pedal.stomp-box[data-knobs="4"] .pedal-knob .knob.boss-knob svg { width: 48px; height: 48px; }
+.pedalboard-dialog .pedal.stomp-box[data-knobs="5"] .pedal-knob .knob.boss-knob svg { width: 44px; height: 44px; }
+.pedalboard-dialog .pedal.stomp-box .pedal-knob .knob.boss-knob .knob-arc {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-knob .knob.boss-knob .knob-arc-fill {
+  fill: none;
+  stroke: var(--stomp-accent);
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px var(--stomp-accent));
+}
+
+/* 逼真镀铬 1/4 英寸六角螺母接口与厚实橡胶脚踏 */
+.pedalboard-dialog .pedal.stomp-box .stomp-jack {
+  width: 7px;
+  height: 20px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #f4f8ff 0%, #99a5b8 42%, #596373 78%, #2e3440 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 5px rgba(0, 0, 0, 0.72);
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-switch.stomp-footswitch {
+  flex: 0 0 78px;
+  min-height: 78px;
+  height: 78px;
+  border-radius: 6px;
+  transition: transform 65ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 70ms ease;
+}
+.pedalboard-dialog .pedal.stomp-box .pedal-switch.stomp-footswitch:active {
+  transform: translateY(2.5px) scale(0.985);
+}
+
+/* ---------- 21C. 极简、高自动化、创新「歌姬舞台 (Vocal Studio)」 ---------- */
+.vocal-sv-clean {
+  gap: 5px;
+  padding: 7px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(95, 212, 255, 0.06) 0%, rgba(14, 18, 26, 0.85) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.vocal-sv-hero {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vocal-sv-avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.vocal-sv-avatar svg, .vs-hero-avatar svg, .vs-card-avatar svg, .vs-mini-av svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vocal-sv-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vocal-sv-sub {
+  font-size: 10px;
+  color: #93a1b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.singer-pro-drawer {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(8, 11, 16, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.singer-pro-drawer > summary {
+  font-size: 11px;
+  color: #8f9db3;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* 全新底部停靠「歌姬舞台」主布局 */
+.vocal-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 10px;
+  background:
+    radial-gradient(60% 100% at 12% 0%, color-mix(in srgb, var(--vs-accent, #5fd4ff) 11%, transparent) 0%, transparent 65%),
+    linear-gradient(180deg, #121620 0%, #0c0f16 100%);
+  color: #e6ecf7;
+  overflow: hidden;
+}
+.vs-empty-stage {
+  align-items: center;
+  justify-content: center;
+}
+.vs-empty-card {
+  max-width: 540px;
+  padding: 20px 24px;
+  border-radius: 12px;
+  text-align: center;
+  background: linear-gradient(180deg, #191f2c 0%, #11151f 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.vs-empty-card h3 { margin: 0; font-size: 15px; letter-spacing: 0.05em; color: #ffe7a8; }
+.vs-empty-card p { margin: 0; font-size: 12px; line-height: 1.55; color: #aebad0; }
+.vs-empty-avatars { display: flex; gap: 8px; }
+.vs-mini-av {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1.5px solid var(--vs-col, #5fd4ff);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+}
+.vs-empty-actions { display: flex; gap: 8px; margin-top: 4px; }
+
+.vs-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(12, 15, 22, 0.85) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  flex: none;
+}
+.vs-now-playing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.vs-hero-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1.5px solid var(--vs-accent, #5fd4ff);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--vs-accent, #5fd4ff) 32%, transparent);
+  flex: none;
+}
+.vs-hero-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vs-hero-row { display: flex; align-items: center; gap: 6px; }
+.vs-hero-row b { font-size: 13px; color: #f6f9ff; }
+.vs-hero-meta small { font-size: 10.5px; color: #9aa8bf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-pill {
+  padding: 2px 7px;
+  border-radius: 99px;
+  font: 700 9.5px/1.15 var(--font-sans);
+  background: rgba(255, 255, 255, 0.08);
+  color: #cdd8eb;
+}
+.vs-pill.style-pill {
+  background: color-mix(in srgb, var(--st-col, #5fd4ff) 20%, #10141d);
+  border: 1px solid color-mix(in srgb, var(--st-col, #5fd4ff) 55%, transparent);
+  color: var(--st-col, #5fd4ff);
+}
+.vs-top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: none; }
+.vs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: linear-gradient(180deg, #222836 0%, #161a24 100%);
+  color: #e2eaf7;
+  font: 600 11px/1 var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: transform 80ms ease, filter 120ms ease, border-color 120ms ease;
+}
+.vs-btn:hover { filter: brightness(1.1); border-color: rgba(245, 184, 75, 0.55); transform: translateY(-0.5px); }
+.vs-btn:active { transform: translateY(1px); }
+.vs-btn.compact { height: 25px; padding: 0 9px; }
+.vs-btn.primary {
+  background: linear-gradient(180deg, #246885 0%, #154359 100%);
+  border-color: rgba(95, 212, 255, 0.6);
+  color: #ecfbff;
+}
+.vs-btn.magic {
+  background: linear-gradient(180deg, #f3ba44 0%, #c68015 100%);
+  border-color: #ffe8a3;
+  color: #1a1002;
+  font-weight: 800;
+  box-shadow: 0 0 14px rgba(245, 184, 75, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.52);
+}
+.vs-btn.subtle { background: rgba(255, 255, 255, 0.045); color: #bac7dc; }
+
+.vs-workspace {
+  display: grid;
+  grid-template-columns: minmax(228px, 0.92fr) minmax(300px, 1.28fr) minmax(276px, 1.1fr);
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.vs-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #161b25 0%, #10141c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+.vs-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex: none;
+}
+.vs-col-head b { font-size: 11px; font-weight: 700; color: #dce5f5; letter-spacing: 0.03em; }
+.vs-col-head span { font-size: 10px; color: #8c9bb3; white-space: nowrap; }
+
+/* 左栏：歌姬画廊 */
+.vs-singer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding-right: 2px;
+}
+.vs-singer-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 7px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #1c2230 0%, #141822 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 100ms ease, background 120ms ease, box-shadow 140ms ease;
+}
+.vs-singer-card:hover {
+  border-color: color-mix(in srgb, var(--card-col, #5fd4ff) 55%, transparent);
+  transform: translateX(1.5px);
+}
+.vs-singer-card.active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--card-col, #5fd4ff) 20%, #171c27) 0%, #151a24 100%);
+  border-color: var(--card-col, #5fd4ff);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--card-col, #5fd4ff) 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.vs-card-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.vs-card-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.vs-card-name { display: flex; align-items: center; gap: 5px; }
+.vs-card-name b { font-size: 11.5px; color: #f2f6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-tag-local, .vs-tag-builtin {
+  font-style: normal;
+  font: 700 8.5px/1 var(--font-mono);
+  padding: 2px 4px;
+  border-radius: 3px;
+  flex: none;
+}
+.vs-tag-local { background: rgba(245, 184, 75, 0.2); color: #ffd97d; }
+.vs-tag-builtin { background: rgba(95, 212, 255, 0.18); color: #9ae9ff; }
+.vs-card-sub { font-size: 9.5px; color: #95a3ba; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-card-langs { display: flex; gap: 3px; flex-wrap: nowrap; }
+.vs-card-langs em {
+  font-style: normal;
+  font-size: 8.5px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #b8c5da;
+}
+.vs-audition-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 13, 19, 0.8);
+  color: var(--card-col, #5fd4ff);
+  font-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+  transition: transform 90ms ease, background 120ms ease;
+}
+.vs-audition-dot:hover { transform: scale(1.1); background: color-mix(in srgb, var(--card-col, #5fd4ff) 24%, #10141d); }
+.vs-audition-dot.playing { background: var(--card-col, #5fd4ff); color: #0b0e14; }
+.vs-import-bank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 25px;
+  border-radius: 6px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  color: #a9b7cd;
+  font: 600 10.5px/1 var(--font-sans);
+  cursor: pointer;
+  flex: none;
+}
+.vs-import-bank:hover { border-color: #f5b84b; color: #ffe6a3; }
+
+/* 中栏：14 款大师调音风格磁贴墙 */
+.vs-cats { display: flex; gap: 3px; flex-wrap: wrap; }
+.vs-cat-btn {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #121620;
+  color: #9ba9bf;
+  font: 600 9.5px/1 var(--font-sans);
+  cursor: pointer;
+}
+.vs-cat-btn.active {
+  background: rgba(245, 184, 75, 0.2);
+  border-color: rgba(245, 184, 75, 0.65);
+  color: #ffe49c;
+}
+.vs-style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding-right: 2px;
+  align-content: start;
+}
+.vs-style-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, #1b202d 0%, #121620 100%);
+  color: #e4ebf7;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 90ms ease, box-shadow 120ms ease;
+}
+.vs-style-tile:hover {
+  border-color: color-mix(in srgb, var(--tile-col, #5fd4ff) 60%, transparent);
+  transform: translateY(-1px);
+}
+.vs-style-tile.active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tile-col, #5fd4ff) 22%, #191e2a) 0%, #121620 100%);
+  border-color: var(--tile-col, #5fd4ff);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tile-col, #5fd4ff) 28%, transparent);
+}
+.vs-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 4px;
+}
+.vs-tile-top b { font-size: 11px; color: #f1f5fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-tile-top span {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--tile-col, #9ae8ff);
+  white-space: nowrap;
+}
+.vs-style-tile svg.vs-style-curve {
+  width: 100%;
+  height: 22px;
+  flex: none;
+  display: block;
+  border-radius: 4px;
+  background: rgba(6, 8, 13, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* 右栏：声线情绪 XY 调音盘 + 智能歌词胶囊带 */
+.vs-express-col { gap: 8px; }
+.vs-mood-box { display: flex; flex-direction: column; gap: 5px; flex: none; }
+.vs-xy-pad {
+  position: relative;
+  height: 92px;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 82% 85%, rgba(255, 128, 72, 0.18) 0%, transparent 52%),
+    radial-gradient(circle at 18% 15%, rgba(197, 155, 255, 0.18) 0%, transparent 52%),
+    radial-gradient(circle at 18% 85%, rgba(95, 212, 255, 0.14) 0%, transparent 50%),
+    linear-gradient(180deg, #0b0e15 0%, #101520 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.8);
+  cursor: crosshair;
+  user-select: none;
+  touch-action: none;
+  overflow: hidden;
+}
+.vs-xy-pad:hover { border-color: rgba(245, 184, 75, 0.55); }
+.xy-lbl {
+  position: absolute;
+  font-size: 9px;
+  font-weight: 600;
+  color: rgba(205, 218, 238, 0.52);
+  pointer-events: none;
+}
+.xy-tl { top: 5px; left: 7px; }
+.xy-tr { top: 5px; right: 7px; }
+.xy-bl { bottom: 5px; left: 7px; }
+.xy-br { bottom: 5px; right: 7px; }
+.xy-cross-h, .xy-cross-v {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(245, 184, 75, 0.22);
+}
+.xy-cross-h { left: 0; right: 0; height: 1px; }
+.xy-cross-v { top: 0; bottom: 0; width: 1px; }
+.xy-puck {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff8dc 0%, #f5b84b 58%, #9e630d 100%);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 14px rgba(245, 184, 75, 0.85), 0 2px 6px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  transition: transform 80ms ease;
+}
+.vs-xy-pad.dragging .xy-puck { transform: scale(1.18); }
+
+.vs-auto-switches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.vs-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #121620;
+  color: #9ba9bf;
+  font: 600 10px/1 var(--font-sans);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.vs-switch-pill.compact { width: 100%; justify-content: flex-start; height: 24px; }
+.vs-switch-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #535f73;
+  flex: none;
+}
+.vs-switch-pill.on {
+  background: rgba(95, 212, 255, 0.15);
+  border-color: rgba(95, 212, 255, 0.55);
+  color: #d8f6ff;
+}
+.vs-switch-pill.on i {
+  background: #5fd4ff;
+  box-shadow: 0 0 7px rgba(95, 212, 255, 0.9);
+}
+.vs-xy-nums {
+  margin-left: auto;
+  font: 600 9.5px/1 var(--font-mono);
+  color: #9ba9bf;
+}
+
+.vs-lyrics-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+}
+.vs-lyric-input-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.vs-smart-input {
+  flex: 1;
+  min-width: 0;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 5px;
+  background: #0b0e15;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #eef4ff;
+  font-size: 11px;
+}
+.vs-smart-input:focus { outline: none; border-color: #5fd4ff; }
+.vs-capsule-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-content: flex-start;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 5px;
+  border-radius: 6px;
+  background: #0a0d14;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vs-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 7px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: linear-gradient(180deg, #1d2331 0%, #141924 100%);
+  color: #e6eefc;
+  cursor: pointer;
+  transition: transform 80ms ease, border-color 110ms ease;
+}
+.vs-capsule:hover { border-color: #5fd4ff; transform: translateY(-0.5px); }
+.vs-capsule.selected {
+  background: rgba(245, 184, 75, 0.22);
+  border-color: #f5b84b;
+  color: #ffe8a8;
+}
+.vs-capsule.is-breath {
+  border-style: dashed;
+  border-color: rgba(197, 155, 255, 0.55);
+  color: #d6bfff;
+}
+.vs-capsule small { font: 700 8.5px/1 var(--font-mono); color: #8c9bb3; }
+.vs-capsule b { font-size: 11px; font-weight: 700; }
+.vs-capsule-inline-edit {
+  width: 58px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 99px;
+  border: 1px solid #f5b84b;
+  background: #0d1018;
+  color: #ffe8a8;
+  font-size: 11px;
+}
+.vs-capsule-empty {
+  width: 100%;
+  text-align: center;
+  padding: 12px 6px;
+  font-size: 11px;
+  color: #7c8aa3;
+}

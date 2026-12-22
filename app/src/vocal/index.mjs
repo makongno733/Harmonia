@@ -176,7 +176,7 @@ export async function buildVocalSegments({ project, voicebank, cache, decodeCont
   // 先把所有片段列出来，方便报告进度与总量
   const jobs = [];
   for (const track of project.tracks) {
-    if (track.kind !== 'vocal' || track.vocal?.engine === 'diffsinger') continue;
+    if (track.kind !== 'vocal' || track.vocal?.engine === 'diffsinger' || track.vocal?.engine === 'builtin') continue;
     renderedTracks.add(track.id);
     for (const clip of track.clips) {
       const pattern = track.patterns.find((item) => item.id === clip.patternId);

@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('museline',{
   diffProbe:()=>ipcRenderer.invoke('diffsinger:probe'),
   diffRender:payload=>ipcRenderer.invoke('diffsinger:render',payload),
   diffChooseVoicebank:()=>ipcRenderer.invoke('diffsinger:choose-voicebank'),
+  diffSetVoicebank:bankPath=>ipcRenderer.invoke('diffsinger:set-voicebank',{path:bankPath}),
   onOpenPath:callback=>{const listener=(_e,file)=>callback(file);ipcRenderer.on('open-path',listener);return()=>ipcRenderer.removeListener('open-path',listener);},
   resetPath:()=>ipcRenderer.invoke('project:reset-path'),
   autosave:data=>ipcRenderer.invoke('project:autosave',data),

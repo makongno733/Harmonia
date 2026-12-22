@@ -25,7 +25,16 @@ app.whenReady().then(async () => {
   const stub = (ch, val) => ipcMain.handle(ch, async () => (typeof val === 'function' ? val() : val));
   stub('ai:settings', () => ({ baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', hasKey: false, maskedKey: '', secureStorageAvailable: true }));
   stub('font:list', () => []);
-  stub('voicebank:library', () => ({ dir: '', banks: [], total: 0 }));
+  const { listVoicebanks } = require('../electron/voicebank-library.cjs');
+  const localVbRoots = [
+    path.resolve(__dirname, '..', '..', 'installers', 'TETO-tandoku-100619'),
+    path.resolve(__dirname, '..', '..', 'installers', 'Chiaki'),
+    path.resolve(__dirname, '..', '..', 'installers', 'opensource-voicebanks')
+  ];
+  stub('voicebank:library', async () => {
+    const banks = await listVoicebanks(localVbRoots).catch(() => []);
+    return { ok: true, dir: '', banks, total: banks.length };
+  });
   stub('diffsinger:probe', () => ({ available: false, reason: 'headless-qa-stub' }));
   stub('project:recovery', () => null);
   stub('project:recent', () => []);
@@ -82,6 +91,11 @@ app.whenReady().then(async () => {
     if (smpTab) smpTab.click();
     const afterSampler = document.querySelector('.titlebar')?.__sentinel === 'ALIVE_ZERO_REBUILD';
 
+    const vocalTab = document.querySelector('[data-lower-tab="vocal"]');
+    if (vocalTab) vocalTab.click();
+    const afterVocal = document.querySelector('.titlebar')?.__sentinel === 'ALIVE_ZERO_REBUILD';
+    const vocalNativeInputs = document.querySelectorAll('#lower-dock-host input[type="range"], #lower-dock-host input[type="checkbox"]').length;
+
     const melTab = document.querySelector('[data-lower-tab="melodyne"]');
     if (melTab) melTab.click();
     const afterMel = document.querySelector('.titlebar')?.__sentinel === 'ALIVE_ZERO_REBUILD';
@@ -101,7 +115,7 @@ app.whenReady().then(async () => {
     const slotClip = slot ? slot.scrollHeight > slot.clientHeight + 4 : true;
     const hOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 2;
 
-    return { afterMute, afterRack, afterSampler, afterMel, afterPiano, rackSteps, rackGainStrips, rackDraggableRows, draggableTrackRows, interactiveEnergyBars, hasDecoText, melNativeInputs, sbClip, slotClip, hOverflow };
+    return { afterMute, afterRack, afterSampler, afterVocal, afterMel, afterPiano, rackSteps, rackGainStrips, rackDraggableRows, draggableTrackRows, interactiveEnergyBars, hasDecoText, vocalNativeInputs, melNativeInputs, sbClip, slotClip, hOverflow };
   })()`);
   console.log('AUDIT_ZERO_REBUILD:', JSON.stringify(zeroRebuild));
 
@@ -140,6 +154,21 @@ app.whenReady().then(async () => {
   })()`);
   await capture(win, '02-melodyne-vocal-studio.png');
 
+  // Shot 2B: 全新「歌姬舞台 (Vocal Studio)」— 多歌姬画廊 + 14 款调音风格 + 情绪 XY 盘 + 智能填词
+  await win.webContents.executeJavaScript(`(() => {
+    document.querySelector('[data-lower-tab="vocal"]')?.click();
+  })()`);
+  await wait(420);
+  const vocalStudioStats = await win.webContents.executeJavaScript(`(() => {
+    const singers = document.querySelectorAll('.vs-singer-card').length;
+    const styles = document.querySelectorAll('.vs-style-tile').length;
+    const hasXyPad = Boolean(document.getElementById('vs-xy-pad'));
+    const nativeInputs = document.querySelectorAll('.vocal-studio input[type="range"], .vocal-studio input[type="checkbox"], .vocal-sv-clean input[type="checkbox"]').length;
+    return { singers, styles, hasXyPad, nativeInputs };
+  })()`);
+  console.log('AUDIT_VOCAL_STUDIO:', JSON.stringify(vocalStudioStats));
+  await capture(win, '08-vocal-studio-stage.png');
+
   // Shot 3: 底部对接 FL Studio Channel Rack 16 步步进音序器 + Super Music Agent 2.0 面板
   await win.webContents.executeJavaScript(`(() => {
     const drumRow = [...document.querySelectorAll('.track-row')].find(r => r.dataset.family === 'drums');
@@ -169,11 +198,18 @@ app.whenReady().then(async () => {
     const r = sgDial?.getBoundingClientRect();
     const firstBox = boxes[0]?.getBoundingClientRect();
     const firstFoot = boxes[0]?.querySelector('.stomp-footswitch')?.getBoundingClientRect();
+    const knobRects = [...document.querySelectorAll('.pedal.stomp-box .boss-knob svg')].map((el) => Math.round(el.getBoundingClientRect().width));
+    const minKnobW = knobRects.length ? Math.min(...knobRects) : 0;
+    const maxKnobW = knobRects.length ? Math.max(...knobRects) : 0;
+    const hasAbBypass = Boolean(document.getElementById('pedal-bypass-all'));
     return {
       stompCount: boxes.length,
       sgDialW: Math.round(r?.width || 0),
       boxH: Math.round(firstBox?.height || 0),
-      footH: Math.round(firstFoot?.height || 0)
+      footH: Math.round(firstFoot?.height || 0),
+      minKnobW,
+      maxKnobW,
+      hasAbBypass
     };
   })()`);
   console.log('AUDIT_PEDALS:', JSON.stringify(pedalStats));

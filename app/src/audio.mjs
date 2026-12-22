@@ -1,5 +1,6 @@
 import { PCM_SAMPLE_RATES } from './audio-rates.mjs';
 import { buildDiffSingerSegments } from './vocal/diffsinger.mjs';
+import { buildBuiltinVocalSegments } from './vocal/builtin-singers.mjs';
 import { spawnSynthVoice } from './synth.mjs';
 import { eventsForProject, clamp, programForTrack, bankForTrack } from './model.mjs';
 import { scheduleNote } from './sf2/player.mjs';
@@ -389,29 +390,37 @@ export class AudioEngine {
     return this.audioInfo;
   }
 
-  /** 渲染／取回歌声段落。声库缺失时返回 {missing:'no-voicebank'}，不产生假音频。 */
+  /** 渲染／取回歌声段落。支持 UTAU 声库、DiffSinger 神经歌姬与内置原创歌姬并存。 */
   async prepareVocals(project, { onProgress = null, shouldCancel = null } = {}) {
     const hasDiff = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine === 'diffsinger');
-    if (!this.voicebank && !hasDiff) {
+    const hasBuiltin = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine === 'builtin');
+    const hasUtau = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine !== 'diffsinger' && track.vocal?.engine !== 'builtin');
+    if (!this.voicebank && !hasDiff && !hasBuiltin) {
       this.vocalSegments = [];
       this.vocalInfo = { state: 'none', details: [] };
       return this.vocalInfo;
     }
     const context = this.getVocalDecodeContext();
-    const result = await buildVocalSegments({
-      project, voicebank: this.voicebank, cache: this.vocalCache, decodeContext: context, onProgress, shouldCancel
-    });
+    const result = hasUtau && this.voicebank
+      ? await buildVocalSegments({
+        project, voicebank: this.voicebank, cache: this.vocalCache, decodeContext: context, onProgress, shouldCancel
+      })
+      : { segments: [], misses: [], missing: hasUtau ? 'no-voicebank' : null, rendered: 0, cached: 0, cancelled: false };
     if (result.cancelled || shouldCancel?.()) return { state: 'cancelled', cancelled: true };
+    const builtin = hasBuiltin
+      ? await buildBuiltinVocalSegments({ project, decodeContext: context, onProgress, shouldCancel })
+      : { segments: [], misses: [], cancelled: false, rendered: 0 };
+    if (builtin.cancelled || shouldCancel?.()) return { state: 'cancelled', cancelled: true };
     const diff = hasDiff
       ? await buildDiffSingerSegments(project, globalThis.museline?.diffRender, context, { onProgress, shouldCancel })
       : { segments: [], misses: [] };
     if (diff.cancelled || shouldCancel?.()) return { state: 'cancelled', cancelled: true };
-    this.vocalSegments = [...result.segments, ...diff.segments];
-    const details = [...result.misses, ...diff.misses];
+    this.vocalSegments = [...result.segments, ...builtin.segments, ...diff.segments];
+    const details = [...result.misses, ...builtin.misses, ...diff.misses];
     this.vocalInfo = {
       state: this.vocalSegments.length ? 'ready' : result.missing || 'ready',
       segments: this.vocalSegments.length, misses: details.length, details,
-      rendered: result.rendered, cached: result.cached, cacheSize: this.vocalCache.size, cancelled: false
+      rendered: (result.rendered || 0) + (builtin.rendered || 0), cached: result.cached || 0, cacheSize: this.vocalCache.size, cancelled: false
     };
     return this.vocalInfo;
   }
