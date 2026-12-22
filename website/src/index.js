@@ -1,7 +1,7 @@
 // HARMONIA · 和律 官方下载站 Cloudflare Worker
 // 提供高速静态官网托管、/download/* 官方直链分发与 /api/release 版本元数据接口。
 
-const RELEASE_VERSION = '2.0.0';
+const RELEASE_VERSION = '2.1.0';
 const GITHUB_REPO = 'makongno733/Harmonia';
 const RELEASE_BASE = `https://github.com/${GITHUB_REPO}/releases/download/v${RELEASE_VERSION}`;
 

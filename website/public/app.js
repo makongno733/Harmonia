@@ -1,11 +1,16 @@
-// HARMONIA · 和律 v2.0.0 — Minimalist Studio Workstation Interactions
-// Auto-OS binary targeting, 64-band RTA analyzer with peak-hold, 7-view workstation switcher & lightbox.
+// HARMONIA · 和律 v2.1.0 — Minimalist Studio Workstation Interactions
+// Auto-OS binary targeting, 64-band RTA analyzer with peak-hold, 8-view workstation switcher & lightbox.
 
 const SCREENS = [
   {
+    src: '/assets/screens/08-vocal-studio-stage.png',
+    title: 'VOCAL STUDIO · 全新极简高自动化歌姬舞台与 14 款大师调音风格',
+    desc: '多歌姬全明星画廊（兼容本机重音 Teto、AI 神经歌姬、多语开源声库 + 4 位开箱即唱原创歌姬），内置 14 款实时轮廓图大师调音风格、2D 声线情绪 XY 调音盘、智能免空格分词填词与一键智能和声。'
+  },
+  {
     src: '/assets/screens/01-pro-console-workspace.png',
     title: 'PRO CONSOLE · 6 槽 Insert FX 混音台与像素乐器音轨',
-    desc: '左侧每条音轨内置原创像素乐器插画与实时动态能量条（可横拉调增益、上下拖排位）；底部 6 槽可拖拽 Insert FX、Master LUFS 响度计与节拍伴舞引擎同屏协同。'
+    desc: '左侧每条音轨内置原创像素乐器插画与实时动态能量条（可横拉调增益、上下拖排位）；底部 6 槽可拖拽 Insert FX、Master LUFS 响度计与顶部迷你实时频谱 LCD 同屏协同。'
   },
   {
     src: '/assets/screens/02-pitch-vocal-studio.png',
@@ -19,8 +24,8 @@ const SCREENS = [
   },
   {
     src: '/assets/screens/04-stompbox-fft-eq-rack.png',
-    title: '原创像素压铸单块 × 8 段实时 FFT 均衡 × SG-1 激励器',
-    desc: '9 款原创工业美学手绘像素单块（可踩脚踏开关、真实信号串联拖拽），配备 60fps 实时 FFT 参量均衡器与四档一键音色饱和激励模块。'
+    title: '压铸大旋钮实体单块 × 8 段实时 FFT 均衡 × SG-1 激励器',
+    desc: '9 款原创压铸金属单块配备 44–66px 超大拉丝铝旋钮、11 刻度发光环、四角螺钉与一键 A/B 干湿直通对比，集成 60fps 实时 FFT 参量均衡与 88px 阳极金动态激励主旋钮。'
   },
   {
     src: '/assets/screens/05-instrument-rack-keyboard.png',
@@ -61,7 +66,7 @@ function initPlatformTargeting() {
     if (meta) meta.textContent = 'DETECTED: WINDOWS X64';
     if (pBtn) pBtn.href = '/download/windows';
     if (pTitle) pTitle.textContent = '下载 Windows x64 安装版';
-    if (pMeta) pMeta.textContent = 'v2.0.0 · 247 MB';
+    if (pMeta) pMeta.textContent = 'v2.1.0 · 247 MB';
     if (sBtn) sBtn.href = '/download/macos';
     if (sTitle) sTitle.textContent = 'macOS (.dmg)';
     if (sMeta) sMeta.textContent = '281 MB';
@@ -70,7 +75,7 @@ function initPlatformTargeting() {
     if (meta) meta.textContent = 'DETECTED: MACOS APPLE SILICON';
     if (pBtn) pBtn.href = '/download/macos';
     if (pTitle) pTitle.textContent = '下载 macOS (.dmg)';
-    if (pMeta) pMeta.textContent = 'v2.0.0 · 281 MB';
+    if (pMeta) pMeta.textContent = 'v2.1.0 · 281 MB';
     if (sBtn) sBtn.href = '/download/windows';
     if (sTitle) sTitle.textContent = 'Windows x64 安装版';
     if (sMeta) sMeta.textContent = '247 MB';

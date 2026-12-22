@@ -1,14 +1,14 @@
-# HARMONIA · 和律 `v2.0.0`
+# HARMONIA · 和律 `v2.1.0`
 
-> **官方下载站**：**https://harmonia.kongnoma279.com** ｜ **GitHub Releases**：[v2.0.0（macOS + Windows）](https://github.com/makongno733/Harmonia/releases/tag/v2.0.0)
+> **官方下载站**：**https://harmonia.kongnoma279.com** ｜ **GitHub Releases**：[v2.1.0（macOS + Windows）](https://github.com/makongno733/Harmonia/releases/tag/v2.1.0)
 >
 > **An AI-native, pixel-art digital audio workstation.**
 >
-> **HARMONIA · 和律 `v2.0.0`** 是一款独立开源、跨平台的桌面数字音乐工作站（支持 macOS Apple Silicon 与 Windows x64），将硬核多轨音频工程能力与原创像素硬件美学融为一体：集成 **Super Music Agent 2.0（36 项全栈 DAW 工具 + 乐谱读取 + 离线 PCM 混音听诊 + SSE 流式输出 + 双向实时 MCP 桥接）**、**16 步步进音序器（可拖拽排序 / 横拉增益）**、**Pro Sampler & EDM Glitch 采样剪裁切片机**、**Pro Console 6 槽可拖动 Insert FX 调音台（含 Sticky Master LUFS / 立体声相位表）**、**多 Take 分层录音**、**底部停靠式 Pitch Studio 音高精修工作台**、**9 款原创压铸像素单块 + 8 段 60fps 实时 FFT 参量均衡 + SG-1 多段激励器**、**像素名片音源机架（含复古铜管合成内核与 2 八度试听琴键）**、**标准 `.ustx` 开源歌声工程双向互导**，以及 **13 位随节拍律动的像素舞台角色**。
+> **HARMONIA · 和律 `v2.1.0`** 是一款独立开源、跨平台的桌面数字音乐工作站（支持 macOS Apple Silicon 与 Windows x64），将硬核多轨音频工程能力与原创像素硬件美学融为一体：集成 **全新「歌姬舞台 (Vocal Studio)」（多歌姬画廊 + 4 位内置即唱原创歌姬 + 14 款大师调音风格 + 2D 情绪 XY 调音盘 + 智能分词填词与一键和声）**、**Super Music Agent 2.0（36 项全栈 DAW 工具 + 乐谱读取 + 离线 PCM 混音听诊 + SSE 流式输出 + 双向实时 MCP 桥接）**、**16 步步进音序器（可拖拽排序 / 横拉增益）**、**Pro Sampler & EDM Glitch 采样剪裁切片机**、**Pro Console 6 槽可拖动 Insert FX 调音台（含 Sticky Master LUFS / 立体声相位表）**、**多 Take 分层录音**、**底部停靠式 Pitch Studio 音高精修工作台**、**9 款原创压铸大旋钮实体单块（44–66px 拉丝金属旋钮 + A/B 干湿直通）+ 8 段 60fps 实时 FFT 参量均衡 + SG-1 多段激励器**、**像素名片音源机架（含复古铜管合成内核与 2 八度试听琴键）**、**标准 `.ustx` 开源歌声工程双向互导**，以及 **13 位随节拍律动的像素舞台角色**。
 
 ---
 
-## `v2.0.0` 实机界面预览
+## `v2.1.0` 实机界面预览
 
 ### 1. Pro Console 专业调音台：6 槽可见 Insert FX 机架 + Sticky Master LUFS / 立体声相位表 + RPG 轨槽
 ![专业调音台与主工作台](website/public/assets/screens/01-pro-console-workspace.png)
@@ -77,7 +77,7 @@ npm start
 
 ```bash
 cd app
-npm test                    # 256 项核心单元测试（含离线导出完整性、Pro Sampler、Agent 2.0、乐理 2.0、音高精修、USTX、Master LUFS）
+npm test                    # 264 项核心单元测试（含歌姬舞台 14 风格/内置歌姬、离线导出完整性、Pro Sampler、Agent 2.0、乐理 2.0、音高精修、USTX、Master LUFS）
 npm run mcp                 # 启动内置零依赖 MCP Server v2.1.0（自动对接正在运行的 Harmonia 实时桥接）
 npm run check:bg-export     # 真实 Electron 后台离线渲染与编码验收
 npm run check:pedals        # 效果器链真实 DSP 音频渲染验证
