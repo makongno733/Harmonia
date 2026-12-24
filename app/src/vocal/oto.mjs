@@ -123,12 +123,19 @@ import { phonemize } from './phonemes.mjs';
 // 直接按字面找会对不上。这里把别名规范化后再比一次：去掉开头的「- / ＊ / · / $」与多余空格，
 // 并把空格后面的最后一段也当成可匹配的别名（`a あ` → `あ`）。
 const ALIAS_PREFIX = /^[\s\-–—＊*·・$~]+/;
+const PITCH_SUFFIX = /(?:[_\-]?[A-G][#b]?\d|\+)$/i;
 function normalizeAliasText(alias) {
   return String(alias ?? '').replace(ALIAS_PREFIX, '').replace(/\s+/g, ' ').trim();
+}
+function stripPitchSuffix(text) {
+  return String(text ?? '').replace(PITCH_SUFFIX, '').trim();
 }
 function aliasTail(alias) {
   const parts = normalizeAliasText(alias).split(' ');
   return parts[parts.length - 1] || '';
+}
+function aliasTailClean(alias) {
+  return stripPitchSuffix(aliasTail(alias));
 }
 
 /** 检测声库类型：连续音 (vcv)、CVVC (cvvc) 或单音/单独音 (cv)。 */
@@ -147,6 +154,34 @@ export function detectVoicebankType(entries) {
   return 'cv';
 }
 
+const OTO_INDEX_CACHE = new WeakMap();
+function getOtoIndex(entries) {
+  let idx = OTO_INDEX_CACHE.get(entries);
+  if (idx && idx.len === entries.length) return idx;
+  const byAlias = new Map();
+  const byNorm = new Map();
+  const byTail = new Map();
+  const byTailClean = new Map();
+  const byFirst = new Map();
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    const alias = entry.alias;
+    if (!byAlias.has(alias)) byAlias.set(alias, entry);
+    const norm = normalizeAliasText(alias);
+    if (norm && !byNorm.has(norm)) byNorm.set(norm, entry);
+    const parts = norm.split(' ');
+    const tail = parts[parts.length - 1] || '';
+    if (tail && !byTail.has(tail)) byTail.set(tail, entry);
+    const clean = stripPitchSuffix(tail);
+    if (clean && !byTailClean.has(clean)) byTailClean.set(clean, entry);
+    const firstChar = alias[0];
+    if (firstChar && !byFirst.has(firstChar)) byFirst.set(firstChar, entry);
+  }
+  idx = { len: entries.length, byAlias, byNorm, byTail, byTailClean, byFirst };
+  OTO_INDEX_CACHE.set(entries, idx);
+  return idx;
+}
+
 export function resolveAlias(lyric, entries, language = 'ja', options = null) {
   const text = String(lyric ?? '').trim();
   if (!text || !entries.length) return null;
@@ -158,10 +193,7 @@ export function resolveAlias(lyric, entries, language = 'ja', options = null) {
 
   const candidates = [text, kana, ...phonemize(text, language)].filter(Boolean);
   const uniqueCandidates = [...new Set(candidates)];
-  const byAlias = new Map();
-  for (const entry of entries) {
-    if (!byAlias.has(entry.alias)) byAlias.set(entry.alias, entry);
-  }
+  const { byAlias, byNorm, byTail, byTailClean, byFirst } = getOtoIndex(entries);
 
   // 1) OpenUtau VCV 连续音 + prefix.map 前后缀精确命中（如 `a か_C4`, `- あ_C4`）
   if (prevVowel) {
@@ -200,14 +232,18 @@ export function resolveAlias(lyric, entries, language = 'ja', options = null) {
 
   // 4) 规范化后的完全匹配：`- あ` 能被 `あ` 命中
   for (const c of uniqueCandidates) {
-    const normalized = entries.find((entry) => normalizeAliasText(entry.alias) === c);
+    const normalized = byNorm.get(c);
     if (normalized) return normalized;
   }
 
-  // 5) 空格分段的最后一段：CVVC/VCV 里的 `a あ`、`- あ` 都能命中
+  // 5) 空格分段的最后一段：CVVC/VCV 里的 `a あ`、`- あ`、`- chang_A4` 都能命中
   for (const c of uniqueCandidates) {
-    const tail = entries.find((entry) => aliasTail(entry.alias) === c);
+    const tail = byTail.get(c);
     if (tail) return tail;
+  }
+  for (const c of uniqueCandidates) {
+    const tailClean = byTailClean.get(c);
+    if (tailClean) return tailClean;
   }
 
   // 6) 前缀 / 首字符回退
@@ -218,7 +254,7 @@ export function resolveAlias(lyric, entries, language = 'ja', options = null) {
     if (startsWithEntry) return startsWithEntry;
   }
   const first = [...(kana || text)][0];
-  return entries.find((entry) => entry.alias[0] === first) || null;
+  return byFirst.get(first) || null;
 }
 
 /** 声库内容指纹：用文件名、大小与 oto 内容摘要，判断缓存是否失效。 */

@@ -252,6 +252,27 @@ export function mountVocalStudio({
     return t?.patterns?.find((p) => p.id === state.patternId) || t?.patterns?.[0] || pattern;
   };
 
+  const inferTrackLanguage = (t, fallbackLang = 'ja') => {
+    let hanzi = 0; let kana = 0; let hangul = 0; let cyrillic = 0; let latin = 0;
+    for (const pat of t?.patterns || []) {
+      for (const n of pat?.notes || []) {
+        const ly = String(n?.lyric || '').trim();
+        if (!ly || /^(息|br|breath|-|R)$/i.test(ly)) continue;
+        if (/[\u3400-\u9fff]/.test(ly)) hanzi += 1;
+        if (/[\u3040-\u30ff]/.test(ly)) kana += 1;
+        if (/[\uac00-\ud7af]/.test(ly)) hangul += 1;
+        if (/[\u0400-\u04ff]/.test(ly)) cyrillic += 1;
+        if (/[A-Za-z]/.test(ly)) latin += 1;
+      }
+    }
+    if (kana > 0 && kana >= hanzi) return 'ja';
+    if (hanzi > 0) return 'zh';
+    if (hangul > 0) return 'ko';
+    if (cyrillic > 0) return 'ru';
+    if (latin > 0) return t?.vocal?.language || fallbackLang || 'en';
+    return t?.vocal?.language || fallbackLang || 'ja';
+  };
+
   const resolveActiveSinger = (t, roster) => {
     const engine = t?.vocal?.engine || 'utau';
     if (engine === 'vocaloid') {
@@ -264,7 +285,7 @@ export function mountVocalStudio({
       };
     }
     if (engine === 'builtin') {
-      const s = getBuiltinSinger(t?.vocal?.singerId || 'harmonia-sora');
+      const s = getBuiltinSinger(t?.vocal?.singerId || t?.vocal?.builtinSinger || 'harmonia-sora');
       return roster.find((item) => item.id === s.id) || { ...s, isLocal: false };
     }
     if (engine === 'diffsinger') {
@@ -272,11 +293,12 @@ export function mountVocalStudio({
         id: 'local:diffsinger', name: 'AI 神经歌姬', engine: 'diffsinger', voiceType: 'DiffSinger AI', langs: ['AI'], accent: '#68b5ff'
       };
     }
-    const curPath = state.voicebank?.path || '';
+    const curPath = t?.vocal?.voicebankPath || state.voicebank?.path || '';
     if (curPath) {
       const match = roster.find((item) => item.isLocal && item.path === curPath);
       if (match) return match;
-      const cleanName = /teto|テト|重音/i.test(state.voicebank.name || curPath) ? '重音 Teto' : (state.voicebank.name || '本地歌姬');
+      const rawName = t?.vocal?.singerName || state.voicebank?.name || curPath;
+      const cleanName = /teto|テト|重音/i.test(rawName) ? '重音 Teto' : (rawName || '本地歌姬');
       return { id: curPath, name: cleanName, engine: 'utau', voiceType: '已加载歌姬', langs: ['跨语种'], accent: '#ff5e7d', isLocal: true };
     }
     // 尚未加载外部声库时默认高亮首个可用歌姬（优先 Teto 或 Sora）
@@ -434,9 +456,10 @@ export function mountVocalStudio({
   const selectSinger = async (singer) => {
     const t = getTrack();
     if (!t || t.kind !== 'vocal') return;
+    const preservedLang = inferTrackLanguage(t, singer.language || t.vocal?.language || 'ja');
     if (singer.engine === 'vocaloid') {
       mutate(`切换 VOCALOID 歌姬：${singer.name}`, () => {
-        t.vocal = {
+        const nextVocal = {
           ...(t.vocal || {}),
           engine: 'vocaloid',
           singerId: singer.id,
@@ -444,20 +467,26 @@ export function mountVocalStudio({
           fileStem: singer.fileStem,
           singerName: singer.name,
           langID: singer.langID ?? 4,
-          language: singer.language || 'zh',
+          language: preservedLang,
           style: t.vocal?.style?.preset ? t.vocal.style : presetStyleFor('ballad')
         };
+        delete nextVocal.voicebankPath;
+        t.vocal = nextVocal;
       });
       toast(`已切换至本机 VOCALOID 声库：${singer.name}（支持一键发送 VOCALOID6 渲染并自动回轨）`);
     } else if (singer.engine === 'builtin') {
       mutate(`切换歌姬：${singer.name}`, () => {
-        t.vocal = {
+        const nextVocal = {
           ...(t.vocal || {}),
           engine: 'builtin',
           singerId: singer.id,
-          language: singer.language || t.vocal?.language || 'ja',
+          builtinSinger: singer.id,
+          singerName: singer.name,
+          language: preservedLang,
           style: t.vocal?.style?.preset ? t.vocal.style : presetStyleFor(singer.defaultPreset || 'synthv-ai')
         };
+        delete nextVocal.voicebankPath;
+        t.vocal = nextVocal;
       });
       toast(`已切换至内置歌姬：${singer.name}（开箱即唱）`);
     } else if (singer.engine === 'diffsinger') {
@@ -465,12 +494,15 @@ export function mountVocalStudio({
         await bridge.diffSetVoicebank(singer.path).catch(() => {});
       }
       mutate(`切换 AI 歌姬：${singer.name}`, () => {
-        t.vocal = {
+        const nextVocal = {
           ...(t.vocal || {}),
           engine: 'diffsinger',
           singerId: singer.id,
-          language: singer.language || 'ja'
+          singerName: singer.name,
+          language: preservedLang
         };
+        delete nextVocal.voicebankPath;
+        t.vocal = nextVocal;
       });
       toast(`已切换至 AI 神经歌姬：${singer.name}`);
     } else if (singer.path) {
@@ -480,7 +512,9 @@ export function mountVocalStudio({
           ...(t.vocal || {}),
           engine: 'utau',
           singerId: singer.id,
-          language: singer.language || t.vocal?.language || 'ja'
+          singerName: singer.name,
+          voicebankPath: singer.path,
+          language: preservedLang
         };
       });
       toast(`已切换歌姬：${singer.name}`);

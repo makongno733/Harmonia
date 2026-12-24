@@ -167,16 +167,18 @@ export function vocalCacheKey({ voicebank, notes, patternLength, clipLength, bpm
  * 返回 [{trackId, startBeat, lengthBeats, buffer}] 以及未命中信息。
  * 缓存命中时不会重复渲染；歌词、音高、时值或声库变化都会让旧缓存失效。
  */
-export async function buildVocalSegments({ project, voicebank, cache, decodeContext, sampleRate = VOCAL_SAMPLE_RATE, onProgress = null, shouldCancel = null }) {
+export async function buildVocalSegments({ project, voicebank, cache, decodeContext, sampleRate = VOCAL_SAMPLE_RATE, onProgress = null, shouldCancel = null, skipMuted = false }) {
   const segments = [];
   const misses = [];
   const renderedTracks = new Set();
   if (!voicebank) return { segments, misses, missing: 'no-voicebank', cancelled: false, rendered: 0, cached: 0 };
 
+  const anySolo = skipMuted && project.tracks.some((t) => t.solo);
   // 先把所有片段列出来，方便报告进度与总量
   const jobs = [];
   for (const track of project.tracks) {
-    if (track.kind !== 'vocal' || track.vocal?.engine === 'diffsinger' || track.vocal?.engine === 'builtin') continue;
+    if (track.kind !== 'vocal' || track.vocal?.engine === 'diffsinger' || track.vocal?.engine === 'builtin' || track.vocal?.engine === 'vocaloid') continue;
+    if (skipMuted && (track.mute || (anySolo && !track.solo))) continue;
     renderedTracks.add(track.id);
     for (const clip of track.clips) {
       const pattern = track.patterns.find((item) => item.id === clip.patternId);

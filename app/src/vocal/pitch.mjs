@@ -680,12 +680,12 @@ export function applyAutoVocalExpression(notes, style) {
       out.breath = Number(clamp(b, 0, 0.85).toFixed(2));
     }
 
-    // 3) 自动开阔度：音越高、力度越强，声道张口越开阔明亮；低音轻声柔和收敛
+    // 3) 自动开阔度：正常高强音保持 0.92–1.00 全开阔清晰咬字，低音轻声温和收敛到 0.72–0.86，不再闷糊
     if (settings.autoOpen && !Number.isFinite(note.open)) {
       const pitchNorm = clamp((pitch - 50) / 26, 0, 1);
       const brightBias = (settings.preset === 'hyperpop' || settings.preset === 'rock') ? 0.08 : openBias;
-      const openVal = 0.50 + brightBias + pitchNorm * 0.32 + vel * 0.18;
-      out.open = Number(clamp(openVal, 0.40, 1.0).toFixed(2));
+      const openVal = 0.62 + brightBias + pitchNorm * 0.24 + vel * 0.18;
+      out.open = Number(clamp(openVal, 0.54, 1.0).toFixed(2));
     }
     return out;
   });

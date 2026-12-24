@@ -300,6 +300,44 @@ function sameTrackSet(graph, project) {
   return true;
 }
 
+export function isVocalTrackAudible(track, project) {
+  if (!track || track.mute) return false;
+  const anySolo = (project?.tracks || []).some((item) => item.solo);
+  return !anySolo || Boolean(track.solo);
+}
+
+/** 计算影响歌声渲染结果的轻量签名，用于播放中切换预设／歌姬／歌词或解除静音时自动热重载。 */
+export function vocalSignature(project, voicebank) {
+  if (!project?.tracks?.length) return '';
+  const vocalTracks = project.tracks.filter((track) => track.kind === 'vocal');
+  if (!vocalTracks.length) return '';
+  const anySolo = project.tracks.some((item) => item.solo);
+  return JSON.stringify({
+    bpm: project.bpm || 120,
+    vb: voicebank?.fingerprint || voicebank?.path || '',
+    tracks: vocalTracks.map((t) => {
+      const audible = !t.mute && (!anySolo || Boolean(t.solo));
+      if (!audible) return { id: t.id, audible: false };
+      return {
+        id: t.id,
+        audible: true,
+        vocal: t.vocal || null,
+        clips: (t.clips || []).map((c) => [c.id, c.patternId, c.start, c.length]),
+        patterns: (t.patterns || []).map((p) => [
+          p.id,
+          p.length,
+          (p.notes || []).map((n) => [
+            n.start, n.pitch, n.duration, n.lyric ?? '', n.velocity ?? null,
+            n.drift ?? null, n.open ?? null, n.breath ?? null, n.pit ?? null,
+            n.vib ?? null, n.vibratoRate ?? null, n.phonemes ?? null,
+            n.pitCurve ?? null, n.vibCurve ?? null
+          ])
+        ])
+      };
+    })
+  });
+}
+
 export class AudioEngine {
   constructor() {
     this.playRequest = 0; this.preparing = false;
@@ -308,6 +346,7 @@ export class AudioEngine {
     this.voices = []; this.bank = null; this.graph = null;
     this.voicebank = null; this.vocalCache = new VocalCache();
     this.vocalSegments = []; this.vocalInfo = { state: 'none' };
+    this._vocalSig = ''; this._vocalReloadReq = 0; this._vocalReloadTimer = null; this._firstTick = false;
     this.audioLibrary = new AudioAssetLibrary();
     this.audioSegments = []; this.audioInfo = { loaded: 0, missing: [] };
     this.automationCycle = null;
@@ -324,13 +363,19 @@ export class AudioEngine {
   setSoundFonts(banks) { this.banks = banks instanceof Map ? banks : null; this.bank = this.banks?.get('core') || this.bank; }
 
   setVoicebank(voicebank) {
-    this.cancelPendingPlay();
     this.voicebank = voicebank || null;
     this.vocalCache.clear();
     this.vocalPreview.cache.clear();
     this.stopPreviewVowel();
-    this.vocalSegments = [];
+    this._vocalSig = '';
     this.vocalInfo = voicebank ? { state: 'ready', name: voicebank.name, aliases: voicebank.entries.length } : { state: 'none' };
+    if (this.running) {
+      // 播放中切换声库：不清空旧段落，平滑热重载新歌姬声线
+      this.scheduleVocalReload(70);
+      return;
+    }
+    this.cancelPendingPlay();
+    this.vocalSegments = [];
   }
 
   /** 展开每条轨道的 CC／弯音曲线，播放与导出共用。 */
@@ -390,30 +435,49 @@ export class AudioEngine {
     return this.audioInfo;
   }
 
-  /** 渲染／取回歌声段落。支持 UTAU 声库、DiffSinger 神经歌姬、VOCALOID 洛天依桥接真声与内置原创歌姬并存。 */
-  async prepareVocals(project, { onProgress = null, shouldCancel = null } = {}) {
-    const hasDiff = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine === 'diffsinger');
-    const hasBuiltin = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine === 'builtin');
-    const hasVocaloid = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine === 'vocaloid');
-    const hasUtau = project.tracks.some(track => track.kind === 'vocal' && !['diffsinger', 'builtin', 'vocaloid'].includes(track.vocal?.engine));
+  /** 渲染／取回歌声段落。支持 UTAU 声库、DiffSinger 神经歌姬、VOCALOID 洛天依桥接真声与内置原创歌姬并存；
+   *  skipMuted=true（默认）时自动跳过已静音或被其它轨独奏屏蔽的歌声轨，大幅提升性能。 */
+  async prepareVocals(project, { onProgress = null, shouldCancel = null, commit = true, skipMuted = true } = {}) {
+    const anySolo = skipMuted && project.tracks.some((track) => track.solo);
+    const activeVocalTracks = project.tracks.filter(
+      (track) => track.kind === 'vocal' && (!skipMuted || (!track.mute && (!anySolo || Boolean(track.solo))))
+    );
+    if (!activeVocalTracks.length) {
+      const hasAnyVocal = project.tracks.some((track) => track.kind === 'vocal');
+      const info = { state: hasAnyVocal ? 'muted' : 'none', details: [], segments: 0, misses: 0, rendered: 0, cached: 0, cancelled: false };
+      if (commit) {
+        this.vocalSegments = [];
+        this.vocalInfo = info;
+        this._vocalSig = vocalSignature(project, this.voicebank);
+      }
+      return { ...info, builtSegments: [] };
+    }
+    const hasDiff = activeVocalTracks.some(track => track.vocal?.engine === 'diffsinger');
+    const hasBuiltin = activeVocalTracks.some(track => track.vocal?.engine === 'builtin');
+    const hasVocaloid = activeVocalTracks.some(track => track.vocal?.engine === 'vocaloid');
+    const hasUtau = activeVocalTracks.some(track => !['diffsinger', 'builtin', 'vocaloid'].includes(track.vocal?.engine));
     if (!this.voicebank && !hasDiff && !hasBuiltin && !hasVocaloid) {
-      this.vocalSegments = [];
-      this.vocalInfo = { state: 'none', details: [] };
-      return this.vocalInfo;
+      const info = { state: 'none', details: [], segments: 0, misses: 0, cancelled: false };
+      if (commit) {
+        this.vocalSegments = [];
+        this.vocalInfo = info;
+        this._vocalSig = vocalSignature(project, this.voicebank);
+      }
+      return { ...info, builtSegments: [] };
     }
     const context = this.getVocalDecodeContext();
     const result = hasUtau && this.voicebank
       ? await buildVocalSegments({
-        project, voicebank: this.voicebank, cache: this.vocalCache, decodeContext: context, onProgress, shouldCancel
+        project, voicebank: this.voicebank, cache: this.vocalCache, decodeContext: context, onProgress, shouldCancel, skipMuted
       })
       : { segments: [], misses: [], missing: hasUtau ? 'no-voicebank' : null, rendered: 0, cached: 0, cancelled: false };
     if (result.cancelled || shouldCancel?.()) return { state: 'cancelled', cancelled: true };
     const builtin = hasBuiltin
-      ? await buildBuiltinVocalSegments({ project, decodeContext: context, onProgress, shouldCancel })
-      : { segments: [], misses: [], cancelled: false, rendered: 0 };
+      ? await buildBuiltinVocalSegments({ project, decodeContext: context, cache: this.vocalCache, onProgress, shouldCancel, skipMuted })
+      : { segments: [], misses: [], cancelled: false, rendered: 0, cached: 0 };
     if (builtin.cancelled || shouldCancel?.()) return { state: 'cancelled', cancelled: true };
     const diff = hasDiff
-      ? await buildDiffSingerSegments(project, globalThis.museline?.diffRender, context, { onProgress, shouldCancel })
+      ? await buildDiffSingerSegments(project, globalThis.museline?.diffRender, context, { onProgress, shouldCancel, skipMuted })
       : { segments: [], misses: [] };
     if (diff.cancelled || shouldCancel?.()) return { state: 'cancelled', cancelled: true };
 
@@ -422,8 +486,8 @@ export class AudioEngine {
     const vocaloidMisses = [];
     if (hasVocaloid) {
       const spb = 60 / Math.max(30, project.bpm || 120);
-      for (const track of project.tracks) {
-        if (track.kind !== 'vocal' || track.vocal?.engine !== 'vocaloid') continue;
+      for (const track of activeVocalTracks) {
+        if (track.vocal?.engine !== 'vocaloid') continue;
         if (shouldCancel?.()) return { state: 'cancelled', cancelled: true };
         const syncedId = track.vocal?.syncedAssetId;
         let usedSynced = false;
@@ -473,14 +537,79 @@ export class AudioEngine {
       }
     }
 
-    this.vocalSegments = [...result.segments, ...builtin.segments, ...diff.segments, ...vocaloidSegments];
+    const builtSegments = [...result.segments, ...builtin.segments, ...diff.segments, ...vocaloidSegments];
     const details = [...result.misses, ...builtin.misses, ...diff.misses, ...vocaloidMisses];
-    this.vocalInfo = {
-      state: this.vocalSegments.length ? 'ready' : result.missing || 'ready',
-      segments: this.vocalSegments.length, misses: details.length, details,
+    const info = {
+      state: builtSegments.length ? 'ready' : result.missing || 'ready',
+      segments: builtSegments.length, misses: details.length, details,
       rendered: (result.rendered || 0) + (builtin.rendered || 0) + vocaloidSegments.length, cached: result.cached || 0, cacheSize: this.vocalCache.size, cancelled: false
     };
-    return this.vocalInfo;
+    if (commit) {
+      this.vocalSegments = builtSegments;
+      this.vocalInfo = info;
+      this._vocalSig = vocalSignature(project, this.voicebank);
+    }
+    return { ...info, builtSegments };
+  }
+
+  /** 播放中防抖触发歌声热重载（切换调音预设、情绪 XY、歌姬或改词时立即生效不断伴奏）。 */
+  scheduleVocalReload(delayMs = 110) {
+    clearTimeout(this._vocalReloadTimer);
+    if (!this.running || !this.project) return;
+    const req = ++this._vocalReloadReq;
+    this._vocalReloadTimer = setTimeout(() => {
+      this._vocalReloadTimer = null;
+      this.reloadVocalsLive(req).catch(() => {});
+    }, delayMs);
+  }
+
+  async reloadVocalsLive(req) {
+    if (!this.running || !this.project || req !== this._vocalReloadReq) return;
+    const snapshot = structuredClone(this.project);
+    const sig = vocalSignature(snapshot, this.voicebank);
+    const shouldCancel = () => !this.running || req !== this._vocalReloadReq;
+    const res = await this.prepareVocals(snapshot, { shouldCancel, commit: false });
+    if (!res || res.cancelled || shouldCancel()) return;
+    this.vocalSegments = res.builtSegments || [];
+    const { builtSegments: _omit, ...info } = res;
+    this.vocalInfo = info;
+    this._vocalSig = sig;
+    // 只停掉旧歌声声部，保持伴奏乐器连贯不中断
+    const kept = [];
+    for (const voice of this.voices) {
+      if (voice.isVocal) { try { voice.stop(); } catch {} }
+      else kept.push(voice);
+    }
+    this.voices = kept;
+    if (!this.context || !this.graph) return;
+    const secondsPerBeat = 60 / this.project.bpm;
+    const nowBeat = Math.max(this.position, (this.context.currentTime - this.startTime) / secondsPerBeat);
+    const span = this.loopSpan();
+    const length = spanLength(span);
+    const startCycle = Math.max(0, Math.floor((nowBeat - span.start) / length));
+    const endCycle = Math.max(startCycle, Math.floor((this.scheduledUntil - span.start) / length));
+    for (let cycle = startCycle; cycle <= endCycle; cycle++) {
+      if (cycle > 0 && !this.loop) break;
+      const cycleStart = span.start + cycle * length;
+      for (const segment of this.vocalSegments) {
+        if (!segment.buffer) continue;
+        const segStart = segment.startBeat;
+        const segEnd = segStart + segment.buffer.duration / secondsPerBeat;
+        if (segEnd <= span.start || segStart >= span.end) continue;
+        const effStart = Math.max(segStart, span.start);
+        const effEnd = Math.min(segEnd, span.end);
+        const baseOffsetSec = (effStart - segStart) * secondsPerBeat;
+        const beat = cycleStart + (effStart - span.start);
+        const endBeat = cycleStart + (effEnd - span.start);
+        if (beat >= nowBeat && beat < this.scheduledUntil) {
+          this.scheduleVocalSegment(segment, beat, secondsPerBeat, baseOffsetSec, (effEnd - effStart) * secondsPerBeat);
+        } else if (beat < nowBeat && endBeat > nowBeat) {
+          const extraOffsetSec = (nowBeat - beat) * secondsPerBeat;
+          const remainingSec = (endBeat - nowBeat) * secondsPerBeat;
+          this.scheduleVocalSegment(segment, nowBeat, secondsPerBeat, baseOffsetSec + extraOffsetSec, remainingSec);
+        }
+      }
+    }
   }
 
   getVocalDecodeContext() {
@@ -549,7 +678,7 @@ export class AudioEngine {
   updateTrackLive(track) {
     if (!this.graph || !track) return;
     const channel = this.graph.channels.get(track.id);
-    if (channel) channel.applyTrack(track);
+    if (channel) channel.applyTrack(track, this.graph.solo);
   }
 
   updateMasterLive(gain) {
@@ -571,6 +700,12 @@ export class AudioEngine {
       this.scheduledUntil = position;
       this.lastMetronomeBeat = -1;
       this.automationCycle = null;
+    }
+    if (this.running) {
+      const nextSig = vocalSignature(this.project, this.voicebank);
+      if (nextSig !== this._vocalSig) {
+        this.scheduleVocalReload(110);
+      }
     }
   }
 
@@ -596,11 +731,14 @@ export class AudioEngine {
       if (cancelled()) return { cancelled: true };
       await this.prepareSampler(snapshot);
       if (cancelled()) return { cancelled: true };
-      this.position = clamp(position, 0, snapshot.bars * 4 - .001);
+      const span = this.loopSpan();
+      const rawPos = clamp(position, 0, snapshot.bars * 4 - .001);
+      this.position = (this.loopRange && (rawPos < span.start || rawPos >= span.end)) ? span.start : rawPos;
       this.startTime = this.context.currentTime + .045 - this.position * 60 / snapshot.bpm;
       this.scheduledUntil = this.position;
       this.lastMetronomeBeat = -1;
       this.running = true;
+      this._firstTick = true;
       this.automationCycle = null;
       this.chokes = new Map();
       this.onRunning(true);
@@ -663,18 +801,41 @@ export class AudioEngine {
       if (cycle > 0 && !this.loop) break;
       const cycleStart = span.start + cycle * length;
       for (const segment of this.audioSegments) {
-        if (segment.startBeat < span.start || segment.startBeat >= span.end) continue;
-        const beat = cycleStart + (segment.startBeat - span.start);
-        if (beat >= this.scheduledUntil && beat < to) this.scheduleAudioSegment(segment, beat, secondsPerBeat);
+        if (!segment.buffer) continue;
+        const segStart = segment.startBeat;
+        const segEnd = segStart + Math.max(0, segment.lengthBeats || 0);
+        if (segEnd <= span.start || segStart >= span.end) continue;
+        const effStart = Math.max(segStart, span.start);
+        const effEnd = Math.min(segEnd, span.end);
+        const baseExtraOffsetSec = (effStart - segStart) * secondsPerBeat;
+        const sliceDurSec = (effEnd - effStart) * secondsPerBeat;
+        const beat = cycleStart + (effStart - span.start);
+        const endBeat = cycleStart + (effEnd - span.start);
+        if (beat >= this.scheduledUntil && beat < to) {
+          this.scheduleAudioSegment(segment, beat, secondsPerBeat, baseExtraOffsetSec, sliceDurSec);
+        } else if (this._firstTick && beat < this.scheduledUntil && endBeat > this.scheduledUntil) {
+          const extraOffsetSec = baseExtraOffsetSec + (this.scheduledUntil - beat) * secondsPerBeat;
+          const remainingSec = (endBeat - this.scheduledUntil) * secondsPerBeat;
+          this.scheduleAudioSegment(segment, this.scheduledUntil, secondsPerBeat, extraOffsetSec, remainingSec);
+        }
       }
       for (const segment of this.vocalSegments) {
-        if (segment.startBeat < span.start || segment.startBeat >= span.end) continue;
-        const beat = cycleStart + (segment.startBeat - span.start);
+        if (!segment.buffer) continue;
+        const segStart = segment.startBeat;
+        const segEnd = segStart + segment.buffer.duration / secondsPerBeat;
+        if (segEnd <= span.start || segStart >= span.end) continue;
+        const effStart = Math.max(segStart, span.start);
+        const effEnd = Math.min(segEnd, span.end);
+        const baseOffsetSec = (effStart - segStart) * secondsPerBeat;
+        const sliceDurSec = (effEnd - effStart) * secondsPerBeat;
+        const beat = cycleStart + (effStart - span.start);
+        const endBeat = cycleStart + (effEnd - span.start);
         if (beat >= this.scheduledUntil && beat < to) {
-          this.scheduleVocalSegment(segment, beat, secondsPerBeat, 0);
-        } else if (Math.abs(this.scheduledUntil - this.position) < 1e-6 && beat < this.scheduledUntil && beat + (segment.buffer?.duration || 0) / secondsPerBeat > this.scheduledUntil) {
-          const offsetSec = (this.scheduledUntil - beat) * secondsPerBeat;
-          this.scheduleVocalSegment(segment, this.scheduledUntil, secondsPerBeat, offsetSec);
+          this.scheduleVocalSegment(segment, beat, secondsPerBeat, baseOffsetSec, sliceDurSec);
+        } else if (this._firstTick && beat < this.scheduledUntil && endBeat > this.scheduledUntil) {
+          const offsetSec = baseOffsetSec + (this.scheduledUntil - beat) * secondsPerBeat;
+          const remainingSec = (endBeat - this.scheduledUntil) * secondsPerBeat;
+          this.scheduleVocalSegment(segment, this.scheduledUntil, secondsPerBeat, offsetSec, remainingSec);
         }
       }
       for (const note of this.events) {
@@ -702,6 +863,7 @@ export class AudioEngine {
         this.lastMetronomeBeat = beat;
       }
     }
+    this._firstTick = false;
     this.scheduledUntil = to;
     this.voices = this.voices.filter(v => v.end > this.context.currentTime);
     this.position = this.currentPosition();
@@ -795,7 +957,7 @@ export class AudioEngine {
     oscillator.onended = () => { try { oscillator.disconnect(); gain.disconnect(); } catch {} };
   }
 
-  scheduleAudioSegment(segment, beat, secondsPerBeat) {
+  scheduleAudioSegment(segment, beat, secondsPerBeat, extraOffsetSec = 0, durationOverrideSec = null) {
     if (!this.graph || !segment.buffer) return;
     const destination = this.graph.inputFor(segment.trackId) || this.graph.master;
     const source = this.context.createBufferSource();
@@ -803,12 +965,17 @@ export class AudioEngine {
     const gain = this.context.createGain();
     source.connect(gain);
     gain.connect(destination);
-    const when = Math.max(this.startTime + beat * secondsPerBeat, this.context.currentTime);
-    const duration = segment.lengthBeats * secondsPerBeat;
-    const offset = Math.min(segment.sourceOffset, Math.max(0, segment.duration - 0.01));
-    const playable = Math.max(0.01, Math.min(duration, segment.duration - offset));
-    const fadeIn = Math.min(segment.fadeIn, playable / 2);
-    const fadeOut = Math.min(segment.fadeOut, playable / 2);
+    const now = this.context.currentTime;
+    const targetWhen = this.startTime + beat * secondsPerBeat;
+    const lateSec = Math.max(0, now - targetWhen);
+    const when = Math.max(targetWhen, now);
+    const duration = durationOverrideSec == null ? segment.lengthBeats * secondsPerBeat : Math.max(0, durationOverrideSec - lateSec);
+    const offset = Math.max(0, (segment.sourceOffset || 0) + extraOffsetSec + lateSec);
+    if (offset >= segment.duration - 0.005) return;
+    const playable = Math.min(duration, segment.duration - offset);
+    if (playable <= 0.005) return;
+    const fadeIn = extraOffsetSec > 0.001 ? 0 : Math.min(segment.fadeIn || 0, playable / 2);
+    const fadeOut = Math.min(segment.fadeOut || 0, playable / 2);
     gain.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : 1, when);
     if (fadeIn > 0) gain.gain.linearRampToValueAtTime(1, when + fadeIn);
     if (fadeOut > 0) {
@@ -822,26 +989,41 @@ export class AudioEngine {
     });
   }
 
-  scheduleVocalSegment(segment, beat, secondsPerBeat, offsetSeconds = 0) {
+  scheduleVocalSegment(segment, beat, secondsPerBeat, offsetSeconds = 0, durationSeconds = null) {
     if (!this.graph || !segment.buffer) return;
     const destination = this.graph.inputFor(segment.trackId) || this.graph.master;
     const source = this.context.createBufferSource();
     source.buffer = segment.buffer;
     source.connect(destination);
-    const when = this.startTime + beat * secondsPerBeat;
-    const offset = Math.max(0, Math.min(segment.buffer.duration - 0.01, offsetSeconds));
-    source.start(Math.max(when, this.context.currentTime), offset);
+    const now = this.context.currentTime;
+    const targetWhen = this.startTime + beat * secondsPerBeat;
+    const lateSec = Math.max(0, now - targetWhen);
+    const when = Math.max(targetWhen, now);
+    const offset = Math.max(0, offsetSeconds + lateSec);
+    if (offset >= segment.buffer.duration - 0.005) return;
+    const maxPlayable = segment.buffer.duration - offset;
+    const playDur = durationSeconds == null
+      ? maxPlayable
+      : Math.min(maxPlayable, Math.max(0, durationSeconds - lateSec));
+    if (playDur <= 0.005) return;
+    source.start(when, offset, playDur);
     this.voices.push({
-      end: when + Math.max(0, segment.buffer.duration - offset),
+      isVocal: true,
+      trackId: segment.trackId,
+      end: when + playDur,
       stop: () => { try { source.stop(); } catch {} try { source.disconnect(); } catch {} }
     });
   }
 
   pause() {
+    clearTimeout(this._vocalReloadTimer);
+    this._vocalReloadTimer = null;
+    this._vocalReloadReq += 1;
     this.cancelPendingPlay();
     if (!this.running) return;
     this.position = this.currentPosition();
     this.running = false;
+    this._firstTick = false;
     clearInterval(this.timer);
     for (const voice of this.voices) voice.stop();
     this.voices = [];

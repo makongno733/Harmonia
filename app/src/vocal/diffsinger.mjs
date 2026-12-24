@@ -3,13 +3,15 @@ import { clipNotesToSeconds } from './render.mjs';
 import { shapeClearLead } from './lead.mjs';
 import { normalizeVocalStyle } from './pitch.mjs';
 
-export async function buildDiffSingerSegments(project, render, context, { shouldCancel, onProgress } = {}) {
+export async function buildDiffSingerSegments(project, render, context, { shouldCancel, onProgress, skipMuted = false } = {}) {
   const segments = [];
   const misses = [];
   const secondsPerBeat = 60 / project.bpm;
   const jobs = [];
+  const anySolo = skipMuted && project.tracks.some((t) => t.solo);
   for (const track of project.tracks) {
     if (track.kind !== 'vocal' || track.vocal?.engine !== 'diffsinger') continue;
+    if (skipMuted && (track.mute || (anySolo && !track.solo))) continue;
     const style = normalizeVocalStyle(track.vocal.style);
     const expression = {
       portamento: style?.portamento ?? 0.06,

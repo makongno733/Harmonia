@@ -23,6 +23,71 @@ const KATAKANA_TO_HIRAGANA = (text) => text.replace(/[\u30a1-\u30f6]/g, (char) =
 
 const SMALL_KANA = 'ゃゅょぁぃぅぇぉゎ';
 
+// 假名 → 罗马音与近似中文拼音映射（让中文/英文声库如笔墨久美 Kumi、Matteo 也能清晰演唱日语假名歌词）
+const KANA_TO_ROMAJI = Object.freeze({
+  ...Object.fromEntries(Object.entries(JA_ROMAJI).map(([rom, kana]) => [kana, rom])),
+  を: 'o', ぢ: 'ji', づ: 'zu', ぁ: 'a', ぃ: 'i', ぅ: 'u', ぇ: 'e', ぉ: 'o',
+  ふぁ: 'fa', ふぃ: 'fi', ふぇ: 'fe', ふぉ: 'fo',
+  てぃ: 'ti', でぃ: 'di', とぅ: 'tu', どぅ: 'du',
+  うぃ: 'wi', うぇ: 'we', うぉ: 'wo',
+  つぁ: 'tsa', つぃ: 'tsi', つぇ: 'tse', つぉ: 'tso',
+  じゃ: 'ja', じゅ: 'ju', じぇ: 'je', じょ: 'jo',
+  ぎゃ: 'gya', ぎゅ: 'gyu', ぎょ: 'gyo',
+  びゃ: 'bya', びゅ: 'byu', びょ: 'byo',
+  ぴゃ: 'pya', ぴゅ: 'pyu', ぴょ: 'pyo',
+  みゃ: 'mya', みゅ: 'myu', みょ: 'myo'
+});
+
+const ROMAJI_TO_PINYIN_FALLBACK = Object.freeze({
+  tsu: ['cu', 'su', 'tu', 'u'],
+  shi: ['xi', 'shi', 'si', 'i'],
+  chi: ['qi', 'chi', 'ci', 'i'],
+  ji: ['ji', 'zi', 'i'],
+  ja: ['jia', 'zha', 'a'],
+  ju: ['ju', 'zhu', 'u'],
+  jo: ['jiao', 'zhao', 'o'],
+  sha: ['xia', 'sha', 'a'],
+  shu: ['xu', 'shu', 'u'],
+  sho: ['xiao', 'shao', 'o'],
+  cha: ['qia', 'cha', 'a'],
+  chu: ['qu', 'chu', 'u'],
+  cho: ['qiao', 'chao', 'o'],
+  ki: ['ji', 'qi', 'i'],
+  ko: ['kou', 'ke', 'o'],
+  no: ['nou', 'ne', 'o'],
+  to: ['tou', 'te', 'o'],
+  do: ['dou', 'de', 'o'],
+  ro: ['lou', 'le', 'o'],
+  so: ['sou', 'se', 'o'],
+  zo: ['zou', 'ze', 'o'],
+  ho: ['hou', 'he', 'o'],
+  go: ['gou', 'ge', 'o'],
+  ra: ['la', 'a'], ri: ['li', 'i'], ru: ['lu', 'u'], re: ['le', 'e'],
+  ra0: ['la'],
+  n: ['en', 'n'],
+  nn: ['en', 'n']
+});
+
+export function kanaToRomajiCandidates(text) {
+  const syls = kanaSyllables(text);
+  if (!syls.length) return [];
+  const out = [];
+  let joined = '';
+  for (const s of syls) {
+    const rom = KANA_TO_ROMAJI[s] || (s.length > 1 ? KANA_TO_ROMAJI[s[0]] : '') || '';
+    if (!rom) continue;
+    out.push(rom);
+    joined += rom;
+    const pyAlts = ROMAJI_TO_PINYIN_FALLBACK[rom];
+    if (pyAlts) out.push(...pyAlts);
+    else if (rom.startsWith('r') && rom.length >= 2) out.push('l' + rom.slice(1));
+    const vMatch = rom.match(/[aeiou]$/);
+    if (vMatch) out.push(vMatch[0]);
+  }
+  if (joined && syls.length > 1) out.push(joined);
+  return out;
+}
+
 /** 把假名拆成可匹配 CV 声库的音节（きゃ 作为一个整体）。 */
 export function kanaSyllables(text) {
   const kana = KATAKANA_TO_HIRAGANA(String(text || ''));
@@ -54,10 +119,10 @@ function pinyinSyllable(syllable) {
   if (!plain) return [];
   const initial = PINYIN_INITIALS.find((item) => plain.startsWith(item)) || '';
   const final = plain.slice(initial.length);
-  const out = [];
-  if (initial) out.push(initial);
-  if (final) out.push(final);
-  out.push(plain);
+  // 完整音节（如 chang / deng / zhao）永远优先于拆开的韵母/声母，避免中文声库丢掉声母！
+  const out = [plain];
+  if (final && final !== plain) out.push(final);
+  if (initial && initial !== plain) out.push(initial);
   return out;
 }
 
@@ -121,6 +186,30 @@ export function phonemize(text, language = 'ja') {
   const lang = LANGUAGE_IDS.has(language) ? language : 'ja';
   const candidates = [raw];
 
+  const appendHanziCandidates = () => {
+    candidates.push(...rawChunks(raw));
+    for (const ch of [...raw]) {
+      if (!/[\u3400-\u9fff]/.test(ch)) continue;
+      const py = HANZI_TO_PINYIN[ch];
+      if (py) {
+        candidates.push(...pinyinSyllable(py));
+        candidates.push(...pinyinToKana(py));
+      } else {
+        // 未收录生僻字兜底：按字符码点映射稳定元音，避免切歌姬/填新词时静默丢音
+        const fallbackVowels = [['a', 'あ'], ['i', 'い'], ['u', 'う'], ['e', 'え'], ['o', 'お']];
+        const [vLat, vKana] = fallbackVowels[(ch.codePointAt(0) || 0) % 5];
+        candidates.push(vLat, vKana);
+      }
+    }
+  };
+
+  const appendKanaCandidates = () => {
+    const hira = KATAKANA_TO_HIRAGANA(raw);
+    candidates.push(hira);
+    candidates.push(...kanaSyllables(hira));
+    candidates.push(...kanaToRomajiCandidates(hira));
+  };
+
   if (lang === 'ja') {
     const hira = KATAKANA_TO_HIRAGANA(raw);
     candidates.push(hira);
@@ -142,19 +231,13 @@ export function phonemize(text, language = 'ja') {
       // 整串拼出来的假名（kyaku → きゃく）：有些声库按整词存别名
       if (joined) candidates.push(joined);
     }
+    candidates.push(...kanaToRomajiCandidates(hira));
   } else if (lang === 'zh') {
     const syllables = raw.split(/[\s'’·-]+/).filter(Boolean);
     for (const syllable of syllables) candidates.push(...pinyinSyllable(syllable));
     // 直接写汉字的情况：先保留原字（命中原生中文声库），再转拼音与跨语种假名近似（让重音 Teto 等日语声库也能清晰唱中文！）
     if (/[\u3400-\u9fff]/.test(raw)) {
-      candidates.push(...rawChunks(raw));
-      for (const ch of [...raw]) {
-        const py = HANZI_TO_PINYIN[ch];
-        if (py) {
-          candidates.push(...pinyinSyllable(py));
-          candidates.push(...pinyinToKana(py));
-        }
-      }
+      appendHanziCandidates();
     }
     for (const syllable of syllables) candidates.push(...pinyinToKana(syllable));
   } else if (lang === 'en') {
@@ -190,6 +273,28 @@ export function phonemize(text, language = 'ja') {
     candidates.push(...rawChunks(raw));
   } else if (lang === 'raw') {
     candidates.push(...rawChunks(raw));
+  }
+
+  // 跨语种自动识别兜底（原样模式 raw 除外）：切换歌姬或声库语种与歌词文字不一致时，绝不丢音静音！
+  if (lang !== 'raw') {
+    if (lang !== 'zh' && /[\u3400-\u9fff]/.test(raw)) appendHanziCandidates();
+    if (lang !== 'ja' && /[\u3040-\u30ff]/.test(raw)) appendKanaCandidates();
+    if (lang !== 'ko' && /[\uac00-\ud7a3]/.test(raw)) {
+      const latin = hangulToLatin(raw);
+      candidates.push(latin);
+      for (const word of latin.split(/\s+/)) {
+        candidates.push(...latinChunks(word));
+        candidates.push(...latinToKana(word));
+      }
+    }
+    if (lang !== 'ru' && /[\u0400-\u04ff]/.test(raw)) {
+      const latin = cyrillicToLatin(raw);
+      candidates.push(latin);
+      for (const word of latin.split(/\s+/)) {
+        candidates.push(...latinChunks(word));
+        candidates.push(...latinToKana(word));
+      }
+    }
   }
   return [...new Set(candidates.filter(Boolean))];
 }

@@ -12,7 +12,7 @@ import { demoSong } from './demo-song.mjs';
 import { DEMO_VOCAL_ID } from './demo-vocal.mjs';
 import { demoSongCn, DEMO_CN_VOCAL_ID } from './demo-song-cn.mjs';
 import { trackSlotInstrumentSvg } from './pixel-art.mjs';
-import { DANCER_GROUPS, DANCERS, getDancer, dancerSpriteSvg } from './dancers.mjs';
+import { DANCER_GROUPS, DANCERS, getDancer, nextDancerId, pickIdleEasterEgg, dancerSpriteSvg } from './dancers.mjs';
 import { pedalboardMarkup } from './pedalboard.mjs';
 import { normalizePostFx, applyPostFxScene, denoiseAudioBuffer, postFxSummary } from './post-fx.mjs';
 import { openThirdPartyPluginHub } from './plugin-hub.mjs';
@@ -103,23 +103,41 @@ try {
   const rate=Number(localStorage.getItem(playbackRateKey));
   if(PCM_SAMPLE_RATES.includes(rate))audio.requestedSampleRate=rate;
 } catch {}
-function loadDancersState(){try{const raw=JSON.parse(localStorage.getItem('kithara.dancers.v1')||'null');if(Array.isArray(raw)&&raw.length)return raw.filter(id=>DANCERS.some(d=>d.id===id)).slice(0,5);}catch{}return ['yukari','cirno','luotianyi','kaf'];}
-const state={trackId:project.tracks[0].id,clipId:project.tracks[0].clips[0].id,patternId:project.tracks[0].patterns[0].id,notes:new Set(),grid:.5,lastNoteDuration:null,beatWidth:52,timelineBeat:28,ghost:true,articulation:'normal',centerEditor:true,autoSave:localStorage.getItem('kithara.autosave.v1')!=='0',recConfig:loadRecordingConfig(),recPopoverOpen:false,recCountInText:'',inputMonitorActive:false,inputLevel:0,dancersOpen:true,dancerPickerOpen:false,dancerIds:loadDancersState(),dancerFrame:0,aiOpen:false,aiMode:'auto',aiEcoMode:false,aiContinuous:true,aiFullAccess:localStorage.getItem('kithara.ai.fullAccess.v1')==='1',aiPinnedSkills:new Set(),aiCopiedIdx:-1,aiPrompt:'',aiBusy:false,aiProgress:0,aiStatusText:'',aiStreamText:'',aiStreamReasoning:'',aiBlueprint:null,aiLastScore:null,aiError:'',aiMessages:[],aiSteps:[],aiPendingConfirm:null,aiSnapshot:null,aiCost:{totalTokens:0,usd:0},aiListening:false,aiAbortFlag:false,lowerTab:'piano',cmdPaletteOpen:false,cmdQuery:'',midiInputs:[],midiActive:false,proposal:null,proposalRevision:0,revision:0,dirty:false,savedText:'示例工程 · 可以直接编辑',lastSurface:'piano',connection:null,recording:false,recordStarted:0,busy:false,previewing:false,sf2:null,sf2Status:'idle',sf2Error:'',mixerOpen:false,expandedPanel:null,banks:new Map(),fonts:[],browserLibrary:'core',progress:null,exportCanceled:false,voicebank:null,voicebankStatus:'none',voicebankError:'',audioMissing:{},sampleMissing:{},recordingAudio:false,audioInputs:[],audioInputId:'',automationParam:'volume',instrumentCategory:'keys',instrumentQuery:'',sampleBrowser:{folderId:null,query:'',files:[],folders:[]},samplerTab:'slices',selectedPad:null,controllerLane:'velocity',laneOpen:false,singerOpen:false,armed:new Set(),harmonyOpen:false,harmonyPreset:'third-below',harmonySemitones:-4,aliasQuery:'',curvePoint:null,scaleSnap:false,scaleOpen:false,toolsOpen:false,quantStrength:1,
+function loadCompanionId(){
+  try{
+    const saved=localStorage.getItem('kithara.companion.v1');
+    if(saved&&DANCERS.some(d=>d.id===saved))return saved;
+  }catch{}
+  return 'clippy';
+}
+function loadCompanionPos(){
+  try{
+    const raw=JSON.parse(localStorage.getItem('kithara.companion.pos.v1')||'null');
+    if(raw&&Number.isFinite(raw.x)&&Number.isFinite(raw.y))return {x:raw.x,y:raw.y};
+  }catch{}
+  return null;
+}
+const state={trackId:project.tracks[0].id,clipId:project.tracks[0].clips[0].id,patternId:project.tracks[0].patterns[0].id,notes:new Set(),grid:.5,lastNoteDuration:null,beatWidth:52,timelineBeat:28,ghost:true,articulation:'normal',centerEditor:true,autoSave:localStorage.getItem('kithara.autosave.v1')!=='0',recConfig:loadRecordingConfig(),recPopoverOpen:false,recCountInText:'',inputMonitorActive:false,inputLevel:0,dancersOpen:localStorage.getItem('kithara.companion.open.v1')!=='0',dancerPickerOpen:false,companionId:loadCompanionId(),companionPos:loadCompanionPos(),companionFrame:0,companionMode:'idle',companionAction:'',companionLastAction:'',companionBubble:null,companionEasterUntil:0,companionLastActivityAt:Date.now(),companionNextEggAt:Date.now()+16000,companionBlinkUntil:0,companionNextBlinkAt:Date.now()+3200,companionWasDancing:false,aiOpen:false,aiMode:'auto',aiEcoMode:false,aiContinuous:true,aiFullAccess:localStorage.getItem('kithara.ai.fullAccess.v1')==='1',aiPinnedSkills:new Set(),aiCopiedIdx:-1,aiPrompt:'',aiBusy:false,aiProgress:0,aiStatusText:'',aiStreamText:'',aiStreamReasoning:'',aiBlueprint:null,aiLastScore:null,aiError:'',aiMessages:[],aiSteps:[],aiPendingConfirm:null,aiSnapshot:null,aiCost:{totalTokens:0,usd:0},aiListening:false,aiAbortFlag:false,lowerTab:'piano',cmdPaletteOpen:false,cmdQuery:'',midiInputs:[],midiActive:false,proposal:null,proposalRevision:0,revision:0,dirty:false,savedText:'示例工程 · 可以直接编辑',lastSurface:'piano',connection:null,recording:false,recordStarted:0,busy:false,previewing:false,sf2:null,sf2Status:'idle',sf2Error:'',mixerOpen:false,expandedPanel:null,banks:new Map(),fonts:[],browserLibrary:'core',progress:null,exportCanceled:false,voicebank:null,voicebankStatus:'none',voicebankError:'',audioMissing:{},sampleMissing:{},recordingAudio:false,audioInputs:[],audioInputId:'',automationParam:'volume',instrumentCategory:'keys',instrumentQuery:'',sampleBrowser:{folderId:null,query:'',files:[],folders:[]},samplerTab:'slices',selectedPad:null,controllerLane:'velocity',laneOpen:false,singerOpen:false,armed:new Set(),harmonyOpen:false,harmonyPreset:'third-below',harmonySemitones:-4,aliasQuery:'',curvePoint:null,scaleSnap:false,scaleOpen:false,toolsOpen:false,quantStrength:1,
   zen:false,zenKeymap:loadZenKeymap(),loopRange:null,loopDraft:null,hover:null,keyEdit:{continuous:false},mouselessHold:{q:false,w:false,e:false,r:false,qNote:null,qBefore:null,wBefore:null,wDeleted:false,eBefore:null,eCutIds:new Set(),editBefore:null,editLabel:'',editTimer:0},tapBpm:null,tapCount:0,metronome:{on:false,volume:.5,accent:true},metaGuard:{down:false,used:false}};
 const tapState=createTapState();
 let autosaveTimer,fileAutoSaveTimer,toastTimer,specVocalTimer,lowerDockCleanup=null,gesture,recorder,recordStream,recordTimer,audioRecorder=null,lastLaneClick=null;
 function scheduleSpeculativeVocalRender(){
   clearTimeout(specVocalTimer);
-  const hasVocal=project.tracks.some(t=>t.kind==='vocal'&&(t.patterns||[]).some(p=>p.notes?.length));
-  if(!hasVocal||audio.running||!bridge?.diffRender)return;
+  const anySolo=project.tracks.some(t=>t.solo);
+  const hasAudibleVocal=project.tracks.some(t=>t.kind==='vocal'&&!t.mute&&(!anySolo||t.solo)&&(t.patterns||[]).some(p=>p.notes?.length));
+  if(!hasAudibleVocal||audio.running||state.busy||state.playPreparing)return;
   specVocalTimer=setTimeout(async()=>{
-    if(audio.running)return;
+    if(audio.running||state.busy||state.playPreparing)return;
     try{
-      await ensureVocalsReady();
+      await audio.prepareVocals(clone(project),{
+        shouldCancel:()=>audio.running||state.playPreparing,
+        commit:false,
+        skipMuted:true
+      });
       const badge=$('save-status');
       if(badge&&!audio.running&&state.dirty===false)badge.title='歌声引擎后台预渲染已就绪，按空格零等待开唱';
     }catch{}
-  },380);
+  },450);
 }
 const currentTrack=()=>project.tracks.find(t=>t.id===state.trackId)||project.tracks[0];
 const currentClip=()=>currentTrack()?.clips.find(c=>c.id===state.clipId)||null;
@@ -292,7 +310,7 @@ function render(){for(const track of project.tracks)if(track.instrument==='drums
     : '';
   document.title=(project.name?project.name+' — ':'')+'HARMONIA · 和律';
   $('app').innerHTML=keyHints(`<header class="titlebar" data-component="Title"><div class="brand">${logo}<span class="brand-title">${wordmark}<small>和律</small><em class="version-pill">v${APP_VERSION}</em></span></div><div class="project-title" data-role="title-field"><i class="dirty-dot ${state.dirty?'':'hidden'}"></i><input id="project-name" aria-label="作品名称" value="${esc(project.name)}" maxlength="160"></div><div class="title-actions"><button class="save-btn" id="save" title="保存作品 · ⌘S" aria-label="保存作品">${icon('save')}</button><button class="icon-btn zen-toggle ${state.zen?'active':''}" id="zen-toggle" aria-label="禅定模式" title="禅定模式：指针定位 + ⌘ 数字键编辑（右键改键位）" aria-pressed="${state.zen}">${icon('zen')}</button><button class="ai-toggle ${state.aiOpen?'active':''}" id="toggle-ai" aria-label="智能编曲" title="智能编曲">${icon('spark')}</button></div></header>
-  <section class="transport"><div class="transport-group left"><div class="history-controls"><button class="icon-btn" id="undo" title="撤销 · ⌘Z（右键或 ⇧ 点击重做）" aria-label="撤销，右键重做" ${history.undoStack.length||history.redoStack.length?'':'disabled'} data-can-redo="${history.redoStack.length?'1':'0'}" data-can-undo="${history.undoStack.length?'1':'0'}">${icon('undo')}</button></div><div class="transport-controls"><button class="play-btn ${audio.running?'playing':''}" id="play" aria-label="${audio.running?'暂停':'播放'}" title="播放 / 暂停 · 空格">${icon(audio.running?'pause':'play')}</button><div class="rec-cluster"><button class="record-btn ${state.recording||state.recordingAudio?'recording':''} ${state.armed.size?'armed':''}" id="record" aria-label="${state.recording?'结束哼唱录制':'录制哼唱'}" title="${state.recording?'结束录制并转写':(state.armed.size?`录制到 ${state.armed.size} 条预录声部`:'录制单声部哼唱')}"><span class="record-dot"></span>${state.armed.size?`<b class="record-count">${state.armed.size}</b>`:''}</button><button class="rec-opt-btn ${state.recPopoverOpen||state.inputMonitorActive||state.recConfig.punchEnabled?'active':''}" id="rec-options-btn" title="Cakewalk 专业录音设置（预备拍 / 穿插录 / 输入监听 / 延迟补偿）" aria-label="录音设置">${state.recCountInText?`<b>${esc(state.recCountInText)}</b>`:`<span>REC</span><i>▾</i>`}</button>${state.recPopoverOpen?recPopoverMarkup():''}</div><button class="icon-btn" id="scissors" title="在播放头处剪切当前片段（剪刀）" aria-label="剪切钢琴窗">${icon('scissors')}</button><button class="icon-btn ${audio.loop?'active':''}" id="loop" title="循环播放" aria-label="循环播放" aria-pressed="${audio.loop}">${icon('loop')}</button><button class="icon-btn ${state.mixerOpen?'active':''}" id="toggle-mixer" title="专业调音台（6 槽 Insert FX / 对数 dB 推子 / Master LUFS）" aria-label="混音台" aria-pressed="${state.mixerOpen}">${icon('mixer')}</button></div><div class="sep"></div><div class="readout"><div class="timecode mono" id="timecode">001.1.1</div></div></div><div class="transport-group center"><div class="transport-lcd" title="实时立体声主输出电平 · 迷你频谱 · 复音数 · 硬件 MIDI 状态"><canvas class="t-mini-spec" id="t-mini-spec" width="54" height="16" aria-hidden="true"></canvas><div class="t-mini-meters"><div class="t-mini-bar"><i id="t-mini-l" style="width:0%"></i></div><div class="t-mini-bar"><i id="t-mini-r" style="width:0%"></i></div></div><span class="t-lcd-stat" id="t-poly-readout">0v</span><span class="t-midi-led ${state.midiInputs.length?'connected':''}" id="t-midi-led" title="${state.midiInputs.length?`已连接 MIDI：${esc(state.midiInputs.join(', '))}`:'外接 MIDI 键盘即插即用'}">MIDI</span></div><div class="sep"></div><div class="transport-field tempo"><span class="tempo-row"><span class="tempo-mark" aria-hidden="true">♩</span><span class="tempo-box" id="tempo-box" title="播放时按拍闪烁"><input id="tempo" aria-label="速度 BPM" type="number" min="30" max="300" value="${project.bpm}"></span></span></div><button class="tap-btn" id="tap-tempo" title="连续点按估算速度 · T" aria-label="点按定速">${icon('tap')}</button><button class="icon-btn metro-btn ${state.metronome.on?'active':''}" id="metronome" title="${state.metronome.on?'节拍器：开（点击关闭声音）':'节拍器：关（点击打开声音）'}" aria-label="节拍器" aria-pressed="${state.metronome.on}">${icon('metronome')}</button><span class="tap-readout ${state.tapBpm?'':'dim'}" id="tap-readout" title="点按得到的速度" aria-live="polite">${state.tapBpm?formatBpm(state.tapBpm):(state.tapCount?state.tapCount+'×':'')}</span><div class="transport-field meter" title="拍号"><span class="meter-value">4/4</span></div></div><div class="transport-group right"><button type="button" class="cmd-k-pill" id="open-cmd-palette" title="全局命令面板 · ⌘K"><span>命令</span><kbd>⌘K</kbd></button><button type="button" class="small-btn" id="open-templates" title="从 5 套旗舰风格工程模板快速开局">模板</button><button class="icon-btn dancer-toggle ${state.dancersOpen?'active':''}" id="toggle-dancers" aria-label="像素伴舞小人" title="显示 / 隐藏像素伴舞小人（东方 · 歌姬 · 神椿 V.W.P）" aria-pressed="${state.dancersOpen}">${icon('music')}</button><button id="help" class="icon-btn help-btn" title="操作与快捷键 · ⌘/" aria-label="操作与快捷键">${icon('help')}</button><div class="export-wrap"><button class="small-btn" id="export-menu" title="导出与导入 · ⌘R 打开渲染面板" aria-label="导出">${icon('export')}</button><div class="export-pop hidden" id="export-pop"><button id="export-dialog" class="export-pop-primary" title="FL 风格多格式导出渲染中心（WAV / MP3 / FLAC / M4A / DSD64 / MIDI / 分轨）">${icon('export')}导出渲染中心…</button><button id="export-wav" title="一键快速导出 16-bit WAV">${icon('export')}快速 WAV</button><button id="export-stems" title="分轨导出所有轨道">${icon('slice')}分轨导出</button><button id="export-midi" title="导出标准 MIDI">${icon('music')}MIDI</button><button id="export-ustx" title="导出 OpenUtau .ustx 歌声工程">${icon('music')}USTX 歌声</button><button id="collect-assets" title="收集音频素材">${icon('folder')}收集素材</button><button id="import-midi" title="导入 MIDI">${icon('import')}导入 MIDI</button><button id="import-ustx" title="导入 OpenUtau .ustx 歌声工程">${icon('import')}导入 USTX</button><button id="import-audio" title="导入旋律音频">${icon('mic')}导入音频</button></div></div></div></section>
+  <section class="transport"><div class="transport-group left"><div class="history-controls"><button class="icon-btn" id="undo" title="撤销 · ⌘Z（右键或 ⇧ 点击重做）" aria-label="撤销，右键重做" ${history.undoStack.length||history.redoStack.length?'':'disabled'} data-can-redo="${history.redoStack.length?'1':'0'}" data-can-undo="${history.undoStack.length?'1':'0'}">${icon('undo')}</button></div><div class="transport-controls"><button class="play-btn ${audio.running?'playing':''}" id="play" aria-label="${audio.running?'暂停':'播放'}" title="播放 / 暂停 · 空格">${icon(audio.running?'pause':'play')}</button><div class="rec-cluster"><button class="record-btn ${state.recording||state.recordingAudio?'recording':''} ${state.armed.size?'armed':''}" id="record" aria-label="${state.recording?'结束哼唱录制':'录制哼唱'}" title="${state.recording?'结束录制并转写':(state.armed.size?`录制到 ${state.armed.size} 条预录声部`:'录制单声部哼唱')}"><span class="record-dot"></span>${state.armed.size?`<b class="record-count">${state.armed.size}</b>`:''}</button><button class="rec-opt-btn ${state.recPopoverOpen||state.inputMonitorActive||state.recConfig.punchEnabled?'active':''}" id="rec-options-btn" title="Cakewalk 专业录音设置（预备拍 / 穿插录 / 输入监听 / 延迟补偿）" aria-label="录音设置">${state.recCountInText?`<b>${esc(state.recCountInText)}</b>`:`<span>REC</span><i>▾</i>`}</button>${state.recPopoverOpen?recPopoverMarkup():''}</div><button class="icon-btn" id="scissors" title="在播放头处剪切当前片段（剪刀）" aria-label="剪切钢琴窗">${icon('scissors')}</button><button class="icon-btn ${audio.loop?'active':''}" id="loop" title="循环播放" aria-label="循环播放" aria-pressed="${audio.loop}">${icon('loop')}</button><button class="icon-btn ${state.mixerOpen?'active':''}" id="toggle-mixer" title="专业调音台（6 槽 Insert FX / 对数 dB 推子 / Master LUFS）" aria-label="混音台" aria-pressed="${state.mixerOpen}">${icon('mixer')}</button></div><div class="sep"></div><div class="readout"><div class="timecode mono" id="timecode">001.1.1</div></div></div><div class="transport-group center"><div class="transport-lcd" title="实时立体声主输出电平 · 迷你频谱 · 复音数 · 硬件 MIDI 状态"><canvas class="t-mini-spec" id="t-mini-spec" width="54" height="16" aria-hidden="true"></canvas><div class="t-mini-meters"><div class="t-mini-bar"><i id="t-mini-l" style="width:0%"></i></div><div class="t-mini-bar"><i id="t-mini-r" style="width:0%"></i></div></div><span class="t-lcd-stat" id="t-poly-readout">0v</span><span class="t-midi-led ${state.midiInputs.length?'connected':''}" id="t-midi-led" title="${state.midiInputs.length?`已连接 MIDI：${esc(state.midiInputs.join(', '))}`:'外接 MIDI 键盘即插即用'}">MIDI</span></div><div class="sep"></div><div class="transport-field tempo"><span class="tempo-row"><span class="tempo-mark" aria-hidden="true">♩</span><span class="tempo-box" id="tempo-box" title="播放时按拍闪烁"><input id="tempo" aria-label="速度 BPM" type="number" min="30" max="300" value="${project.bpm}"></span></span></div><button class="tap-btn" id="tap-tempo" title="连续点按估算速度 · T" aria-label="点按定速">${icon('tap')}</button><button class="icon-btn metro-btn ${state.metronome.on?'active':''}" id="metronome" title="${state.metronome.on?'节拍器：开（点击关闭声音）':'节拍器：关（点击打开声音）'}" aria-label="节拍器" aria-pressed="${state.metronome.on}">${icon('metronome')}</button><span class="tap-readout ${state.tapBpm?'':'dim'}" id="tap-readout" title="点按得到的速度" aria-live="polite">${state.tapBpm?formatBpm(state.tapBpm):(state.tapCount?state.tapCount+'×':'')}</span><div class="transport-field meter" title="拍号"><span class="meter-value">4/4</span></div></div><div class="transport-group right"><button type="button" class="cmd-k-pill" id="open-cmd-palette" title="全局命令面板 · ⌘K"><span>命令</span><kbd>⌘K</kbd></button><button type="button" class="small-btn" id="open-templates" title="从 5 套旗舰风格工程模板快速开局">模板</button><button class="icon-btn dancer-toggle ${state.dancersOpen?'active':''}" id="toggle-dancers" aria-label="桌面像素小助手" title="显示 / 隐藏桌面像素小助手（复古回形针 / 东方 / 歌姬 / 神椿，点击小人切换）" aria-pressed="${state.dancersOpen}">${icon('music')}</button><button id="help" class="icon-btn help-btn" title="操作与快捷键 · ⌘/" aria-label="操作与快捷键">${icon('help')}</button><div class="export-wrap"><button class="small-btn" id="export-menu" title="导出与导入 · ⌘R 打开渲染面板" aria-label="导出">${icon('export')}</button><div class="export-pop hidden" id="export-pop"><button id="export-dialog" class="export-pop-primary" title="FL 风格多格式导出渲染中心（WAV / MP3 / FLAC / M4A / DSD64 / MIDI / 分轨）">${icon('export')}导出渲染中心…</button><button id="export-wav" title="一键快速导出 16-bit WAV">${icon('export')}快速 WAV</button><button id="export-stems" title="分轨导出所有轨道">${icon('slice')}分轨导出</button><button id="export-midi" title="导出标准 MIDI">${icon('music')}MIDI</button><button id="export-ustx" title="导出 OpenUtau .ustx 歌声工程">${icon('music')}USTX 歌声</button><button id="collect-assets" title="收集音频素材">${icon('folder')}收集素材</button><button id="import-midi" title="导入 MIDI">${icon('import')}导入 MIDI</button><button id="import-ustx" title="导入 OpenUtau .ustx 歌声工程">${icon('import')}导入 USTX</button><button id="import-audio" title="导入旋律音频">${icon('mic')}导入音频</button></div></div></div></section>
   <main class="main"><div class="composition"><div class="section-head"><div class="section-title">${icon('grid')}<b>${String(project.tracks.length).padStart(2,'0')}</b></div><div class="section-actions"><label class="bar-count" title="工程小节数">${icon('ruler')}<input id="bars" type="number" value="${project.bars}" min="1" max="256" aria-label="工程小节数"></label></div></div><section class="arrangement" aria-label="线性编排"><aside class="track-heads"><div class="lyric-head" aria-hidden="true">歌词</div><div class="tracks-label">${icon('mixer')}<span>${String(project.tracks.length).padStart(2,'0')}</span><button class="track-add" id="track-add" title="添加乐器或声部" aria-label="添加乐器或声部" aria-haspopup="menu">${icon('plus')}</button></div><div id="track-rows">${trackHeaders()}</div></aside><div class="arrange-scroll" id="arrange-scroll"><div class="arrange-inner" id="arrange-inner" style="width:${project.bars*4*state.timelineBeat}px">${lyricLane()}<div class="time-ruler" id="time-ruler">${Array.from({length:project.bars},(_,i)=>`<span class="bar-label" style="left:${i*4*state.timelineBeat}px;width:${4*state.timelineBeat}px">${i+1}</span>`).join('')}${(project.markers||[]).map(mk=>`<span class="section-marker-flag" style="left:${(mk.bar||0)*4*state.timelineBeat}px;--mk-col:${esc(mk.color||'#d9a252')}" title="段落：${esc(mk.name)}（第 ${(mk.bar||0)+1} 小节）">${esc(mk.name)}</span>`).join('')}</div><div id="track-lanes">${trackLanes()}</div><div id="loop-region" class="loop-region hidden" aria-hidden="true"></div><div class="arrange-playhead" id="arrange-playhead"></div></div></div></section>
   <div class="splitter" id="splitter" role="separator" aria-orientation="horizontal" aria-label="拖动调整编排区与钢琴窗的高度（↑↓ 微调，双击复位）" title="拖动调整高度 · 双击复位" tabindex="0"><i></i></div>
   <section class="editor"><aside class="inspector">${inspector()}</aside><div class="piano-editor ${isDrum?'is-drum-roll':''}" id="piano-editor" data-family="${tFamily}"><div class="piano-toolbar"><div class="lower-tab-bar" role="tablist" aria-label="底部对接工作区"><button type="button" class="ltab ${state.lowerTab==='piano'?'active':''}" data-lower-tab="piano">钢琴窗</button><button type="button" class="ltab ${state.lowerTab==='vocal'?'active':''}" data-lower-tab="vocal" id="toolbar-vocal-studio" title="HARMONIA 歌姬舞台：多歌姬画廊 / 14 款大师调音 / 情绪 XY 盘 / 智能填词">歌姬舞台</button><button type="button" class="ltab ${state.lowerTab==='melodyne'?'active':''}" data-lower-tab="melodyne" id="toolbar-melodyne" title="底部无缝音高精修工作台">修音台</button><button type="button" class="ltab ${state.lowerTab==='rack'?'active':''}" data-lower-tab="rack" title="16 步步进音序器">步进机</button><button type="button" class="ltab ${state.lowerTab==='sampler'?'active':''}" data-lower-tab="sampler" title="Pro Sampler 采样剪裁与电音随机切片机">采样器</button></div><span class="editor-label role-badge" title="${esc(tMeta.label)} · ${esc(tMeta.hint)}">${characterPixelMotif(tFamily)}<span>${esc(tMeta.label)}</span></span><input class="pattern-name" id="pattern-name" aria-label="Pattern 名称" value="${esc(p.name)}" maxlength="80">${t.patterns.length>1?`<div class="fl-pat-pills" title="FL 快捷切换 Pattern">${t.patterns.slice(0,6).map((pat,i)=>`<button type="button" class="fl-pat-pill ${pat.id===p.id?'active':''}" data-switch-pattern="${pat.id}">${i+1}</button>`).join('')}</div>`:''}<span class="linked-label" title="关联片段数">${icon('loop')}${t.clips.filter(c=>c.patternId===p.id).length}</span><button class="icon-btn pattern-add" id="new-pattern" aria-label="新建 Pattern" title="新建独立 Pattern">${icon('plus')}</button><div class="editor-tools">
@@ -302,7 +320,7 @@ ${state.harmonyOpen?harmonyPanel():''}
 <button class="icon-btn ${state.toolsOpen?'active':''}" id="tools-toggle" title="编辑工具" aria-label="编辑工具">${icon('tools')}</button>
 ${state.scaleOpen?scalePanel():''}
 ${state.toolsOpen?toolsPanel():''}
-<button class="icon-btn ${state.ghost?'active':''}" id="ghost" aria-label="显示其他声部的音符（只读背景）" title="背景声部：显示其它声部的音符，只读" aria-pressed="${state.ghost}">${icon('layers')}</button><button class="icon-btn ${state.keyEdit.continuous?'active':''}" id="key-continuous" title="按住 ⌘ 移动指针连续落笔（默认每次按键只写一个）" aria-label="连续落笔" aria-pressed="${state.keyEdit.continuous}">${icon('penHold')}</button><div class="tool-divider"></div><select class="grid-select" id="grid" aria-label="网格吸附" title="网格吸附 · 快捷键 G / ⇧G 快速切换">${[[2,'1/2'],[1,'1/4'],[.5,'1/8'],[.25,'1/16'],[.125,'1/32'],[.0625,'1/64'],[0,'自由']].map(([value,name])=>`<option value="${value}" ${state.grid===value?'selected':''}>${name}</option>`).join('')}</select><button class="quantize-btn" id="quantize" title="量化选中音符；未选中时量化整个 Pattern" aria-label="量化">${icon('magnet')}</button><input class="zoom" id="zoom" type="range" min="${BEAT_MIN}" max="${BEAT_MAX}" step="any" value="${state.beatWidth}" aria-label="钢琴窗缩放（像素／拍）"></div>${panelExpandButton('piano-expand','钢琴窗',state.expandedPanel==='piano')}</div>${state.zen?zenBar():''}${scaleLegendHtml}${articulationBarMarkup(t)}<div class="mouseless-dock"><div class="mouseless-bar" aria-label="无鼠标快捷触控提示"><span class="ml-tag">无鼠标</span><span><kbd>Q</kbd>写入/长按延长</span><span><kbd>W</kbd>删除</span><span><kbd>E</kbd>裁剪</span><span><kbd>A</kbd>全选</span><span class="ml-sep"></span><span><kbd>R</kbd>选中</span><span><kbd>D</kbd>复制</span><span><kbd>Z</kbd>/<kbd>X</kbd>时值</span><span><kbd>C</kbd>/<kbd>V</kbd>力度</span><span><kbd>[</kbd>/<kbd>]</kbd>换轨</span><span><kbd>M</kbd>/<kbd>S</kbd>静/独</span></div>${state.dancersOpen?dancerStageMarkup():''}</div><div id="lower-dock-host" class="lower-dock-host ${state.lowerTab==='piano'?'hidden':''}"></div><div class="piano-ruler ${state.lowerTab==='piano'?'':'hidden'}"><div class="piano-ruler-inner" id="piano-ruler-inner">${pianoRuler()}</div></div><div class="piano-scroll ${state.lowerTab==='piano'?'':'hidden'}" id="piano-scroll" tabindex="0" aria-label="${isDrum?'鼓组部件编辑区':'钢琴窗音符编辑区'}"><div class="piano-content" style="width:${Math.max(editorLength()*state.beatWidth+keyW,740)}px"><div class="keyboard ${isDrum?'drum-keyboard':''}" id="keyboard" aria-hidden="true">${keyboardHtml}</div><div class="note-grid" id="note-grid" style="width:${Math.max(editorLength()*state.beatWidth,686)}px">${pianoRows()}<div class="vertical-grid"></div><div class="pattern-end" style="left:${p.length*state.beatWidth}px"></div><div id="note-layer">${pianoNotes()}</div><div class="hover-cell hidden" id="hover-cell"></div><div class="scissors-line hidden" id="scissors-line"><span>✂</span></div><div class="piano-playhead" id="piano-playhead"></div><div class="lasso hidden" id="lasso"></div></div></div></div><div class="velocity ${state.lowerTab==='piano'?'':'hidden'}"><div class="velocity-label">${t.kind==='vocal'?`<button class="singer-dock ${state.voicebank?"":"empty"}" id="singer-dock" title="${state.voicebank?esc(state.voicebank.name)+" · 双击打开歌姬面板":"选择歌姬声库"}" aria-label="${state.voicebank?"当前歌姬 "+esc(state.voicebank.name)+"，双击打开歌姬面板":"选择歌姬声库"}">${singerAvatarMarkup()}</button>`:''}<button class="lane-chip ${state.laneOpen?"open":""}" id="lane-chip" aria-haspopup="menu" aria-expanded="${state.laneOpen}" title="底部通道：力度／弯音／表情…">${laneName(state.controllerLane)}<i>▾</i></button>${laneMenuMarkup()}</div><div class="velocity-inner" id="velocity-inner" style="width:${Math.max(p.length*state.beatWidth,686)}px"><div class="velocity-end" style="left:${p.length*state.beatWidth}px"></div><div class="velocity-gridline"></div><div id="velocity-layer">${velocityBars()}</div></div></div></div></section></div>${state.aiOpen?aiPanel():''}</main>${state.singerOpen?singerPanel():''}<footer class="statusbar"><span class="status-left"><span class="status-state"><i></i><span id="save-status">${esc(state.savedText)}</span></span><button type="button" class="autosave-pill ${state.autoSave?'on':''}" id="toggle-autosave" title="自动保存开关：编辑后自动写回已保存的工程文件并保留恢复副本" aria-pressed="${state.autoSave}"><i></i>自动保存: ${state.autoSave?'开':'关'}</button><span class="status-hint" id="tool-hint" aria-live="polite"></span><span class="status-message" id="status-message" role="status" aria-live="polite"></span></span><span class="status-right" title="音符数 · 小节数">${icon('music')}${p.notes.length}<span class="dot-sep"></span>${icon('ruler')}${p.length/4}</span></footer>${state.mixerOpen?mixerPanel():''}${state.recording?recordingBanner():''}${state.progress?progressBar():''}`);
+<button class="icon-btn ${state.ghost?'active':''}" id="ghost" aria-label="显示其他声部的音符（只读背景）" title="背景声部：显示其它声部的音符，只读" aria-pressed="${state.ghost}">${icon('layers')}</button><button class="icon-btn ${state.keyEdit.continuous?'active':''}" id="key-continuous" title="按住 ⌘ 移动指针连续落笔（默认每次按键只写一个）" aria-label="连续落笔" aria-pressed="${state.keyEdit.continuous}">${icon('penHold')}</button><div class="tool-divider"></div><select class="grid-select" id="grid" aria-label="网格吸附" title="网格吸附 · 快捷键 G / ⇧G 快速切换">${[[2,'1/2'],[1,'1/4'],[.5,'1/8'],[.25,'1/16'],[.125,'1/32'],[.0625,'1/64'],[0,'自由']].map(([value,name])=>`<option value="${value}" ${state.grid===value?'selected':''}>${name}</option>`).join('')}</select><button class="quantize-btn" id="quantize" title="量化选中音符；未选中时量化整个 Pattern" aria-label="量化">${icon('magnet')}</button><input class="zoom" id="zoom" type="range" min="${BEAT_MIN}" max="${BEAT_MAX}" step="any" value="${state.beatWidth}" aria-label="钢琴窗缩放（像素／拍）"></div>${panelExpandButton('piano-expand','钢琴窗',state.expandedPanel==='piano')}</div>${state.zen?zenBar():''}${scaleLegendHtml}${articulationBarMarkup(t)}<div class="mouseless-dock"><div class="mouseless-bar" aria-label="无鼠标快捷触控提示"><span class="ml-tag">无鼠标</span><span><kbd>Q</kbd>写入/长按延长</span><span><kbd>W</kbd>删除</span><span><kbd>E</kbd>裁剪</span><span><kbd>A</kbd>全选</span><span class="ml-sep"></span><span><kbd>R</kbd>选中</span><span><kbd>D</kbd>复制</span><span><kbd>Z</kbd>/<kbd>X</kbd>时值</span><span><kbd>C</kbd>/<kbd>V</kbd>力度</span><span><kbd>[</kbd>/<kbd>]</kbd>换轨</span><span><kbd>M</kbd>/<kbd>S</kbd>静/独</span></div></div><div id="lower-dock-host" class="lower-dock-host ${state.lowerTab==='piano'?'hidden':''}"></div><div class="piano-ruler ${state.lowerTab==='piano'?'':'hidden'}"><div class="piano-ruler-inner" id="piano-ruler-inner">${pianoRuler()}</div></div><div class="piano-scroll ${state.lowerTab==='piano'?'':'hidden'}" id="piano-scroll" tabindex="0" aria-label="${isDrum?'鼓组部件编辑区':'钢琴窗音符编辑区'}"><div class="piano-content" style="width:${Math.max(editorLength()*state.beatWidth+keyW,740)}px"><div class="keyboard ${isDrum?'drum-keyboard':''}" id="keyboard" aria-hidden="true">${keyboardHtml}</div><div class="note-grid" id="note-grid" style="width:${Math.max(editorLength()*state.beatWidth,686)}px">${pianoRows()}<div class="vertical-grid"></div><div class="pattern-end" style="left:${p.length*state.beatWidth}px"></div><div id="note-layer">${pianoNotes()}</div><div class="hover-cell hidden" id="hover-cell"></div><div class="scissors-line hidden" id="scissors-line"><span>✂</span></div><div class="piano-playhead" id="piano-playhead"></div><div class="lasso hidden" id="lasso"></div></div></div></div><div class="velocity ${state.lowerTab==='piano'?'':'hidden'}"><div class="velocity-label">${t.kind==='vocal'?`<button class="singer-dock ${state.voicebank?"":"empty"}" id="singer-dock" title="${state.voicebank?esc(state.voicebank.name)+" · 双击打开歌姬面板":"选择歌姬声库"}" aria-label="${state.voicebank?"当前歌姬 "+esc(state.voicebank.name)+"，双击打开歌姬面板":"选择歌姬声库"}">${singerAvatarMarkup()}</button>`:''}<button class="lane-chip ${state.laneOpen?"open":""}" id="lane-chip" aria-haspopup="menu" aria-expanded="${state.laneOpen}" title="底部通道：力度／弯音／表情…">${laneName(state.controllerLane)}<i>▾</i></button>${laneMenuMarkup()}</div><div class="velocity-inner" id="velocity-inner" style="width:${Math.max(p.length*state.beatWidth,686)}px"><div class="velocity-end" style="left:${p.length*state.beatWidth}px"></div><div class="velocity-gridline"></div><div id="velocity-layer">${velocityBars()}</div></div></div></div></section></div>${state.aiOpen?aiPanel():''}</main>${state.singerOpen?singerPanel():''}<footer class="statusbar"><span class="status-left"><span class="status-state"><i></i><span id="save-status">${esc(state.savedText)}</span></span><button type="button" class="autosave-pill ${state.autoSave?'on':''}" id="toggle-autosave" title="自动保存开关：编辑后自动写回已保存的工程文件并保留恢复副本" aria-pressed="${state.autoSave}"><i></i>自动保存: ${state.autoSave?'开':'关'}</button><span class="status-hint" id="tool-hint" aria-live="polite"></span><span class="status-message" id="status-message" role="status" aria-live="polite"></span></span><span class="status-right" title="音符数 · 小节数">${icon('music')}${p.notes.length}<span class="dot-sep"></span>${icon('ruler')}${p.length/4}</span></footer>${state.mixerOpen?mixerPanel():''}${state.dancersOpen?dancerStageMarkup():''}${state.recording?recordingBanner():''}${state.progress?progressBar():''}`);
   const paintIdleSpec=()=>{
     const tSpec=$('t-mini-spec');
     if(!tSpec||audio.running)return;
@@ -1030,100 +1048,269 @@ function bindMixer(){
     };
   });
 }
+let companionActivityBound=false;
+let companionLastMoveRecord=0;
+function ensureCompanionActivityTracking(){
+  if(companionActivityBound)return;
+  companionActivityBound=true;
+  const markActive=(e)=>{
+    if(e?.target?.closest?.('#dancer-stage'))return;
+    const now=Date.now();
+    state.companionLastActivityAt=now;
+    if(!audio.running&&state.companionMode!=='easter'){
+      state.companionNextEggAt=Math.max(state.companionNextEggAt,now+15000);
+    }
+  };
+  window.addEventListener('pointerdown',markActive,{passive:true,capture:true});
+  window.addEventListener('keydown',markActive,{passive:true,capture:true});
+  window.addEventListener('wheel',markActive,{passive:true,capture:true});
+  window.addEventListener('pointermove',(e)=>{
+    const now=Date.now();
+    if(now-companionLastMoveRecord<1200)return;
+    companionLastMoveRecord=now;
+    markActive(e);
+  },{passive:true,capture:true});
+}
+function companionPosStyle(){
+  if(!state.companionPos)return '';
+  const maxX=Math.max(12,(window.innerWidth||1200)-112);
+  const maxY=Math.max(48,(window.innerHeight||800)-132);
+  const x=clamp(state.companionPos.x,12,maxX);
+  const y=clamp(state.companionPos.y,48,maxY);
+  return `left:${Math.round(x)}px;top:${Math.round(y)}px;right:auto;bottom:auto;`;
+}
+function showCompanionBubble(text,durationMs=4200,kind='greet'){
+  if(!text){state.companionBubble=null;syncCompanionBubbleDom();return;}
+  state.companionBubble={text:String(text),until:Date.now()+durationMs,kind};
+  syncCompanionBubbleDom();
+}
+function syncCompanionBubbleDom(){
+  const stage=$('dancer-stage');
+  if(!stage)return;
+  const bubbleEl=stage.querySelector('#companion-bubble');
+  const textEl=stage.querySelector('#companion-bubble-text');
+  if(!bubbleEl||!textEl)return;
+  const active=state.companionBubble&&Date.now()<state.companionBubble.until;
+  if(active){
+    textEl.textContent=state.companionBubble.text;
+    bubbleEl.dataset.kind=state.companionBubble.kind||'greet';
+    bubbleEl.classList.remove('hidden');
+  }else{
+    bubbleEl.classList.add('hidden');
+  }
+}
+function triggerCompanionEasterEgg(manual=false){
+  const d=getDancer(state.companionId);
+  const egg=pickIdleEasterEgg(d,state.companionLastAction);
+  const now=Date.now();
+  state.companionMode='easter';
+  state.companionAction=egg.action;
+  state.companionLastAction=egg.action;
+  state.companionEasterUntil=now+(manual?6800:7800);
+  state.companionNextEggAt=now+22000;
+  showCompanionBubble(egg.text,manual?6800:7800,'easter');
+  const stage=$('dancer-stage');
+  const actor=stage?.querySelector('#companion-actor');
+  if(actor){actor.classList.remove('hop');void actor.offsetWidth;actor.classList.add('hop');}
+  updateCompanionSpriteDom();
+}
+let companionLastSpriteKey='';
+function updateCompanionSpriteDom(){
+  const stage=$('dancer-stage');
+  if(!stage)return;
+  const d=getDancer(state.companionId);
+  const now=Date.now();
+  const blink=now<state.companionBlinkUntil;
+  const mode=audio.running?'dance':(state.companionMode==='easter'&&now<state.companionEasterUntil?'easter':'idle');
+  const action=mode==='easter'?state.companionAction:'';
+  stage.style.setProperty('--dc',d.color);
+  stage.classList.toggle('is-dancing',audio.running);
+  stage.classList.toggle('is-easter',mode==='easter');
+  const spriteKey=`${d.id}|${mode}|${action}|${blink?1:0}|${state.companionFrame}`;
+  const box=stage.querySelector('#companion-sprite');
+  if(box&&spriteKey!==companionLastSpriteKey){
+    companionLastSpriteKey=spriteKey;
+    box.innerHTML=dancerSpriteSvg(d,state.companionFrame,{mode,action,blink});
+  }
+  const rect=stage.getBoundingClientRect?.();
+  if(rect&&rect.width>0)stage.classList.toggle('align-left',rect.left<280);
+  const nameEl=stage.querySelector('#companion-name-label');
+  if(nameEl&&nameEl.textContent!==d.name)nameEl.textContent=d.name;
+  syncCompanionBubbleDom();
+}
+function switchCompanionTo(id,{announce=true}={}){
+  const d=getDancer(id);
+  state.companionId=d.id;
+  state.companionMode=audio.running?'dance':'idle';
+  state.companionAction='';
+  state.companionLastAction='';
+  state.companionEasterUntil=0;
+  state.companionNextEggAt=Date.now()+18000;
+  state.dancerPickerOpen=false;
+  try{localStorage.setItem('kithara.companion.v1',d.id);}catch{}
+  const stage=$('dancer-stage');
+  const actor=stage?.querySelector('#companion-actor');
+  if(actor){
+    actor.dataset.dancerId=d.id;
+    actor.title=`${d.fullName||d.name} · 单击切换下一个角色 · 拖动可移到任意位置 · 右键选人`;
+    actor.classList.remove('swap-pop');void actor.offsetWidth;actor.classList.add('swap-pop');
+  }
+  updateCompanionSpriteDom();
+  if(announce)showCompanionBubble(d.greeting||`你好！我是${d.name}！`,4200,'greet');
+}
 function dancerStageMarkup(){
-  const active=state.dancerIds.map(getDancer);
-  const pickerHtml=state.dancerPickerOpen?`<div class="dancer-picker" role="dialog" aria-label="选择伴舞角色（最多 5 位）">
-    <div class="dp-top"><b>像素伴舞阵容（${active.length}/5）</b><button type="button" class="icon-btn" id="close-dancer-picker" aria-label="关闭阵容选择">${icon('close')}</button></div>
-    ${DANCER_GROUPS.map(g=>`<div class="dp-group"><b>${g.name}</b><div class="dp-list">${DANCERS.filter(d=>d.group===g.id).map(d=>{
-      const on=state.dancerIds.includes(d.id);
-      return `<button type="button" class="dp-chip ${on?'on':''}" data-toggle-dancer="${d.id}" style="--dc:${d.color}" title="${esc(d.fullName||d.name)}"><i></i><span>${esc(d.name)}</span></button>`;
+  const d=getDancer(state.companionId);
+  const now=Date.now();
+  const mode=audio.running?'dance':(state.companionMode==='easter'&&now<state.companionEasterUntil?'easter':'idle');
+  const action=mode==='easter'?state.companionAction:'';
+  const bubbleActive=state.companionBubble&&now<state.companionBubble.until;
+  const pickerHtml=state.dancerPickerOpen?`<div class="companion-picker" role="dialog" aria-label="选择像素桌面小助手">
+    <div class="dp-top"><b>像素小助手（共 ${DANCERS.length} 位）</b><button type="button" class="icon-btn" id="close-dancer-picker" aria-label="关闭角色列表">${icon('close')}</button></div>
+    ${DANCER_GROUPS.map(g=>`<div class="dp-group"><b>${g.name}</b><div class="dp-list">${DANCERS.filter(item=>item.group===g.id).map(item=>{
+      const on=state.companionId===item.id;
+      return `<button type="button" class="dp-chip ${on?'on':''}" data-pick-companion="${item.id}" style="--dc:${item.color}" title="${esc(item.fullName||item.name)}"><i></i><span>${esc(item.name)}</span></button>`;
     }).join('')}</div></div>`).join('')}
   </div>`:'';
-  return `<div class="dancer-dock ${audio.running?'is-dancing':''}" id="dancer-stage" aria-label="像素伴舞小人">
-    <div class="ds-inline-floor" id="ds-floor">
-      ${active.map((d,idx)=>`<button type="button" class="ds-actor" draggable="true" data-dancer-id="${d.id}" data-dancer-idx="${idx}" style="--dc:${d.color}" title="${esc(d.fullName||d.name)} · 点击互动跳跃 · 拖拽调换站位">
-        <span class="ds-sprite">${dancerSpriteSvg(d,state.dancerFrame)}</span>
-      </button>`).join('')}
-    </div>
-    <div class="ds-eq-mini" id="ds-eq" aria-hidden="true">${Array.from({length:6},(_,i)=>`<i data-eq-bar="${i}"></i>`).join('')}</div>
-    <button type="button" class="small-btn ds-roster-pill ${state.dancerPickerOpen?'active':''}" id="dancer-roster-btn" title="切换伴舞角色（东方 · 歌姬 · 神椿 V.W.P，共 13 位）">伴舞 ${active.length}</button>
-    <button type="button" class="icon-btn ds-hide-btn" id="close-dancers" aria-label="收起伴舞小人" title="收起伴舞小人">${icon('close')}</button>
+  return `<aside class="companion-widget ${audio.running?'is-dancing':''} ${mode==='easter'?'is-easter':''}" id="dancer-stage" style="--dc:${d.color};${companionPosStyle()}" aria-label="像素桌面小助手">
     ${pickerHtml}
-  </div>`;
+    <div class="companion-bubble ${bubbleActive?'':'hidden'}" id="companion-bubble" data-kind="${esc(state.companionBubble?.kind||'greet')}" role="status" aria-live="polite">
+      <span class="cb-text" id="companion-bubble-text">${esc(bubbleActive?state.companionBubble.text:'')}</span>
+      <button type="button" class="cb-close" id="companion-bubble-close" aria-label="关闭气泡" title="关闭气泡">×</button>
+    </div>
+    <div class="companion-stage-wrap">
+      <button type="button" class="companion-hide-btn" id="close-dancers" aria-label="收起像素小助手" title="暂时收起（点顶栏音符按钮可召回）">×</button>
+      <button type="button" class="companion-actor" id="companion-actor" data-dancer-id="${d.id}" title="${esc(d.fullName||d.name)} · 单击切换下一个角色 · 拖动可移到任意位置 · 右键选人">
+        <span class="companion-sprite" id="companion-sprite">${dancerSpriteSvg(d,state.companionFrame,{mode,action,blink:now<state.companionBlinkUntil})}</span>
+      </button>
+    </div>
+    <div class="companion-bar">
+      <button type="button" class="companion-name-pill ${state.dancerPickerOpen?'active':''}" id="dancer-roster-btn" title="点击展开全部 ${DANCERS.length} 位角色 · 双击复位回右下角"><i class="cb-dot"></i><span id="companion-name-label">${esc(d.name)}</span></button>
+      <button type="button" class="companion-egg-btn" id="companion-egg-btn" title="戳一戳触发专属彩蛋动作">✦</button>
+    </div>
+  </aside>`;
 }
 let dancerAnimTimer=0;
 function stopDancerLoop(){if(dancerAnimTimer){clearInterval(dancerAnimTimer);dancerAnimTimer=0;}}
 function startDancerLoop(){
   stopDancerLoop();
   if(!state.dancersOpen)return;
+  ensureCompanionActivityTracking();
   const tick=()=>{
     if(!state.dancersOpen){stopDancerLoop();return;}
     if(document.hidden)return;
     const stage=$('dancer-stage');
     if(!stage)return;
-    stage.classList.toggle('is-dancing',audio.running);
-    const seq=audio.running?[1,2,1,0]:[0,1,0,0];
-    state.dancerFrame=seq[(Math.floor(Date.now()/(audio.running?Math.max(120,30000/Math.max(40,project.bpm)):680)))%seq.length];
-    stage.querySelectorAll('.ds-actor').forEach((el,idx)=>{
-      const d=getDancer(el.dataset.dancerId);
-      const frame=audio.running?((state.dancerFrame+idx)%3):state.dancerFrame;
-      const box=el.querySelector('.ds-sprite');
-      if(box)box.innerHTML=dancerSpriteSvg(d,frame);
-    });
-    const lvl=audio.running?(audio.levels().master||0):0.06;
-    stage.querySelectorAll('[data-eq-bar]').forEach((bar,i)=>{
-      const wave=0.45+0.55*Math.abs(Math.sin(Date.now()/180+i*0.8));
-      const h=Math.max(12,Math.min(100,Math.round((lvl*1.35*wave+0.08)*100)));
-      bar.style.height=h+'%';
-    });
+    const now=Date.now();
+    const d=getDancer(state.companionId);
+    if(audio.running){
+      // 播放音乐时立刻起身踩 BPM 跳专属舞步；如果刚才在打瞌睡则弹一句开心提示
+      if(!state.companionWasDancing&&state.companionMode==='easter'){
+        const quip=(d.danceQuips||[])[Math.floor(Math.random()*(d.danceQuips?.length||1))]||'音乐响起，跟上节拍！♪';
+        showCompanionBubble(quip,2800,'dance');
+      }
+      state.companionWasDancing=true;
+      state.companionMode='dance';
+      state.companionAction='';
+      state.companionEasterUntil=0;
+      const stepMs=Math.max(115,Math.round(30000/Math.max(40,project.bpm||120)));
+      state.companionFrame=Math.floor(now/stepMs)%4;
+      const lvl=audio.levels().master||0;
+      stage.style.setProperty('--beat-energy',Math.min(1,lvl*1.8).toFixed(2));
+    }else{
+      if(state.companionWasDancing){
+        state.companionWasDancing=false;
+        state.companionMode='idle';
+        state.companionNextEggAt=now+16000;
+      }
+      // 自然眨眼
+      if(now>=state.companionNextBlinkAt){
+        state.companionBlinkUntil=now+170;
+        state.companionNextBlinkAt=now+2600+Math.floor(Math.random()*3200);
+      }
+      // 结束已过期的彩蛋回到呼吸待机
+      if(state.companionMode==='easter'&&now>=state.companionEasterUntil){
+        state.companionMode='idle';
+        state.companionAction='';
+      }
+      // 闲置发呆检测：用户 15 秒未操作且未播放音乐时自动触发角色专属彩蛋
+      const idleMs=now-state.companionLastActivityAt;
+      if(state.companionMode!=='easter'&&idleMs>=15000&&now>=state.companionNextEggAt){
+        triggerCompanionEasterEgg(false);
+        return;
+      }
+      state.companionFrame=Math.floor(now/(state.companionMode==='easter'?420:760))%4;
+      stage.style.setProperty('--beat-energy','0');
+    }
+    if(state.companionBubble&&now>=state.companionBubble.until){
+      state.companionBubble=null;
+    }
+    updateCompanionSpriteDom();
   };
   tick();
-  dancerAnimTimer=setInterval(tick,Math.max(110,Math.round(30000/Math.max(60,project.bpm))));
+  dancerAnimTimer=setInterval(tick,130);
 }
 function bindDancers(){
   const stage=$('dancer-stage');
   if(!stage)return;
-  if($('close-dancers'))$('close-dancers').onclick=()=>{state.dancersOpen=false;state.dancerPickerOpen=false;stopDancerLoop();render();};
+  if($('close-dancers'))$('close-dancers').onclick=()=>{state.dancersOpen=false;state.dancerPickerOpen=false;try{localStorage.setItem('kithara.companion.open.v1','0');}catch{}stopDancerLoop();render();};
   if($('close-dancer-picker'))$('close-dancer-picker').onclick=()=>{state.dancerPickerOpen=false;render();};
-  if($('dancer-roster-btn'))$('dancer-roster-btn').onclick=()=>{state.dancerPickerOpen=!state.dancerPickerOpen;render();};
-  stage.querySelectorAll('[data-toggle-dancer]').forEach(btn=>btn.onclick=()=>{
-    const id=btn.dataset.toggleDancer;
-    const has=state.dancerIds.includes(id);
-    if(has){
-      if(state.dancerIds.length<=1){toast('舞台至少保留 1 位伴舞');return;}
-      state.dancerIds=state.dancerIds.filter(x=>x!==id);
-    }else{
-      if(state.dancerIds.length>=5)state.dancerIds=state.dancerIds.slice(1);
-      state.dancerIds=[...state.dancerIds,id];
-    }
-    try{localStorage.setItem('kithara.dancers.v1',JSON.stringify(state.dancerIds));}catch{}
+  if($('companion-bubble-close'))$('companion-bubble-close').onclick=(e)=>{e.stopPropagation();showCompanionBubble(null);};
+  if($('companion-egg-btn'))$('companion-egg-btn').onclick=(e)=>{e.stopPropagation();triggerCompanionEasterEgg(true);};
+  if($('dancer-roster-btn')){
+    $('dancer-roster-btn').onclick=(e)=>{e.stopPropagation();state.dancerPickerOpen=!state.dancerPickerOpen;render();};
+    $('dancer-roster-btn').ondblclick=(e)=>{e.stopPropagation();state.companionPos=null;try{localStorage.removeItem('kithara.companion.pos.v1');}catch{}render();toast('像素小助手已复位回右下角');};
+  }
+  stage.querySelectorAll('[data-pick-companion]').forEach(btn=>btn.onclick=(e)=>{
+    e.stopPropagation();
+    const id=btn.dataset.pickCompanion;
+    state.dancerPickerOpen=false;
     render();
+    switchCompanionTo(id,{announce:true});
   });
-  let dragDancerId=null;
-  stage.querySelectorAll('.ds-actor').forEach(el=>{
-    const did=el.dataset.dancerId;
-    el.onclick=()=>{
-      el.classList.remove('hop');void el.offsetWidth;el.classList.add('hop');
-    };
-    el.ondragstart=e=>{dragDancerId=did;el.classList.add('is-dragging');e.dataTransfer.effectAllowed='move';};
-    el.ondragend=()=>{el.classList.remove('is-dragging');stage.querySelectorAll('.ds-actor.drop-left,.ds-actor.drop-right').forEach(x=>x.classList.remove('drop-left','drop-right'));dragDancerId=null;};
-    el.ondragover=e=>{if(!dragDancerId||dragDancerId===did)return;e.preventDefault();const r=el.getBoundingClientRect();const after=e.clientX>r.left+r.width/2;el.classList.toggle('drop-left',!after);el.classList.toggle('drop-right',after);};
-    el.ondragleave=()=>el.classList.remove('drop-left','drop-right');
-    el.ondrop=e=>{
-      if(!dragDancerId||dragDancerId===did)return;
+  const actor=$('companion-actor');
+  if(actor){
+    actor.oncontextmenu=(e)=>{e.preventDefault();e.stopPropagation();state.dancerPickerOpen=!state.dancerPickerOpen;render();};
+    actor.onpointerdown=(e)=>{
+      if(e.button!==0)return;
       e.preventDefault();
-      const after=el.classList.contains('drop-right');
-      el.classList.remove('drop-left','drop-right');
-      const arr=[...state.dancerIds];
-      const fi=arr.indexOf(dragDancerId);if(fi<0)return;
-      arr.splice(fi,1);
-      let ti=arr.indexOf(did);if(after)ti+=1;
-      arr.splice(Math.max(0,ti),0,dragDancerId);
-      state.dancerIds=arr;
-      try{localStorage.setItem('kithara.dancers.v1',JSON.stringify(state.dancerIds));}catch{}
-      render();
+      const startX=e.clientX,startY=e.clientY;
+      const rect=stage.getBoundingClientRect();
+      const origLeft=rect.left,origTop=rect.top;
+      let moved=false;
+      const onMove=(ev)=>{
+        const dx=ev.clientX-startX,dy=ev.clientY-startY;
+        if(!moved&&Math.hypot(dx,dy)<6)return;
+        moved=true;
+        stage.classList.add('is-dragging');
+        const maxX=Math.max(12,window.innerWidth-rect.width-8);
+        const maxY=Math.max(48,window.innerHeight-rect.height-28);
+        const nx=clamp(origLeft+dx,12,maxX);
+        const ny=clamp(origTop+dy,48,maxY);
+        state.companionPos={x:nx,y:ny};
+        stage.style.left=`${Math.round(nx)}px`;
+        stage.style.top=`${Math.round(ny)}px`;
+        stage.style.right='auto';
+        stage.style.bottom='auto';
+      };
+      const onUp=(ev)=>{
+        window.removeEventListener('pointermove',onMove);
+        window.removeEventListener('pointerup',onUp);
+        stage.classList.remove('is-dragging');
+        if(moved){
+          try{localStorage.setItem('kithara.companion.pos.v1',JSON.stringify(state.companionPos));}catch{}
+          return;
+        }
+        // 单击小人：Alt+单击触发彩蛋，普通单击立刻切换下一位像素角色！
+        if(ev.altKey){
+          triggerCompanionEasterEgg(true);
+        }else{
+          switchCompanionTo(nextDancerId(state.companionId),{announce:true});
+        }
+      };
+      window.addEventListener('pointermove',onMove);
+      window.addEventListener('pointerup',onUp);
     };
-  });
+  }
 }
 
 const meterPeaks=new Map();
@@ -1283,7 +1470,7 @@ function currentSingerSummary(track){
     return {name:nm,sub:synced?'VOCALOID5 真声已回轨':'VOCALOID5 · 可发往渲染',ready:true,avatar:singerPixelAvatarSvg({name:nm})};
   }
   if(engine==='builtin'){
-    const s=getBuiltinSinger(track?.vocal?.singerId||'harmonia-sora');
+    const s=getBuiltinSinger(track?.vocal?.singerId||track?.vocal?.builtinSinger||'harmonia-sora');
     return {name:s.name,sub:`内置即唱 · ${s.voiceType}`,ready:true,avatar:singerPixelAvatarSvg(s)};
   }
   if(engine==='diffsinger'){
@@ -1334,6 +1521,13 @@ async function chooseVoicebank(){
     if(result.canceled){state.voicebankStatus=state.voicebank?'ready':'none';render();return;}
     message=await applyVoicebank(result);
     try{localStorage.setItem('museline-voicebank-path',result.path||'');}catch{}
+    const t=currentTrack();
+    if(t&&t.kind==='vocal'){
+      const cleanName=/teto|テト|重音/i.test(result.name||result.path||'')?'重音 Teto':(result.name||'本地声库');
+      mutate(`切换声库：${cleanName}`,()=>{
+        t.vocal={...(t.vocal||{}),engine:'utau',voicebankPath:result.path||'',singerName:cleanName};
+      });
+    }
   }catch(error){state.voicebankStatus='error';state.voicebankError=error.message;}
   render();
   if(message)toast(message);
@@ -1389,6 +1583,15 @@ async function loadVoicebankPath(target,announce=true){
     if(!result.ok)throw new Error(result.error);
     message=await applyVoicebank(result);
     try{localStorage.setItem('museline-voicebank-path',result.path||'');}catch{}
+    if(announce){
+      const t=currentTrack();
+      if(t&&t.kind==='vocal'){
+        const cleanName=/teto|テト|重音/i.test(result.name||result.path||'')?'重音 Teto':(result.name||'本地声库');
+        mutate(`切换声库：${cleanName}`,()=>{
+          t.vocal={...(t.vocal||{}),engine:'utau',voicebankPath:result.path||target,singerName:cleanName};
+        });
+      }
+    }
   }catch(error){state.voicebankStatus='error';state.voicebankError=error?.message||String(error);message='';render();toast('声库加载失败：'+(error?.message||String(error)),'warn');return;}
   render();
   if(announce&&message)toast(message);
@@ -1429,15 +1632,31 @@ async function autoPickVoicebank(langHint='ja',preferHint=''){
   }catch{return false;}
 }
 async function ensureVoicebankForProject(){
-  const vocalTrack=project.tracks.find(t=>t.kind==='vocal'&&t.vocal?.engine!=='diffsinger'&&t.vocal?.engine!=='builtin');
+  const vocalTrack=project.tracks.find(t=>t.kind==='vocal'&&!['diffsinger','builtin','vocaloid'].includes(t.vocal?.engine));
   if(!vocalTrack)return;
+  const explicitPath=vocalTrack.vocal?.voicebankPath||'';
+  if(explicitPath){
+    if(state.voicebank?.path===explicitPath)return;
+    if(bridge?.voicebankLoad){
+      try{
+        const loaded=await bridge.voicebankLoad(explicitPath);
+        if(loaded?.ok){
+          await applyVoicebank(loaded);
+          try{localStorage.setItem('museline-voicebank-path',loaded.path||'');}catch{}
+          render();
+          return;
+        }
+      }catch{}
+    }
+  }
+  const hasExplicitSinger=Boolean(explicitPath||vocalTrack.vocal?.singerId);
   const lang=String(vocalTrack.vocal?.language||'ja').toLowerCase();
   const preferHint=`${project.name||''} ${vocalTrack.name||''}`;
-  const wantsTeto=/teto|テト|重音/i.test(preferHint);
+  const wantsTeto=!hasExplicitSinger&&/teto|テト|重音/i.test(preferHint);
   const cur=state.voicebank;
   const curLabel=`${cur?.name||''} ${cur?.path||''} ${cur?.character?.name||''}`;
   const wrongExtra=cur&&(cur.entries?.length||0)<80;
-  const wrongLang=cur&&!wantsTeto&&(
+  const wrongLang=cur&&!wantsTeto&&!hasExplicitSinger&&(
     (lang.startsWith('zh')&&!/chn|chinese|zh|kumi|luo|中文/i.test(curLabel))||
     (lang.startsWith('ja')&&/chn|chinese|kumi|matteo/i.test(curLabel))
   );
@@ -4144,7 +4363,7 @@ function bindUI(){
   document.querySelectorAll('[data-zen-slot]').forEach(button=>{button.onclick=openZenKeys;});
   $('play').onclick=togglePlay;if($('stop'))$('stop').onclick=()=>{audio.stop();state.previewing=false;audio.setProject(project);};$('loop').onclick=()=>{audio.loop=!audio.loop;if(audio.loop&&state.loopRange){audio.setLoopRange(state.loopRange);audio.seek(state.loopRange.start);}render();};$('record').onclick=toggleRecording;
   $('toggle-ai').onclick=()=>{state.aiOpen=!state.aiOpen;render();};
-  if($('toggle-dancers'))$('toggle-dancers').onclick=()=>{state.dancersOpen=!state.dancersOpen;render();};
+  if($('toggle-dancers'))$('toggle-dancers').onclick=()=>{state.dancersOpen=!state.dancersOpen;try{localStorage.setItem('kithara.companion.open.v1',state.dancersOpen?'1':'0');}catch{}if(state.dancersOpen){const d=getDancer(state.companionId);state.companionBubble={text:d.greeting||`你好！我是${d.name}！`,until:Date.now()+4000,kind:'greet'};}render();};
   if(state.dancersOpen)bindDancers();
   if($('toggle-autosave'))$('toggle-autosave').onclick=()=>{state.autoSave=!state.autoSave;try{localStorage.setItem('kithara.autosave.v1',state.autoSave?'1':'0');}catch{}render();toast(state.autoSave?'已开启自动保存（编辑后自动保存）':'已关闭自动保存');};
   if($('toggle-mixer'))$('toggle-mixer').onclick=()=>{state.mixerOpen=!state.mixerOpen;if(state.mixerOpen)state.singerOpen=false;else if(state.expandedPanel==='mixer')state.expandedPanel=null;render();};
@@ -4196,7 +4415,7 @@ $('track-rows').onclick=e=>{
   const arm=e.target.closest('[data-arm]');
   if(arm){e.stopPropagation();const id=arm.dataset.arm;if(state.armed.has(id))state.armed.delete(id);else state.armed.add(id);render();return;}
   const swap=e.target.closest('[data-swap]');
-  if(swap){e.stopPropagation();const id=swap.dataset.swap;const t=project.tracks.find(item=>item.id===id);if(!t)return;chooseClip(t.id,t.clips[0]?.id||null);showInstruments({add:false});return;}
+  if(swap){e.stopPropagation();const id=swap.dataset.swap;const t=project.tracks.find(item=>item.id===id);if(!t)return;chooseClip(t.id,t.clips[0]?.id||null);if(t.kind==='vocal'){state.lowerTab='vocal';render();}else{showInstruments({add:false});}return;}
   const mute=e.target.closest('[data-mute]'),solo=e.target.closest('[data-solo]');
   if(mute){
     e.stopPropagation();
@@ -4691,7 +4910,7 @@ function arrangePointerDown(event){if(event.button!==0&&event.button!==2)return;
         state.loopRange=snapped;
         audio.setLoopRange(snapped);
         audio.loop=true;
-        if(!audio.running)audio.seek(snapped.start);else{audio.stop();audio.seek(snapped.start);audio.setProject(project);}
+        audio.seek(snapped.start);
         render();
         toast(snapped.start/4+1+'–'+snapped.end/4+' 小节循环');
       }else{render();}
@@ -4738,29 +4957,37 @@ function doTapTempo(){
   }
 }
 async function togglePlay(){
-  if(state.playPreparing){audio.cancelPendingPlay();toast('正在取消播放准备…');return;}
+  if(state.playPreparing){state.playCancelRequested=true;audio.cancelPendingPlay();toast('正在取消播放准备…');return;}
   if(state.busy)return;
   if(audio.running){audio.pause();return;}
   state.previewing=false;
+  state.playCancelRequested=false;
   state.busy=true;state.playPreparing=true;
-  await ensureVoicebankForProject();
-  const revision=state.revision;
-  setProgress('正在准备播放…',0,0,true);
   try{
-    const result=await audio.play(project,audio.position,{
-      onProgress:({done,total})=>setProgress(`正在合成歌声 ${done}/${total} · 完成后自动播放`,done,total,true),
-      shouldCancel:()=>state.revision!==revision
-    });
-    if(result?.cancelled){toast('已取消播放准备');return;}
-    const info=audio.vocalInfo||{};
-    if(project.tracks.some(t=>t.kind==='vocal')){
-      if(!state.voicebank&&project.tracks.some(t=>t.kind==='vocal'&&t.vocal?.engine!=='diffsinger'&&t.vocal?.engine!=='builtin'))toast('UTAU 歌声轨需要先选择声库，或在「歌姬舞台」一键切换内置歌姬。');
-      if(info.misses)toast(`歌声有 ${info.misses} 项未能渲染 · ${info.details?.[0]?.reason||'请检查歌词和声库'}`);
+    for(let attempt=0;attempt<4;attempt++){
+      await ensureVoicebankForProject();
+      if(state.playCancelRequested){toast('已取消播放准备');return;}
+      const revision=state.revision;
+      setProgress(attempt?'参数已更新，正在重新合成歌声…':'正在准备播放…',0,0,true);
+      const result=await audio.play(project,audio.position,{
+        onProgress:({done,total})=>setProgress(`正在合成歌声 ${done}/${total} · 完成后自动播放`,done,total,true),
+        shouldCancel:()=>state.playCancelRequested||state.revision!==revision
+      });
+      if(result?.cancelled){
+        if(state.playCancelRequested){toast('已取消播放准备');return;}
+        continue;
+      }
+      const info=audio.vocalInfo||{};
+      if(project.tracks.some(t=>t.kind==='vocal')){
+        if(!state.voicebank&&project.tracks.some(t=>t.kind==='vocal'&&!['diffsinger','builtin','vocaloid'].includes(t.vocal?.engine)))toast('UTAU 歌声轨需要先选择声库，或在「歌姬舞台」一键切换内置歌姬。');
+        if(info.misses)toast(`歌声有 ${info.misses} 项未能渲染 · ${info.details?.[0]?.reason||'请检查歌词和声库'}`);
+      }
+      const missingAudio=audio.audioInfo?.missing||[];
+      if(missingAudio.length)toast(`有 ${missingAudio.length} 个音频素材缺失，该片段不会发声。`);
+      return;
     }
-    const missingAudio=audio.audioInfo?.missing||[];
-    if(missingAudio.length)toast(`有 ${missingAudio.length} 个音频素材缺失，该片段不会发声。`);
   }catch(error){errorMessage(error);}
-  finally{state.playPreparing=false;state.busy=false;clearProgress();}
+  finally{state.playCancelRequested=false;state.playPreparing=false;state.busy=false;clearProgress();}
 }
 
 audio.setProject(project);audio.onPosition=()=>updatePlayheads();if(project.soundfont!==false)ensureSoundFont();restoreVoicebank();refreshAudioInputs();audio.onRunning=()=>{refreshMixerRate();startMeters();const b=$('play');if(b){b.innerHTML=icon(audio.running?'pause':'play');b.classList.toggle('playing',audio.running);b.setAttribute('aria-label',audio.running?'暂停':'播放');}};

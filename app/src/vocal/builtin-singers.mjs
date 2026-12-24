@@ -184,8 +184,15 @@ function stepResonator(res, x) {
   return y;
 }
 
+const SIN_LUT_SIZE = 2048;
+const SIN_LUT_MASK = SIN_LUT_SIZE - 1;
+const SIN_LUT = new Float32Array(SIN_LUT_SIZE);
+for (let i = 0; i < SIN_LUT_SIZE; i += 1) {
+  SIN_LUT[i] = Math.sin((2 * Math.PI * i) / SIN_LUT_SIZE);
+}
+
 /**
- * 渲染单段内置虚拟歌姬人声（纯 DSP、同步快速、零外部依赖、完整支持 14 款调音风格 + XY 情绪盘）。
+ * 渲染单段内置虚拟歌姬人声（纯 DSP、控制率加速、零外部依赖、完整支持 14 款调音风格 + XY 情绪盘）。
  */
 export function renderBuiltinSingerPhrase({ notes, singerId = 'harmonia-sora', sampleRate = 44100, lengthSeconds, style = null, language = 'ja' }) {
   const singer = getBuiltinSinger(singerId);
@@ -195,6 +202,11 @@ export function renderBuiltinSingerPhrase({ notes, singerId = 'harmonia-sora', s
   const expressive = applyAutoVocalExpression(notes, settings);
   const voices = planPitchCurve(expressive, settings);
   let rendered = 0;
+  let minWritten = total;
+  let maxWritten = 0;
+  const invSr = 1 / sampleRate;
+  const attackSec = Math.max(1e-4, settings.attack || 0.02);
+  const halfRelSec = Math.max(1e-4, (settings.release || 0.08) * 0.5);
 
   for (let idx = 0; idx < expressive.length; idx += 1) {
     const note = expressive[idx];
@@ -214,6 +226,15 @@ export function renderBuiltinSingerPhrase({ notes, singerId = 'harmonia-sora', s
     const breath = clamp((Number.isFinite(note.breath) ? note.breath : singer.breathFloor) + Math.max(0, settings.breathBias || 0) * 0.45, 0.02, 0.9);
     const tension = clamp((settings.tensionBoost || 0) / 4, -0.75, 1.0);
     const vel = clamp(note.velocity ?? 0.8, 0.15, 1.0);
+    const outVelGain = 0.34 + 0.42 * vel;
+    const edgeGain = clamp(0.18 + tension * 0.18 + singer.shimmer * 0.2, 0.05, 0.45);
+    const breathExcGain = breath * 0.24;
+    const breathAirGain = breath * 0.085;
+    const warmth = singer.warmth;
+    const subMix = singer.subMix;
+    const hardTune = Boolean(settings.hardTune);
+    const voiceStart = voice.start;
+    const voiceDur = Math.max(0.01, voice.end - voice.start);
 
     // 声道共振峰随张口度与歌手声线自适应缩放
     const tractScale = singer.formantScale * (0.94 + open * 0.11);
@@ -221,6 +242,10 @@ export function renderBuiltinSingerPhrase({ notes, singerId = 'harmonia-sora', s
       res: makeResonator(f * tractScale, bw * (1.08 - tension * 0.18), sampleRate),
       amp
     }));
+    const f0 = formants[0]?.res, a0 = formants[0]?.amp || 0;
+    const f1 = formants[1]?.res, a1 = formants[1]?.amp || 0;
+    const f2 = formants[2]?.res, a2 = formants[2]?.amp || 0;
+    const f3 = formants[3]?.res, a3 = formants[3]?.amp || 0;
 
     // 柔和声门波 + 轻度谐波亮度 + 呼吸气声
     let phase = 0;
@@ -233,16 +258,28 @@ export function renderBuiltinSingerPhrase({ notes, singerId = 'harmonia-sora', s
       : ac.consonant === 'aspirate' ? Math.round(0.028 * sampleRate)
       : 0;
     consLen = Math.min(consLen, Math.floor(len * 0.35));
+    const cGain = ac.consonant === 'sibilant' ? 0.15 : ac.consonant === 'plosive' ? 0.22 : 0.12;
+    const invConsLen = consLen > 0 ? 1 / consLen : 0;
 
     const fadeIn = Math.max(1, Math.round(Math.max(0.006, settings.attack) * sampleRate));
     const fadeOut = Math.max(1, Math.round(Math.max(0.018, settings.release) * sampleRate));
+    const invFadeIn = Math.PI / fadeIn;
+    const invFadeOut = Math.PI / fadeOut;
+
+    // 控制率（每 16 采样 = 0.36ms 更新一次目标基频，消除百万次 Math.pow 与对象分配）
+    let hz = 440 * Math.pow(2, (clamp(note.pitch + pitchOffsetAt(voice, writeStart * invSr), 28, 102) - 69) / 12);
+    let hzStep = 0;
 
     for (let i = 0; i < len; i += 1) {
       const sampleIdx = writeStart + i;
-      const tSec = sampleIdx / sampleRate;
-      const semiOffset = pitchOffsetAt(voice, tSec);
-      const midi = clamp(note.pitch + semiOffset, 28, 102);
-      const hz = 440 * (2 ** ((midi - 69) / 12));
+      if ((i & 15) === 0) {
+        const nextI = Math.min(len - 1, i + 16);
+        const midiNext = clamp(note.pitch + pitchOffsetAt(voice, (writeStart + nextI) * invSr), 28, 102);
+        const hzNext = 440 * Math.pow(2, (midiNext - 69) / 12);
+        hzStep = nextI > i ? (hzNext - hz) / (nextI - i) : 0;
+      } else {
+        hz += hzStep;
+      }
 
       seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
       const white = (seed >>> 0) / 2147483648 - 1;
@@ -258,71 +295,98 @@ export function renderBuiltinSingerPhrase({ notes, singerId = 'harmonia-sora', s
       }
 
       // 微小人类级音高抖动（Hard-Tune 模式下完全锁死 0 抖动）
-      const jitter = settings.hardTune ? 0 : lpNoise * 0.0018;
-      phase += (hz * (1 + jitter)) / sampleRate;
+      const jitter = hardTune ? 0 : lpNoise * 0.0018;
+      phase += (hz * (1 + jitter)) * invSr;
       if (phase >= 1) phase -= Math.floor(phase);
-      subPhase += (hz * 0.5) / sampleRate;
+      subPhase += (hz * 0.5) * invSr;
       if (subPhase >= 1) subPhase -= Math.floor(subPhase);
 
-      // 声门波形（平滑软锯齿 + 温暖基频正弦 + 高张力偶次谐波）
+      // 声门波形（查找表正弦 + 柔和锯齿 + 温暖基频 + 高张力谐波）
       const p = phase;
       const glottal = p < 0.62
-        ? Math.sin((Math.PI * p) / 0.62) - 0.34 * Math.sin((2 * Math.PI * p) / 0.62)
+        ? SIN_LUT[(p * 1651.6129) & SIN_LUT_MASK] - 0.34 * SIN_LUT[(p * 3303.2258) & SIN_LUT_MASK]
         : -0.22 * Math.exp(-9 * (p - 0.62));
-      const warmFund = Math.sin(2 * Math.PI * p) * singer.warmth;
-      const edge = (2 * p - 1) * clamp(0.18 + tension * 0.18 + singer.shimmer * 0.2, 0.05, 0.45);
-      const sub = Math.sin(2 * Math.PI * subPhase) * singer.subMix;
-      const excitation = glottal * 0.68 + warmFund * 0.35 + edge * 0.42 + sub + lpNoise * (breath * 0.24);
+      const warmFund = SIN_LUT[(p * SIN_LUT_SIZE) & SIN_LUT_MASK] * warmth;
+      const edge = (2 * p - 1) * edgeGain;
+      const sub = SIN_LUT[(subPhase * SIN_LUT_SIZE) & SIN_LUT_MASK] * subMix;
+      const excitation = glottal * 0.68 + warmFund * 0.35 + edge * 0.42 + sub + lpNoise * breathExcGain;
 
       let vocal = 0;
-      for (const f of formants) {
-        vocal += stepResonator(f.res, excitation) * f.amp;
-      }
+      if (f0) vocal += stepResonator(f0, excitation) * a0;
+      if (f1) vocal += stepResonator(f1, excitation) * a1;
+      if (f2) vocal += stepResonator(f2, excitation) * a2;
+      if (f3) vocal += stepResonator(f3, excitation) * a3;
       // 轻度明亮气场直通分量
-      vocal = vocal * 2.15 + warmFund * 0.16 + lpNoise * breath * 0.085;
+      vocal = vocal * 2.15 + warmFund * 0.16 + lpNoise * breathAirGain;
 
       // 辅音起头瞬态
       if (i < consLen) {
-        const cEnv = Math.sin(Math.PI * (i / Math.max(1, consLen)));
-        const cGain = ac.consonant === 'sibilant' ? 0.15 : ac.consonant === 'plosive' ? 0.22 : 0.12;
-        vocal = vocal * (0.4 + 0.6 * (i / Math.max(1, consLen))) + hp * cEnv * cGain;
+        const u = i * invConsLen;
+        const cEnv = SIN_LUT[(u * 1024) & SIN_LUT_MASK];
+        vocal = vocal * (0.4 + 0.6 * u) + hp * cEnv * cGain;
       }
 
-      const envIn = i < fadeIn ? 0.5 - 0.5 * Math.cos((Math.PI * (i + 1)) / fadeIn) : 1;
+      const envIn = i < fadeIn ? 0.5 - 0.5 * Math.cos((i + 1) * invFadeIn) : 1;
       const remain = len - i;
-      const envOut = remain < fadeOut ? 0.5 - 0.5 * Math.cos((Math.PI * remain) / fadeOut) : 1;
-      const env = envIn * envOut * clamp(gainAt(voice, tSec, settings) / Math.max(0.2, 0.35 + 0.65 * voice.velocity), 0.15, 1.0);
-      output[sampleIdx] += vocal * env * (0.34 + 0.42 * vel);
+      const envOut = remain < fadeOut ? 0.5 - 0.5 * Math.cos(remain * invFadeOut) : 1;
+      const local = sampleIdx * invSr - voiceStart;
+      let gEnv = 1;
+      if (local < attackSec) gEnv = local > 0 ? local / attackSec : 0;
+      const tail = voiceDur - local;
+      if (tail < halfRelSec) gEnv *= tail > 0 ? tail / halfRelSec : 0;
+      if (gEnv < 0.15) gEnv = 0.15;
+      output[sampleIdx] += vocal * envIn * envOut * gEnv * outVelGain;
     }
+    if (writeStart < minWritten) minWritten = writeStart;
+    if (writeEnd > maxWritten) maxWritten = writeEnd;
     rendered += 1;
   }
 
-  // 直流去除 + 丝滑暖润防削波
-  const dc = 1 - Math.exp((-2 * Math.PI * 75) / sampleRate);
-  let dcState = 0;
-  for (let i = 0; i < output.length; i += 1) {
-    dcState += dc * (output[i] - dcState);
-    const s = (output[i] - dcState) * 0.92;
-    output[i] = Math.abs(s) > 0.88 ? Math.tanh(s) : s;
+  // 直流去除 + 丝滑暖润防削波（仅处理有声区间）
+  if (rendered > 0 && maxWritten > minWritten) {
+    const dc = 1 - Math.exp((-2 * Math.PI * 75) / sampleRate);
+    let dcState = 0;
+    for (let i = minWritten; i < maxWritten; i += 1) {
+      dcState += dc * (output[i] - dcState);
+      const s = (output[i] - dcState) * 0.92;
+      output[i] = (s > 0.88 || s < -0.88) ? Math.tanh(s) : s;
+    }
   }
   return { samples: output, sampleRate, rendered, misses: [], lengthSeconds: total / sampleRate };
 }
 
-export async function buildBuiltinVocalSegments({ project, decodeContext, sampleRate = 44100, onProgress = null, shouldCancel = null }) {
+export async function buildBuiltinVocalSegments({ project, decodeContext, cache = null, sampleRate = 44100, onProgress = null, shouldCancel = null, skipMuted = false }) {
   const segments = [];
   const jobs = [];
+  const anySolo = skipMuted && project.tracks.some((t) => t.solo);
   for (const track of project.tracks) {
     if (track.kind !== 'vocal' || track.vocal?.engine !== 'builtin') continue;
+    if (skipMuted && (track.mute || (anySolo && !track.solo))) continue;
     for (const clip of track.clips) {
       const pattern = track.patterns.find((p) => p.id === clip.patternId);
       if (!pattern?.notes?.length) continue;
       jobs.push({ track, clip, pattern });
     }
   }
+  let renderedCount = 0;
+  let cachedCount = 0;
   for (let i = 0; i < jobs.length; i += 1) {
-    if (shouldCancel?.()) return { segments, misses: [], cancelled: true, rendered: i };
+    if (shouldCancel?.()) return { segments, misses: [], cancelled: true, rendered: renderedCount, cached: cachedCount };
     const { track, clip, pattern } = jobs[i];
     onProgress?.({ done: i, total: jobs.length, trackId: track.id, clipId: clip.id });
+    const singerId = track.vocal?.singerId || track.vocal?.builtinSinger || 'harmonia-sora';
+    const style = normalizeVocalStyle(track.vocal?.style || null);
+    const language = track.vocal?.language || 'ja';
+    const cacheKey = cache ? JSON.stringify([
+      'builtin-vocal-v2', singerId, language, style, sampleRate, project.bpm, pattern.length, clip.length,
+      pattern.notes.map((n) => [n.start, n.pitch, n.duration, n.lyric ?? '', n.velocity ?? null, n.open ?? null, n.breath ?? null, n.pit ?? null, n.vib ?? null, n.vibratoRate ?? null, n.pitCurve ?? null, n.vibCurve ?? null])
+    ]) : null;
+    const hit = cacheKey ? cache.get(cacheKey) : null;
+    if (hit?.buffer) {
+      segments.push({ trackId: track.id, startBeat: clip.start, lengthBeats: clip.length, buffer: hit.buffer, cached: true });
+      cachedCount += 1;
+      continue;
+    }
     const expanded = clipNotesToSeconds({
       notes: pattern.notes,
       patternLength: pattern.length,
@@ -333,19 +397,21 @@ export async function buildBuiltinVocalSegments({ project, decodeContext, sample
     const lengthSeconds = (clip.length * 60) / project.bpm + 0.55;
     const res = renderBuiltinSingerPhrase({
       notes: expanded,
-      singerId: track.vocal?.singerId || 'harmonia-sora',
+      singerId,
       sampleRate,
       lengthSeconds,
-      style: track.vocal?.style || null,
-      language: track.vocal?.language || 'ja'
+      style,
+      language
     });
     const buffer = decodeContext.createBuffer(1, res.samples.length, sampleRate);
     buffer.getChannelData(0).set(res.samples);
     buffer.muselineVocal = true;
+    if (cacheKey) cache.set(cacheKey, { buffer, misses: [] });
+    renderedCount += 1;
     segments.push({ trackId: track.id, startBeat: clip.start, lengthBeats: clip.length, buffer, cached: false });
   }
   if (jobs.length) onProgress?.({ done: jobs.length, total: jobs.length, finished: true });
-  return { segments, misses: [], cancelled: false, rendered: jobs.length };
+  return { segments, misses: [], cancelled: false, rendered: renderedCount, cached: cachedCount };
 }
 
 /** 一键智能和声生成器：为当前主唱音符生成贴合调式的三度/五度/八度柔和和声 */

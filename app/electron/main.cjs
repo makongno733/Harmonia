@@ -427,7 +427,11 @@ function setupIPC(){
       for(const entry of parseOto(text))entries.push({...entry,file:dir?`${dir}/${entry.file}`:entry.file});
     }
     setVoicebankRoot(root);
-    const prefixMapText=scanned.prefixMapBytes?decodeOtoBytes(scanned.prefixMapBytes):'';
+    let prefixMapBytes=scanned.prefixMapBytes;
+    if(!prefixMapBytes){
+      try{prefixMapBytes=new Uint8Array(await fs.readFile(path.join(path.dirname(root),'prefix.map')));}catch{}
+    }
+    const prefixMapText=prefixMapBytes?decodeOtoBytes(prefixMapBytes):'';
     const characterText=scanned.characterBytes?decodeOtoBytes(scanned.characterBytes):'';
     const base=path.basename(root);
     const parent=path.basename(path.dirname(root));

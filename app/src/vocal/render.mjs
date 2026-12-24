@@ -62,10 +62,12 @@ function renderUnvoicedSegment({ segment, sample, note, bounds, sampleRate, writ
 }
 
 function applyNoteExpression(output, from, to, note, sampleRate, style) {
-  // OPE：张口度。越低越闷（一阶低通），1 = 原样。
+  // OPE：张口度（0–1）。>= 0.92 保持全频直通（保留完整辅音齿音与 6–16kHz 空气感），
+  // 低于 0.92 时才做温和声道柔和低通，绝不把正常歌声闷糊在 3–4kHz 以下。
   const open = Number.isFinite(note.open) ? Math.max(0, Math.min(1, note.open)) : 1;
-  if (open < 0.999) {
-    const cutoff = 520 + 7800 * open * open;
+  if (open < 0.92) {
+    const norm = open / 0.92;
+    const cutoff = 900 + 14500 * norm * norm;
     const alpha = 1 - Math.exp((-2 * Math.PI * cutoff) / sampleRate);
     let state = output[from] || 0;
     for (let i = from; i < to; i += 1) {
@@ -73,12 +75,18 @@ function applyNoteExpression(output, from, to, note, sampleRate, style) {
       output[i] = state;
     }
   }
-  // BRE：气声。在音头与持续段叠一层轻柔高频呼吸感噪声（绝不喧宾夺主）。
+  // BRE：气声。在音头与持续段叠一层轻柔高频呼吸感噪声（内联包络计算，避免每采样调用 normalizeVocalStyle）。
   const breath = Number.isFinite(note.breath) ? Math.max(0, Math.min(1, note.breath)) : 0;
   if (breath > 0.002) {
     let seed = (note.pitch || 60) * 2654435761 + 12345;
     let prev1 = 0;
     let prev2 = 0;
+    const invSr = 1 / sampleRate;
+    const noteStart = note.start || 0;
+    const noteDur = Math.max(0.01, (note.end || noteStart + 0.01) - noteStart);
+    const attack = Math.max(1e-4, style.attack || 0.02);
+    const halfRel = Math.max(1e-4, (style.release || 0.08) * 0.5);
+    const velBase = (0.35 + 0.65 * (note.velocity ?? 0.8)) * (note.velocityGain ?? 1) * breath * 0.045;
     for (let i = from; i < to; i += 1) {
       seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
       const white = (seed >>> 0) / 2147483648 - 1;
@@ -86,8 +94,12 @@ function applyNoteExpression(output, from, to, note, sampleRate, style) {
       const hp = white - prev1 * 0.72;
       prev1 = white;
       prev2 = prev2 * 0.45 + hp * 0.55;
-      const envelope = gainAt(note, i / sampleRate, style) * (note.velocityGain ?? 1);
-      output[i] += prev2 * breath * 0.045 * Math.max(0, envelope);
+      const local = i * invSr - noteStart;
+      let env = 1;
+      if (local < attack) env = local > 0 ? local / attack : 0;
+      const tail = noteDur - local;
+      if (tail < halfRel) env *= tail > 0 ? tail / halfRel : 0;
+      if (env > 0) output[i] += prev2 * velBase * env;
     }
   }
 }
@@ -127,6 +139,8 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
   const voices = planPitchCurve(expressiveNotes, settings);
   let rendered = 0;
   let psolaVoices = 0;
+  let minWritten = total;
+  let maxWritten = 0;
 
   for (let index = 0; index < expressiveNotes.length; index += 1) {
     const voice = voices[index];
@@ -170,7 +184,8 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
       const writeEnd = Math.max(noteEndSample, Math.min(desiredEnd, Math.max(noteEndSample + Math.round(0.012 * sampleRate), maxTailEnd)));
       if (writeEnd <= writeStart) continue;
 
-      const segment = new Float32Array(writeEnd - writeStart);
+      const segLen = writeEnd - writeStart;
+      const segment = new Float32Array(segLen);
       const voiced = { ...voice, start: note.start, end: note.start + note.duration, open: note.open, breath: note.breath };
       // 原始声库模式下允许用户通过 bankPitch 手动微调移调（默认值 57 时走全自动 YIN 0 误差变调）
       const pitchTrim = settings.preset === 'clear-lead' ? 0 : (DEFAULT_BANK_PITCH - (Number.isFinite(bankPitch) ? bankPitch : DEFAULT_BANK_PITCH));
@@ -192,56 +207,71 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
       }
 
       const local = { ...voiced, start: voiced.start - writeStart / sampleRate, end: voiced.end - writeStart / sampleRate };
-      applyNoteExpression(segment, 0, segment.length, local, sampleRate, settings);
+      applyNoteExpression(segment, 0, segLen, local, sampleRate, settings);
 
-      // OpenUtau 余弦交叉淡入/淡出：相邻音符平滑衔接，无咔哒爆音
+      // OpenUtau 三段式无分支交叉淡入/直通/淡出：中段 95% 采样零三角函数开销
       const edgeFade = Math.max(1, Math.round(sampleRate * 0.005));
-      const ovIn = Math.max(edgeFade, Math.min(Math.floor(segment.length * 0.35), Math.round(overlap * sampleRate)));
-      for (let i = 0; i < segment.length; i++) {
-        const inGain = i < ovIn ? 0.5 - 0.5 * Math.cos((Math.PI * (i + 1)) / ovIn) : 1;
-        const outGain = segment.length - i < edgeFade ? (segment.length - i) / edgeFade : 1;
-        output[writeStart + i] += segment[i] * Math.min(inGain, outGain);
+      const ovIn = Math.max(edgeFade, Math.min(Math.floor(segLen * 0.35), Math.round(overlap * sampleRate)));
+      const fadeOutStart = Math.max(ovIn, segLen - edgeFade);
+      const invOvInPi = Math.PI / ovIn;
+      const invEdgeFade = 1 / edgeFade;
+      for (let i = 0; i < ovIn; i++) {
+        const inGain = 0.5 - 0.5 * Math.cos((i + 1) * invOvInPi);
+        const rem = segLen - i;
+        const g = rem < edgeFade ? Math.min(inGain, rem * invEdgeFade) : inGain;
+        output[writeStart + i] += segment[i] * g;
       }
+      for (let i = ovIn; i < fadeOutStart; i++) {
+        output[writeStart + i] += segment[i];
+      }
+      for (let i = fadeOutStart; i < segLen; i++) {
+        output[writeStart + i] += segment[i] * ((segLen - i) * invEdgeFade);
+      }
+      if (writeStart < minWritten) minWritten = writeStart;
+      if (writeEnd > maxWritten) maxWritten = writeEnd;
       noteRendered = true;
     }
     if (noteRendered) rendered += 1;
   }
 
-  if (settings.preset === 'clear-lead') shapeClearLead(output, sampleRate);
-  else {
-    // 温和直流去除 + 按调音风格张力做轻度临场感/柔和塑形 + 防削波保护
-    const dc = 1 - Math.exp((-2 * Math.PI * 65) / sampleRate);
-    const tension = Math.max(-3.5, Math.min(4.5, Number(settings.tensionBoost) || 0));
-    const shelfAlpha = 1 - Math.exp((-2 * Math.PI * 2600) / sampleRate);
-    const airMix = tension >= 0 ? tension * 0.055 : tension * 0.075;
-    let base = 0;
-    let low = 0;
-    for (let i = 0; i < output.length; i++) {
-      base += dc * (output[i] - base);
-      const clean = output[i] - base;
-      low += shelfAlpha * (clean - low);
-      const high = clean - low;
-      const s = clean + high * airMix;
-      output[i] = Math.abs(s) > 0.92 ? Math.tanh(s) : s;
-    }
-  }
-  // 歌声自动增益（Vocal Auto-Gain）：按有声段有效 RMS 自动抬升偏轻的 UTAU 声库（如重音 Teto），
-  // 防止默认混音时乐器压过歌词；上限 +10 dB 且带柔和软限幅，绝不放大底噪或削波。
-  if (rendered > 0 && output.length > 0) {
+  // 仅处理实际发声区间 [minWritten, maxWritten)，并将直流去除、张力高频润色与 RMS 采样合并为单趟扫描
+  if (rendered > 0 && maxWritten > minWritten) {
     let activeSq = 0;
     let activeCount = 0;
-    for (let i = 0; i < output.length; i++) {
-      const a = Math.abs(output[i]);
-      if (a > 0.008) { activeSq += output[i] * output[i]; activeCount += 1; }
+    if (settings.preset === 'clear-lead') {
+      shapeClearLead(output, sampleRate);
+      for (let i = minWritten; i < maxWritten; i++) {
+        const v = output[i];
+        if (v > 0.008 || v < -0.008) { activeSq += v * v; activeCount += 1; }
+      }
+    } else {
+      const dc = 1 - Math.exp((-2 * Math.PI * 65) / sampleRate);
+      const tension = Math.max(-3.5, Math.min(4.5, Number(settings.tensionBoost) || 0));
+      const shelfAlpha = 1 - Math.exp((-2 * Math.PI * 2600) / sampleRate);
+      const airMix = tension >= 0 ? tension * 0.055 : tension * 0.075;
+      let base = 0;
+      let low = 0;
+      for (let i = minWritten; i < maxWritten; i++) {
+        const raw = output[i];
+        base += dc * (raw - base);
+        const clean = raw - base;
+        low += shelfAlpha * (clean - low);
+        const s = clean + (clean - low) * airMix;
+        const v = (s > 0.92 || s < -0.92) ? Math.tanh(s) : s;
+        output[i] = v;
+        if (v > 0.008 || v < -0.008) { activeSq += v * v; activeCount += 1; }
+      }
     }
+    // 歌声自动增益（Vocal Auto-Gain）：按有声段有效 RMS 自动抬升偏轻的 UTAU 声库（如重音 Teto），
+    // 防止默认混音时乐器压过歌词；上限 +10 dB 且带柔和软限幅，绝不放大底噪或削波。
     if (activeCount >= 64) {
       const activeRms = Math.sqrt(activeSq / activeCount);
       const targetRms = 0.24; // ≈ -12.4 dBFS 商业主唱响度甜点
       if (activeRms > 1e-4 && activeRms < targetRms) {
         const autoGain = Math.min(3.2, targetRms / activeRms);
-        for (let i = 0; i < output.length; i++) {
+        for (let i = minWritten; i < maxWritten; i++) {
           const boosted = output[i] * autoGain;
-          output[i] = Math.abs(boosted) > 0.9 ? Math.tanh(boosted) : boosted;
+          output[i] = (boosted > 0.9 || boosted < -0.9) ? Math.tanh(boosted) : boosted;
         }
       }
     }

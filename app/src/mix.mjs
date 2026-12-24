@@ -36,7 +36,11 @@ function setSmoothParam(ctx, param, value) {
   if (!param) return;
   const isRealtime = typeof ctx?.startRendering !== 'function' && Number.isFinite(ctx?.currentTime) && typeof param.setTargetAtTime === 'function';
   if (isRealtime) {
-    try { param.setTargetAtTime(value, ctx.currentTime, 0.012); return; } catch {}
+    try {
+      if (typeof param.cancelScheduledValues === 'function') param.cancelScheduledValues(ctx.currentTime);
+      param.setTargetAtTime(value, ctx.currentTime, 0.012);
+      return;
+    } catch {}
   }
   param.value = value;
 }
@@ -97,6 +101,7 @@ const EQ_SLOTS = 8;
  * @returns {{input:AudioNode, output:AudioNode, analyser:AnalyserNode, dispose:()=>void}}
  */
 export function createChannel(ctx, track, { master, reverbInput, solo = false, includeMuted = false }) {
+  let currentSolo = Boolean(solo);
   const mix = normalizeMix(track.mix);
   const input = ctx.createGain();
   input.gain.value = 1;
@@ -407,7 +412,8 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
       return bus ? bus.gain : null;
     },
     /** 播放中修改推子／EQ／静音时直接更新参数，不重建节点、不断音。 */
-    applyTrack(nextTrack) {
+    applyTrack(nextTrack, nextSolo = currentSolo) {
+      currentSolo = Boolean(nextSolo);
       const next = normalizeMix(nextTrack.mix);
       const bands = next.bypassEq ? [] : next.eq;
       for (let i = 0; i < EQ_SLOTS; i++) {
@@ -438,7 +444,7 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
       setSmoothParam(ctx, fader.gain, targetGain <= 0.00015 ? 0 : targetGain);
       setSmoothParam(ctx, panner.pan, Math.max(-1, Math.min(1, Number.isFinite(nextTrack.pan) ? nextTrack.pan : 0)));
       setSmoothParam(ctx, send.gain, next.send);
-      const audible = includeMuted || (!nextTrack.mute && (!solo || nextTrack.solo));
+      const audible = includeMuted || (!nextTrack.mute && (!currentSolo || nextTrack.solo));
       setSmoothParam(ctx, input.gain, audible ? 1 : 0);
       channel.mix = next;
       return audible;
@@ -548,10 +554,10 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
   const reverb = createReverbBus(ctx, masterGain, normalizeReverb(project.reverb));
 
   const channels = new Map();
-  const solo = project.tracks.some((track) => track.solo);
+  let currentSolo = project.tracks.some((track) => track.solo);
   for (const track of project.tracks) {
     channels.set(track.id, createChannel(ctx, track, {
-      master: masterGain, reverbInput: reverb.input, solo, includeMuted
+      master: masterGain, reverbInput: reverb.input, solo: currentSolo, includeMuted
     }));
   }
 
@@ -562,6 +568,7 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
     masterAnalyser,
     masterAnalyserL,
     masterAnalyserR,
+    get solo() { return currentSolo; },
     setMasterGain(level) {
       const clamped = Math.max(0, Math.min(2.0, Number.isFinite(level) ? level : DEFAULT_MASTER_GAIN));
       setSmoothParam(ctx, masterGain.gain, clamped <= 0.00015 ? 0 : clamped);
@@ -576,13 +583,11 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
     },
     /** 工程变化时刷新所有通道参数（含静音／独奏与总线音量）。 */
     update(nextProject) {
-      const nextSolo = nextProject.tracks.some((track) => track.solo);
+      currentSolo = nextProject.tracks.some((track) => track.solo);
       for (const track of nextProject.tracks) {
         const channel = channels.get(track.id);
         if (!channel) continue;
-        channel.applyTrack(track);
-        const audible = includeMuted || (!track.mute && (!nextSolo || track.solo));
-        channel.input.gain.value = audible ? 1 : 0;
+        channel.applyTrack(track, currentSolo);
       }
       const level = Number.isFinite(nextProject.masterGain) ? nextProject.masterGain : DEFAULT_MASTER_GAIN;
       setSmoothParam(ctx, masterGain.gain, Math.max(0, Math.min(2.0, level)));

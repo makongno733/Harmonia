@@ -54,10 +54,17 @@ function makeTrackCollector(track) {
 
 // 写一段带词的人声乐句：每个元素为 [beatOffset, duration, pitch, lyric, velocity?, extra?]
 function addVocalPhrase(collector, barStart, phrase, transpose = 0) {
-  for (const item of phrase) {
-    const [offset, dur, pitch, lyric, vel = 0.86, extra = {}] = item;
-    collector.add(b(barStart, offset), dur, pitch + transpose, vel, {
+  for (let i = 0; i < phrase.length; i++) {
+    const [offset, dur, pitch, lyric, vel = 0.90, extra = {}] = phrase[i];
+    const next = phrase[i + 1];
+    // 相邻紧密音节做轻度连奏延展（+5% 时值），让快速中文咬字元音更饱满、不发干发短
+    let fullDur = dur;
+    if (next && next[0] - (offset + dur) <= 0.05 && dur <= 0.75) {
+      fullDur = dur + 0.03;
+    }
+    collector.add(b(barStart, offset), fullDur, pitch + transpose, Math.min(0.98, vel + 0.04), {
       lyric,
+      open: 1.0,
       ...(dur >= 1.25 ? { vib: 0.65 } : {}),
       ...extra
     });
@@ -326,15 +333,13 @@ function addZunpetChorusCounter(col, barStart, tr = 0, climax = false) {
   for (const [off, dur, p] of phrases) {
     col.add(b(barStart, off), dur * 0.92, p + tr, vel);
   }
-  // 终章副歌再叠加华丽高音副旋律长音托底
+  // 终章副歌仅在每四小节换气间隙加高八度点睛，绝不在人声演唱时抢 800Hz-2.6kHz 频段
   if (climax) {
     const descant = [
-      [0, 1.5, 81], [2.0, 1.5, 79], [8.0, 1.5, 81], [10.0, 1.5, 84],
-      [16.0, 1.5, 84], [18.0, 1.5, 86], [32.0, 1.5, 81], [34.0, 1.5, 79],
-      [40.0, 1.5, 84], [42.0, 1.5, 86]
+      [6.5, 0.75, 84], [14.5, 0.75, 86], [22.5, 0.75, 88], [38.5, 0.75, 84], [46.5, 0.75, 86]
     ];
     for (const [off, dur, p] of descant) {
-      col.add(b(barStart, off), dur * 0.9, p + tr, 0.74);
+      col.add(b(barStart, off), dur * 0.9, p + tr, 0.78);
     }
   }
 }
@@ -381,58 +386,63 @@ export function buildDemoSongCn() {
   const vocalLead = createVocalTrack('主唱 · 重音 Teto（中文）', TOTAL_BEATS);
   vocalLead.id = DEMO_CN_VOCAL_ID;
   vocalLead.color = '#f0749c';
-  vocalLead.gain = 1.48;
+  vocalLead.gain = 1.58;
   vocalLead.pan = 0;
   vocalLead.vocal.engine = 'utau';
   vocalLead.vocal.language = 'zh';
   vocalLead.vocal.style = {
     ...presetStyleFor('hyperpop'),
-    portamento: 0.036,
-    vibratoRate: 5.8,
-    vibratoDepth: 0.19,
-    vibratoDelay: 0.20,
+    portamento: 0.020,
+    attack: 0.005,
+    release: 0.042,
+    vibratoRate: 5.7,
+    vibratoDepth: 0.17,
+    vibratoDelay: 0.24,
+    openBias: 0.14,
+    tensionBoost: 1.8,
     autoVibrato: true,
     autoBreath: true,
     autoOpen: true,
-    autoScoop: true
+    autoScoop: false
   };
   vocalLead.mix = {
     ...vocalLead.mix,
-    send: 0.20,
+    send: 0.12,
     eq: [
-      EQ('cn-vl-eq0', 'lowcut', 115, 0, 0.75),
-      EQ('cn-vl-eq1', 'bell', 320, -2.2, 1.1),
-      EQ('cn-vl-eq2', 'bell', 2950, 3.2, 0.9),
-      EQ('cn-vl-eq3', 'highshelf', 8200, 1.8, 0.7)
+      EQ('cn-vl-eq0', 'lowcut', 105, 0, 0.75),
+      EQ('cn-vl-eq1', 'bell', 280, 2.4, 0.9),
+      EQ('cn-vl-eq2', 'bell', 1100, -1.0, 0.9),
+      EQ('cn-vl-eq3', 'bell', 3400, 3.6, 0.85),
+      EQ('cn-vl-eq4', 'highshelf', 7000, 2.8, 0.7)
     ],
-    compThreshold: -21,
-    compRatio: 3.2,
-    compAttack: 0.009,
-    compRelease: 0.09,
+    compThreshold: -22,
+    compRatio: 3.3,
+    compAttack: 0.007,
+    compRelease: 0.085,
     compKnee: 6,
     compMix: 0.88
   };
   vocalLead.pedals = {
-    delay: { on: true, time: 0.185, feedback: 0.18, mix: 0.10 },
-    goodizer: { on: true, mode: 'B', amount: 0.34 }
+    delay: { on: false, time: 0.185, feedback: 0.14, mix: 0.06 },
+    goodizer: { on: true, mode: 'A', amount: 0.36 }
   };
 
   const vocalHarm = createVocalTrack('和声 · 澄空 Sora（叠唱）', TOTAL_BEATS);
   vocalHarm.id = 'qiandeng-sora-harm';
   vocalHarm.color = '#5fd4ff';
-  vocalHarm.gain = 0.44;
-  vocalHarm.pan = 0.18;
+  vocalHarm.gain = 0.30;
+  vocalHarm.pan = 0.42;
   vocalHarm.vocal.engine = 'builtin';
   vocalHarm.vocal.builtinSinger = 'harmonia-sora';
   vocalHarm.vocal.language = 'zh';
   vocalHarm.vocal.style = presetStyleFor('ethereal');
   vocalHarm.mix = {
     ...vocalHarm.mix,
-    send: 0.30,
+    send: 0.26,
     eq: [
-      EQ('cn-vh-eq0', 'lowcut', 180, 0, 0.75),
-      EQ('cn-vh-eq1', 'bell', 2600, -1.6, 1.0),
-      EQ('cn-vh-eq2', 'highshelf', 8000, 1.2, 0.7)
+      EQ('cn-vh-eq0', 'lowcut', 260, 0, 0.75),
+      EQ('cn-vh-eq1', 'bell', 1400, -4.5, 0.75),
+      EQ('cn-vh-eq2', 'highshelf', 6800, 2.5, 0.7)
     ],
     compThreshold: -20,
     compRatio: 2.5,
@@ -462,95 +472,95 @@ export function buildDemoSongCn() {
   };
 
   const trZunpet = makeInstTrack('cn-zunpet', '东方 ZUN号 · 幻想铜管', 'zun-trumpet', {
-    gain: 0.40, pan: 0.24, send: 0.22, color: '#f2b84b',
+    gain: 0.42, pan: 0.28, send: 0.20, color: '#f2b84b',
     eq: [
-      { type: 'lowcut', freq: 210, gain: 0, q: 0.75 },
-      { type: 'bell', freq: 2700, gain: -2.4, q: 1.0 },
-      { type: 'highshelf', freq: 6600, gain: 0.9, q: 0.7 }
+      { type: 'lowcut', freq: 240, gain: 0, q: 0.75 },
+      { type: 'bell', freq: 1500, gain: -4.2, q: 0.75 },
+      { type: 'highshelf', freq: 5200, gain: 2.6, q: 0.7 }
     ],
     comp: { compThreshold: -19, compRatio: 2.2, compMix: 0.7 }
   });
 
   const trKoto = makeInstTrack('cn-koto', '国风古筝 · 疾走弹拨', 'koto', {
-    gain: 0.38, pan: -0.36, send: 0.18, color: '#e6b88a',
+    gain: 0.40, pan: -0.44, send: 0.16, color: '#e6b88a',
     eq: [
-      { type: 'lowcut', freq: 170, gain: 0, q: 0.75 },
-      { type: 'bell', freq: 2900, gain: -2.4, q: 1.0 },
-      { type: 'highshelf', freq: 5200, gain: 1.1, q: 0.7 }
+      { type: 'lowcut', freq: 260, gain: 0, q: 0.75 },
+      { type: 'bell', freq: 1350, gain: -5.5, q: 0.7 },
+      { type: 'highshelf', freq: 5600, gain: 3.8, q: 0.7 }
     ]
   });
 
   const trFlute = makeInstTrack('cn-flute', '竹笛 · 苍岚吹奏', 'flute', {
-    gain: 0.36, pan: -0.22, send: 0.26, color: '#8fd4b8',
+    gain: 0.38, pan: -0.28, send: 0.24, color: '#8fd4b8',
     eq: [
-      { type: 'lowcut', freq: 260, gain: 0, q: 0.75 },
-      { type: 'bell', freq: 2800, gain: -2.2, q: 1.0 },
-      { type: 'highshelf', freq: 7400, gain: 1.0, q: 0.7 }
+      { type: 'lowcut', freq: 280, gain: 0, q: 0.75 },
+      { type: 'bell', freq: 1450, gain: -3.8, q: 0.75 },
+      { type: 'highshelf', freq: 6500, gain: 2.8, q: 0.7 }
     ]
   });
 
   const trGtrL = makeInstTrack('cn-guitar-l', '失真吉他 · 左声道', 'distortion-guitar', {
-    gain: 0.28, pan: -0.58, send: 0.08, color: '#d97864',
+    gain: 0.30, pan: -0.68, send: 0.06, color: '#d97864',
     eq: [
-      { type: 'lowcut', freq: 145, gain: 0, q: 0.8 },
-      { type: 'bell', freq: 380, gain: -2.2, q: 1.0 },
-      { type: 'bell', freq: 2850, gain: -3.6, q: 1.0 },
-      { type: 'highshelf', freq: 6800, gain: -1.8, q: 0.7 }
+      { type: 'lowcut', freq: 160, gain: 0, q: 0.8 },
+      { type: 'bell', freq: 340, gain: -2.4, q: 1.0 },
+      { type: 'bell', freq: 1450, gain: -6.5, q: 0.65 },
+      { type: 'highshelf', freq: 5600, gain: 1.8, q: 0.7 }
     ],
     pedals: {
-      amp: { on: true, drive: 0.34, bass: -2, mid: 1, treble: 1.5, level: 0.68, cab: 'closed' }
+      amp: { on: true, drive: 0.32, bass: -2, mid: -2, treble: 2.5, level: 0.66, cab: 'closed' }
     }
   });
 
   const trGtrR = makeInstTrack('cn-guitar-r', '过载吉他 · 右声道', 'overdrive-guitar', {
-    gain: 0.27, pan: 0.56, send: 0.09, color: '#e0935e',
+    gain: 0.29, pan: 0.66, send: 0.07, color: '#e0935e',
     eq: [
-      { type: 'lowcut', freq: 150, gain: 0, q: 0.8 },
-      { type: 'bell', freq: 400, gain: -2.2, q: 1.0 },
-      { type: 'bell', freq: 2750, gain: -3.4, q: 1.0 },
-      { type: 'highshelf', freq: 6600, gain: -1.6, q: 0.7 }
+      { type: 'lowcut', freq: 165, gain: 0, q: 0.8 },
+      { type: 'bell', freq: 360, gain: -2.4, q: 1.0 },
+      { type: 'bell', freq: 1550, gain: -6.2, q: 0.65 },
+      { type: 'highshelf', freq: 5800, gain: 1.8, q: 0.7 }
     ],
     pedals: {
-      amp: { on: true, drive: 0.30, bass: -2, mid: 1.5, treble: 1.2, level: 0.68, cab: 'open' }
+      amp: { on: true, drive: 0.28, bass: -2, mid: -2, treble: 2.2, level: 0.66, cab: 'open' }
     }
   });
 
   const trPiano = makeInstTrack('cn-piano', '巴洛克钢琴 · 琶音织体', 'bright-piano', {
-    gain: 0.30, pan: -0.18, send: 0.18, color: '#c4dc9e',
+    gain: 0.31, pan: -0.26, send: 0.15, color: '#c4dc9e',
     eq: [
       { type: 'lowcut', freq: 140, gain: 0, q: 0.75 },
-      { type: 'bell', freq: 320, gain: -2.0, q: 1.0 },
-      { type: 'bell', freq: 2700, gain: -3.0, q: 1.0 }
+      { type: 'bell', freq: 1500, gain: -6.0, q: 0.65 },
+      { type: 'highshelf', freq: 6400, gain: 2.4, q: 0.7 }
     ]
   });
 
   const trStrings = makeInstTrack('cn-strings', '交响弦乐 · 史诗铺底', 'strings', {
-    gain: 0.28, pan: 0.16, send: 0.30, color: '#b3abd8',
+    gain: 0.27, pan: 0.26, send: 0.26, color: '#b3abd8',
     eq: [
-      { type: 'lowcut', freq: 175, gain: 0, q: 0.75 },
-      { type: 'bell', freq: 2600, gain: -3.2, q: 1.0 },
-      { type: 'highshelf', freq: 8200, gain: 0.6, q: 0.7 }
+      { type: 'lowcut', freq: 190, gain: 0, q: 0.75 },
+      { type: 'bell', freq: 1400, gain: -7.0, q: 0.6 },
+      { type: 'highshelf', freq: 7200, gain: 3.6, q: 0.7 }
     ]
   });
 
   const trBass = makeInstTrack('cn-bass', '疾走拨片贝斯', 'picked-bass', {
-    gain: 0.48, pan: 0, send: 0.02, color: '#cfa68a',
+    gain: 0.52, pan: 0, send: 0.01, color: '#cfa68a',
     eq: [
-      { type: 'lowcut', freq: 38, gain: 0, q: 0.75 },
-      { type: 'lowshelf', freq: 90, gain: 1.5, q: 0.7 },
-      { type: 'bell', freq: 280, gain: -2.4, q: 1.0 },
-      { type: 'bell', freq: 1450, gain: 1.2, q: 1.1 }
+      { type: 'lowcut', freq: 36, gain: 0, q: 0.75 },
+      { type: 'lowshelf', freq: 80, gain: 2.2, q: 0.7 },
+      { type: 'bell', freq: 1100, gain: -5.0, q: 0.75 },
+      { type: 'bell', freq: 3200, gain: 1.6, q: 1.1 }
     ],
     comp: { compThreshold: -17, compRatio: 3.0, compAttack: 0.012, compRelease: 0.10, compMix: 0.78 }
   });
 
   const trDrums = makeInstTrack('cn-drums', '摇滚双踩鼓组', 'rock-room-kit', {
-    gain: 0.56, pan: 0, send: 0.08, color: '#78b8d6',
+    gain: 0.58, pan: 0, send: 0.06, color: '#78b8d6',
     eq: [
-      { type: 'lowshelf', freq: 72, gain: 1.4, q: 0.7 },
-      { type: 'bell', freq: 320, gain: -2.2, q: 1.1 },
-      { type: 'bell', freq: 2800, gain: -1.6, q: 1.0 },
-      { type: 'highshelf', freq: 8600, gain: 0.8, q: 0.7 }
+      { type: 'lowshelf', freq: 68, gain: 2.2, q: 0.7 },
+      { type: 'bell', freq: 420, gain: -3.0, q: 1.0 },
+      { type: 'bell', freq: 1500, gain: -3.6, q: 0.75 },
+      { type: 'highshelf', freq: 6800, gain: 3.8, q: 0.7 }
     ],
     comp: { compThreshold: -16, compRatio: 2.6, compAttack: 0.010, compRelease: 0.09, compMix: 0.55 }
   });
@@ -593,10 +603,8 @@ export function buildDemoSongCn() {
       });
     }
   };
-  addHarmonyFor(24, PRECHORUS_1, 0, 2, 16);
+  // 和声叠唱仅在副歌 1 与升调终章副歌加入，确保主歌/导歌/桥段主唱吐字 100% 干净无干扰
   addHarmonyFor(32, chorus1, 0, 2, 0);
-  addHarmonyFor(64, PRECHORUS_2, 0, 2, 16);
-  addHarmonyFor(72, BRIDGE, 0, 2, 16);
   addHarmonyFor(80, chorusFinal, 2, 4, 0);
 
   // ============================================================================
@@ -708,31 +716,24 @@ export function buildDemoSongCn() {
         cKoto.add(t0 + i * 0.5, 0.42, pat[i], 0.76 + (i % 2 === 0 ? 0.08 : 0));
       }
     } else if (isVerse) {
-      // 轻快弹拨切分（达拉崩吧 × 国风）
-      const hits = [0, 0.75, 1.5, 2.0, 2.5, 3.25];
-      hits.forEach((h, i) => {
-        const p = ch.ext[i % ch.ext.length] + (i % 3 === 0 ? 12 : 0);
-        cKoto.add(t0 + h, 0.35, p, 0.72 + (h === 0 || h === 2 ? 0.1 : 0));
-      });
+      // 主歌稀疏高频星光点缀，避免 800-2600Hz 与人声打架
+      cKoto.add(t0 + 0, 0.35, ch.triad[2] + 12, 0.70);
+      cKoto.add(t0 + 2.0, 0.35, ch.triad[0] + 12, 0.66);
+      cKoto.add(t0 + 3.25, 0.32, ch.triad[1] + 12, 0.64);
     } else if (isPre) {
-      // 导歌紧迫 8 分上行
-      for (let i = 0; i < 8; i++) {
-        const p = ch.ext[i % ch.ext.length] + (i >= 4 ? 12 : 0);
-        cKoto.add(t0 + i * 0.5, 0.36, p, 0.70 + i * 0.02);
+      // 导歌稀疏高八度推进
+      for (let i = 0; i < 4; i++) {
+        cKoto.add(t0 + i * 1.0, 0.38, ch.ext[i % ch.ext.length] + 12, 0.68 + i * 0.02);
       }
     } else if (isChorus) {
-      // 副歌每两小节头加入华丽五声刮奏 + 高频星光点缀
+      // 副歌每两小节头加入华丽五声刮奏，其余留白给人声
       if (bar % 2 === 0) {
-        for (let k = 0; k < 6; k++) {
-          cKoto.add(t0 + k * 0.125, 0.45, PENT_D[k + 2] + tr, 0.68 + k * 0.03);
+        for (let k = 0; k < 5; k++) {
+          cKoto.add(t0 + k * 0.125, 0.40, PENT_D[k + 4] + tr, 0.64 + k * 0.03);
         }
-        cKoto.add(t0 + 2.0, 0.45, ch.triad[2] + 12, 0.76);
-        cKoto.add(t0 + 2.5, 0.45, ch.triad[1] + 12, 0.72);
-        cKoto.add(t0 + 3.0, 0.5, ch.triad[0] + 12, 0.74);
       } else {
-        for (let i = 0; i < 8; i++) {
-          if (i % 2 === 0) cKoto.add(t0 + i * 0.5, 0.4, ch.ext[i % ch.ext.length] + 12, 0.72);
-        }
+        cKoto.add(t0 + 2.0, 0.42, ch.triad[2] + 12, 0.68);
+        cKoto.add(t0 + 3.0, 0.42, ch.triad[0] + 12, 0.66);
       }
     } else if (isBridge) {
       // 抒情稀疏古筝泛音感点缀
@@ -769,29 +770,26 @@ export function buildDemoSongCn() {
         cPiano.add(t0 + i * 0.5, 0.72, seq[i], 0.66 + (i === 0 ? 0.1 : 0));
       }
     } else if (isChorus || isIntroB || isOutroRock) {
-      // 东方×术力口标志性八分/十六分灵动跳跃钢琴伴奏
-      for (let i = 0; i < 8; i++) {
-        const beatPos = t0 + i * 0.5;
-        if (i % 2 === 0) {
-          cPiano.add(beatPos, 0.42, ch.triad[0], 0.72);
-          cPiano.add(beatPos, 0.42, ch.triad[2], 0.70);
-        } else {
-          cPiano.add(beatPos, 0.36, ch.triad[1] + 12, 0.66);
-        }
+      // 钢琴降八度沉稳托底（C3-G4）+ 轻盈高位八度星光，避开 800-2600Hz 人声区！
+      for (let i = 0; i < 4; i++) {
+        const beatPos = t0 + i;
+        cPiano.add(beatPos, 0.85, ch.triad[0] - 12, 0.66);
+        cPiano.add(beatPos, 0.85, ch.triad[2] - 12, 0.64);
+        if (i % 2 === 1) cPiano.add(beatPos + 0.5, 0.35, ch.triad[1] + 12, 0.58);
       }
     } else if (isPre) {
-      // 导歌切分节奏柱式和弦
+      // 导歌切分节奏柱式和弦（降八度让位人声）
       const sync = [0, 1.5, 2.5, 3.5];
       for (const s of sync) {
         if (bar === 31 && s >= 3.0) continue; // 进副歌前停顿留白
-        for (const p of ch.triad) cPiano.add(t0 + s, 0.45, p, 0.74);
+        for (const p of ch.triad) cPiano.add(t0 + s, 0.45, p - 12, 0.68);
       }
     } else if (isVerse) {
-      // 主歌轻快反拍钢琴律动
+      // 主歌轻快反拍低中音钢琴律动（降八度）
       for (let beat = 0; beat < 4; beat++) {
         const off = beat + 0.5;
-        cPiano.add(t0 + off, 0.35, ch.triad[0], 0.62);
-        cPiano.add(t0 + off, 0.35, ch.triad[1], 0.60);
+        cPiano.add(t0 + off, 0.35, ch.triad[0] - 12, 0.58);
+        cPiano.add(t0 + off, 0.35, ch.triad[1] - 12, 0.56);
       }
     } else if (isOutroEnd) {
       if (bar < 106) {

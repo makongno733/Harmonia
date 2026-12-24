@@ -20,9 +20,12 @@ registerFontScheme();
 app.disableHardwareAcceleration();
 app.on('window-all-closed', () => {});
 
-const wavOut = path.join(os.tmpdir(), 'harmonia-demo2-qiandeng.wav');
+const useKumi = process.argv.includes('--kumi');
+const wavOut = path.join(os.tmpdir(), useKumi ? 'harmonia-demo2-qiandeng-kumi.wav' : 'harmonia-demo2-qiandeng.wav');
 const wavPart = wavOut + '.part';
-const mp3Out = path.join(root, 'assets', 'demos', 'QianDengPoXiaoLu-Teto-ZUN-CN.mp3');
+const mp3Out = useKumi
+  ? path.join(os.homedir(), 'Desktop', '千灯破晓录-九重幻夜-笔墨久美Kumi原生中文-东方ZUN号.mp3')
+  : path.join(root, 'assets', 'demos', 'QianDengPoXiaoLu-Teto-ZUN-CN.mp3');
 
 const log = (...args) => console.log(...args);
 const finish = (payload) => {
@@ -167,35 +170,37 @@ app.whenReady().then(async () => {
   const { parseOto, decodeOtoBytes } = await import(pathToFileURL(path.join(root, 'src/vocal/oto.mjs')).href);
   const project = demoSongCn();
 
-  // 挂载真实本机重音 Teto 単独音声库（完整解析 Shift-JIS oto.ini -> entries）
-  const tetoDir = path.resolve(root, '../installers/TETO-tandoku-100619/重音テト音声ライブラリー/重音テト単独音');
+  // 挂载真实本机歌姬声库（默认重音 Teto，传 --kumi 时切换为原生中文笔墨久美 Kumi）
+  const vbDir = useKumi
+    ? path.resolve(root, '../installers/opensource-voicebanks/hitsuboku-kumi-chn')
+    : path.resolve(root, '../installers/TETO-tandoku-100619/重音テト音声ライブラリー/重音テト単独音');
   let voicebankPayload = null;
-  if (fs.existsSync(tetoDir)) {
-    setVoicebankRoot(tetoDir);
-    const scanned = await scanVoicebank(tetoDir);
+  if (fs.existsSync(vbDir)) {
+    setVoicebankRoot(vbDir);
+    const scanned = await scanVoicebank(vbDir);
     const entries = [];
     const otoChunks = [];
     for (const o of scanned.otoTexts) {
       const text = decodeOtoBytes(o.bytes);
       const dirPrefix = path.posix.dirname(o.relative.replace(/\\/g, '/'));
       const folder = dirPrefix === '.' ? '' : dirPrefix;
-      entries.push(...parseOto(text, folder));
+      entries.push(...parseOto(text).map((e) => ({ ...e, file: folder ? `${folder}/${e.file}` : e.file })));
       otoChunks.push(text);
     }
     const prefixMapText = scanned.prefixMapBytes ? decodeOtoBytes(scanned.prefixMapBytes) : '';
     const characterText = scanned.characterBytes ? decodeOtoBytes(scanned.characterBytes) : '';
     voicebankPayload = {
-      name: '重音テト単独音',
-      path: tetoDir,
+      name: useKumi ? '笔墨久美 Kumi（中文）' : '重音テト単独音',
+      path: vbDir,
       files: scanned.files,
       entries,
       otoText: otoChunks.join('\n'),
       prefixMapText,
       characterText
     };
-    log('# Teto voicebank mounted:', tetoDir, 'wav files:', scanned.files.length, 'parsed oto entries:', entries.length);
+    log('# Voicebank mounted:', voicebankPayload.name, vbDir, 'wav files:', scanned.files.length, 'parsed oto entries:', entries.length, 'prefixMap:', prefixMapText.length);
   } else {
-    log('# WARNING: Teto voicebank directory not found at', tetoDir);
+    log('# WARNING: Voicebank directory not found at', vbDir);
   }
 
   const stream = fs.createWriteStream(wavPart);
