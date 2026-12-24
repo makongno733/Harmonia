@@ -32,7 +32,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 /** 挂载 FL Studio Channel Rack 步进音序器到目标容器（全部点击/拖拉操作零全页 render） */
 export function mountStepSequencer({
-  container, track, pattern, project, audio, mutate, clone, markChanged, toast
+  container, track, pattern, project, audio, state, mutate, clone, markChanged, toast
 }) {
   if (!container || !track || !pattern) return () => {};
   const totalBars = Math.max(1, Math.ceil((pattern.length || 16) / 4));
@@ -137,19 +137,22 @@ export function mountStepSequencer({
       const pct = Math.round(clamp(rowGain / maxG, 0, 1) * 100);
       const gainPctTxt = `${Math.round(rowGain * 100)}%`;
       const isMutedRow = rowGain < 0.02;
+      const rowNotes = pattern.notes.filter((n) => Math.round(n.pitch) === r.pitch);
+      const isRowSelected = rowNotes.length > 0 && state?.notes && rowNotes.every((n) => state.notes.has(n.id));
       const cells = Array.from({ length: 16 }, (_, step) => {
         const hit = findStepNote(r.pitch, activeBar, step);
         const grp = Math.floor(step / 4) % 2 === 0 ? 'g-a' : 'g-b';
         return `<button type="button" class="rack-step ${grp} ${hit ? 'on' : ''}" data-rack-pitch="${r.pitch}" data-rack-step="${step}" style="--step-col:${r.color}" aria-pressed="${Boolean(hit)}" title="${r.name} · 第 ${activeBar + 1} 小节 第 ${step + 1} 步（点击/拖刷写入，右键擦除）"></button>`;
       }).join('');
 
-      return `<div class="rack-row ${isMutedRow ? 'is-row-muted' : ''}" draggable="true" data-rack-row-pitch="${r.pitch}">
+      return `<div class="rack-row ${isMutedRow ? 'is-row-muted' : ''} ${rowNotes.length ? 'has-written' : ''} ${isRowSelected ? 'is-row-selected' : ''}" draggable="true" data-rack-row-pitch="${r.pitch}">
         <div class="rack-lane-slot" style="--step-col:${r.color}">
           <div class="rack-lane-top">
             <span class="slot-grip rack-grip" title="按住上下拖动调换乐器槽顺序" aria-hidden="true">⋮⋮</span>
             <button type="button" class="rack-lane-label" data-rack-audition="${r.pitch}" title="点击试听 ${r.name}">
               <i></i><b>${esc(r.short)}</b><span>${esc(r.name)}</span>
             </button>
+            ${rowNotes.length ? `<button type="button" class="rack-select-row-btn ${isRowSelected ? 'active' : ''}" data-rack-select-row="${r.pitch}" title="点一下立刻选中本行全部 ${rowNotes.length} 个步进音符">选行 ${rowNotes.length}</button>` : ''}
             <span class="rack-gain-val" data-rack-gain-val="${r.pitch}">${gainPctTxt}</span>
           </div>
           <div class="rack-gain-strip" data-rack-gain-pitch="${r.pitch}" title="左右拖动直接调节 ${r.name} 增益（0–${Math.round(maxG * 100)}%，双击复位 100%）" role="slider" aria-label="${r.name} 增益" aria-valuemin="0" aria-valuemax="${Math.round(maxG * 100)}" aria-valuenow="${Math.round(rowGain * 100)}">
@@ -181,6 +184,24 @@ export function mountStepSequencer({
       b.onclick = () => {
         const pitch = Number(b.dataset.rackAudition);
         audio.preview({ pitch, velocity: clamp(0.85 * getRowGain(pitch), 0.15, 1), duration: 0.25 }, track).catch(() => {});
+      };
+    });
+
+    // ★ 一键选中已写好的步进行全部音符 ★
+    container.querySelectorAll('[data-rack-select-row]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const pitch = Number(b.dataset.rackSelectRow);
+        const hits = pattern.notes.filter((n) => Math.round(n.pitch) === pitch);
+        if (!hits.length) return;
+        if (state) {
+          const next = e.shiftKey ? new Set(state.notes) : new Set();
+          for (const n of hits) next.add(n.id);
+          state.notes = next;
+        }
+        audio.preview({ pitch, velocity: clamp(0.82 * getRowGain(pitch), 0.15, 1), duration: 0.22 }, track).catch(() => {});
+        toast?.(`已立刻选中该行全部 ${hits.length} 个音符`);
+        paintRack();
       };
     });
 

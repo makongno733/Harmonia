@@ -2,6 +2,7 @@
 // BOSS 工业设计压铸单块（CHECK 指示灯 / 滚花铝盖旋钮 / 两侧 1/4" 螺母 / 橡胶防滑脚踏与底部大拇指螺钉）
 // + FabFilter Pro-Q 风格实时交互式曲线均衡坞 + FL Studio 风格 Soundgoodizer (A/B/C/D) + 底部 ADSR 包络坞
 import { PEDAL_PRESETS, GOODIZER_MODES, normalizePedals, readAdsr } from './pedals.mjs';
+import { POST_FX_SCENES, normalizePostFx, postFxSummary } from './post-fx.mjs';
 import { REVERB_MODELS, REVERB_SIZES } from './reverb.mjs';
 import {
   PEDAL_THEMES,
@@ -144,6 +145,71 @@ function adsrSvgPath(adsr) {
   const sx = Math.min(118, dx + 26);
   const rx = Math.min(154, sx + 8 + Math.min(32, (Math.log1p(r * 2) / Math.log1p(11)) * 32));
   return `M6 40 L${ax.toFixed(1)} 8 L${dx.toFixed(1)} ${sy.toFixed(1)} L${sx.toFixed(1)} ${sy.toFixed(1)} L${rx.toFixed(1)} 40`;
+}
+
+function postFxDockMarkup(track, icon) {
+  const pf = normalizePostFx(track.postFx);
+  const dn = pf.denoise;
+  const sc = pf.scene;
+  const anyPost = dn.on || sc.on;
+  const auPlugins = Array.isArray(track.auPlugins) ? track.auPlugins : [];
+  return `<section class="postfx-dock ${anyPost ? 'on' : ''}" aria-label="声音后期实验室：智能降噪与场景声学模拟">
+    <div class="pf-head">
+      <div class="pf-title">
+        <i class="pf-dot"></i>
+        <b>POST FX · 声音后期实验室</b>
+        <span class="pf-status" id="pf-summary-badge">${postFxSummary(pf)}</span>
+      </div>
+      <div class="pf-head-actions">
+        ${track.kind === 'audio' ? `<button type="button" class="small-btn pf-spectral-btn" id="pf-spectral-denoise" title="对当前选中音频片段执行离线 FFT 频谱减法降噪并保存为干净新 Take">${icon('spark')}频谱降噪新建 Take</button>` : ''}
+        <button type="button" class="small-btn pf-au-btn" id="pf-open-au-hub" title="管理并加载电脑中的第三方 AU / VST3 效果插件（如 FabFilter Pro-Q 4 / Pro-R 2 / Serum 2 FX）">${icon('workshop')}第三方 AU 插件${auPlugins.length ? ` (${auPlugins.length})` : ''}</button>
+      </div>
+    </div>
+    <div class="pf-grid">
+      <div class="pf-panel pf-denoise-panel ${dn.on ? 'on' : ''}">
+        <div class="pf-panel-head">
+          <div class="pf-panel-title">
+            <b>智能降噪引擎</b>
+            <small>去底噪 · 去喷麦 · 50/60Hz 电流声 · 去齿音</small>
+          </div>
+          <button type="button" class="pf-power ${dn.on ? 'on' : ''}" id="pf-denoise-toggle" aria-pressed="${dn.on}"><i></i><span>${dn.on ? '已开启' : '关闭'}</span></button>
+        </div>
+        <div class="pf-knobs-row">
+          ${knob('降噪强度', 'post.denoise.amount', dn.amount, 0, 1, 0.01, '', 0.55)}
+          ${knob('去喷麦低切', 'post.denoise.rumbleHz', dn.rumbleHz, 20, 260, 5, 'Hz', 85)}
+          ${knob('去齿音', 'post.denoise.deEss', dn.deEss, 0, 1, 0.01, '', 0.25)}
+          ${knob('去嘶声', 'post.denoise.hissCut', dn.hissCut, 0, 1, 0.01, '', 0.30)}
+        </div>
+        <div class="pf-hum-row">
+          <span>电流声陷波</span>
+          <div class="pf-seg" role="group" aria-label="交流电电流声陷波">
+            ${[['off', '关'], ['50hz', '50Hz 国标'], ['60hz', '60Hz 美日']].map(([v, lbl]) => `<button type="button" class="pf-seg-btn ${dn.humMode === v ? 'active' : ''}" data-pf-hum="${v}">${lbl}</button>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="pf-panel pf-scene-panel ${sc.on ? 'on' : ''}">
+        <div class="pf-panel-head">
+          <div class="pf-panel-title">
+            <b>场景声学模拟</b>
+            <small>电话亭 · 老式收音机 · 对讲机 · 扩音器 · 车站广播 · 水下…</small>
+          </div>
+          <button type="button" class="pf-power ${sc.on ? 'on' : ''}" id="pf-scene-toggle" aria-pressed="${sc.on}"><i></i><span>${sc.on ? '已开启' : '关闭'}</span></button>
+        </div>
+        <div class="pf-scene-chips" role="group" aria-label="场景音效预设">
+          ${POST_FX_SCENES.map((s) => `<button type="button" class="pf-scene-chip ${sc.preset === s.id && (s.id === 'off' ? !sc.on : sc.on) ? 'active' : ''}" data-pf-scene="${s.id}" style="--sc-col:${s.accent}" title="${s.name} (${s.en}) · ${s.hint}"><b>${s.name}</b><small>${s.badge}</small></button>`).join('')}
+        </div>
+        <div class="pf-knobs-row pf-scene-knobs">
+          ${knob('低切下限', 'post.scene.hpFreq', sc.hpFreq, 20, 2500, 10, 'Hz', 320)}
+          ${knob('高切上限', 'post.scene.lpFreq', sc.lpFreq, 400, 20000, 50, 'Hz', 3300)}
+          ${knob('话筒共振', 'post.scene.midGain', sc.midGain, -12, 12, 0.5, 'dB', 6.5)}
+          ${knob('饱和颗粒', 'post.scene.drive', sc.drive, 0, 1, 0.01, '', 0.35)}
+          ${knob('空间反射', 'post.scene.space', sc.space, 0, 1, 0.01, '', 0.36)}
+          ${knob('干湿混合', 'post.scene.mix', sc.mix, 0, 1, 0.01, '', 1)}
+        </div>
+      </div>
+    </div>
+  </section>`;
 }
 
 function trackSourceLabel(track) {
@@ -308,9 +374,12 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
   const orderedItems = stompOrder.map((id) => stompMap[id]).filter(Boolean);
   const row1 = orderedItems.slice(0, 5);
   const row2 = orderedItems.slice(5);
+  const pf = normalizePostFx(track.postFx);
+  const postActive = pf.denoise.on || pf.scene.on;
   const orderedFlowNodes = [
     ...orderedItems.map((it) => ({ id: it.id, label: it.flowLabel, on: it.on })),
-    { id: 'goodizer', label: 'GOODIZER', on: pedals.goodizer.on }
+    { id: 'goodizer', label: 'GOODIZER', on: pedals.goodizer.on },
+    { id: 'postfx', label: pf.scene.on && pf.scene.preset !== 'off' ? 'POST·场景' : 'POST·降噪', on: postActive }
   ];
   const anyActive = orderedFlowNodes.some((n) => n.on);
   const dynamicFlowHtml = `<div class="pedal-flow" aria-label="音频信号流向（拖拽单块可调换顺序）">
@@ -352,6 +421,8 @@ export function pedalboardMarkup(track, icon, projectReverb = {}) {
       ${fabFilterDockMarkup(track, icon, eqActive, eqBands.length)}
       ${soundgoodizerDockMarkup(pedals.goodizer)}
     </div>
+
+    ${postFxDockMarkup(track, icon)}
 
     <div class="pedal-board-deck">
       <div class="pedal-chain pedal-chain-row">${renderRow(row1, { showIn: true })}</div>

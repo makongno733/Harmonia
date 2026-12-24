@@ -21,12 +21,40 @@ import {
 import { noteName, clamp, uid, createVocalTrack } from './model.mjs';
 import { isInScale, nearestScalePitch } from './scales.mjs';
 import { presetBands } from './eq.mjs';
+import { normalizePostFx, applyPostFxScene } from './post-fx.mjs';
+import { buildVocaloidVpr } from './vocal/vpr.mjs';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** 把扫描出的本地 UTAU / DiffSinger 声库列表洗净为优雅、去重、无内部噪音的歌姬名片 */
-export function normalizeDiscoveredSingers(rawBanks = []) {
+/** 把扫描出的本地 VOCALOID / UTAU / DiffSinger 声库列表洗净为优雅、去重、无内部噪音的歌姬名片 */
+export function normalizeDiscoveredSingers(rawBanks = [], vocaloidBanks = []) {
   const bestByKey = new Map();
+  for (const vb of vocaloidBanks || []) {
+    if (!vb || !vb.compID) continue;
+    const key = `vocaloid:${vb.compID}`;
+    const priority = /wan|婉/i.test(vb.name || vb.fileStem || '') ? 118
+      : /ning|凝/i.test(vb.name || vb.fileStem || '') ? 116
+      : /meng|萌/i.test(vb.name || vb.fileStem || '') ? 114
+      : 110;
+    bestByKey.set(key, {
+      id: key,
+      compID: vb.compID,
+      fileStem: vb.fileStem || vb.name,
+      name: vb.name || 'VOCALOID 声库',
+      engine: 'vocaloid',
+      path: vb.path || '',
+      aliases: 9999,
+      language: vb.language || 'zh',
+      langID: vb.langID ?? 4,
+      langs: vb.language === 'zh' ? ['中', 'V5'] : ['日', 'V5'],
+      voiceType: vb.voiceType || 'VOCALOID5 声库',
+      tagline: `本机 VOCALOID 真声库${vb.sizeMB ? ` · ${(vb.sizeMB / 1024).toFixed(1)} GB` : ''}`,
+      accent: vb.accent || '#66ccff',
+      priority,
+      isLocal: true,
+      isVocaloid: true
+    });
+  }
   for (const bank of rawBanks || []) {
     if (!bank || !bank.path) continue;
     const raw = `${bank.name || ''} ${bank.folder || ''} ${bank.path || ''}`;
@@ -206,13 +234,17 @@ export function mountVocalStudio({
   loadVoicebankPath,
   chooseVoicebank,
   switchLowerTab,
-  chooseClip
+  chooseClip,
+  openPluginHub,
+  openPedals
 }) {
   if (!container) return () => {};
   let disposed = false;
   let activeCat = 'all';
   let discoveredBanks = Array.isArray(state.cachedVoicebankLibrary) ? state.cachedVoicebankLibrary : [];
+  let pluginScan = state.cachedPluginScan || null;
   let auditioningSingerId = '';
+  let lastVprLaunchAt = 0;
 
   const getTrack = () => project.tracks.find((t) => t.id === state.trackId) || track;
   const getPattern = () => {
@@ -222,6 +254,15 @@ export function mountVocalStudio({
 
   const resolveActiveSinger = (t, roster) => {
     const engine = t?.vocal?.engine || 'utau';
+    if (engine === 'vocaloid') {
+      const compID = t?.vocal?.compID || '';
+      const found = roster.find((item) => item.isVocaloid && item.compID === compID) || roster.find((item) => item.isVocaloid);
+      if (found) return found;
+      return {
+        id: `vocaloid:${compID || 'luo'}`, compID, name: t?.vocal?.singerName || '洛天依',
+        engine: 'vocaloid', voiceType: 'VOCALOID5 中文声库', langs: ['中', 'V5'], accent: '#66ccff', isLocal: true, isVocaloid: true
+      };
+    }
     if (engine === 'builtin') {
       const s = getBuiltinSinger(t?.vocal?.singerId || 'harmonia-sora');
       return roster.find((item) => item.id === s.id) || { ...s, isLocal: false };
@@ -349,6 +390,18 @@ export function mountVocalStudio({
           });
           buffer = res.buffer;
         }
+      } else if (singer.engine === 'vocaloid') {
+        const previewId = /萌|meng/i.test(singer.name || '') ? 'harmonia-sora' : 'harmonia-lumi';
+        const res = renderBuiltinSingerPhrase({
+          notes: sampleNotes,
+          singerId: previewId,
+          sampleRate: 44100,
+          lengthSeconds: 1.95,
+          style,
+          language: singer.language || 'zh'
+        });
+        buffer = ctx.createBuffer(1, res.samples.length, 44100);
+        buffer.getChannelData(0).set(res.samples);
       } else if (singer.engine === 'diffsinger') {
         const res = renderBuiltinSingerPhrase({
           notes: sampleNotes,
@@ -381,7 +434,22 @@ export function mountVocalStudio({
   const selectSinger = async (singer) => {
     const t = getTrack();
     if (!t || t.kind !== 'vocal') return;
-    if (singer.engine === 'builtin') {
+    if (singer.engine === 'vocaloid') {
+      mutate(`切换 VOCALOID 歌姬：${singer.name}`, () => {
+        t.vocal = {
+          ...(t.vocal || {}),
+          engine: 'vocaloid',
+          singerId: singer.id,
+          compID: singer.compID,
+          fileStem: singer.fileStem,
+          singerName: singer.name,
+          langID: singer.langID ?? 4,
+          language: singer.language || 'zh',
+          style: t.vocal?.style?.preset ? t.vocal.style : presetStyleFor('ballad')
+        };
+      });
+      toast(`已切换至本机 VOCALOID 声库：${singer.name}（支持一键发送 VOCALOID6 渲染并自动回轨）`);
+    } else if (singer.engine === 'builtin') {
       mutate(`切换歌姬：${singer.name}`, () => {
         t.vocal = {
           ...(t.vocal || {}),
@@ -498,11 +566,82 @@ export function mountVocalStudio({
     paint();
   };
 
+  const launchToVocaloidEditor = async () => {
+    const t = getTrack();
+    const p = getPattern();
+    if (!t || !p) return;
+    if (!bridge?.vocaloidLaunchVpr) {
+      toast('VOCALOID 桥接需要在 Harmonia 桌面应用中运行。', 'warn');
+      return;
+    }
+    const notes = (p.notes || []).length ? p.notes : [
+      { start: 0, duration: 0.75, pitch: 69, velocity: 0.85, lyric: '星' },
+      { start: 0.75, duration: 0.75, pitch: 71, velocity: 0.85, lyric: '光' },
+      { start: 1.5, duration: 1.0, pitch: 72, velocity: 0.88, lyric: '闪' },
+      { start: 2.5, duration: 1.25, pitch: 76, velocity: 0.90, lyric: '耀' }
+    ];
+    const compID = t.vocal?.compID || 'BL8CEAM5N4XN3LFK';
+    const voiceName = t.vocal?.fileStem || 'Luo_Tianyi_Wan';
+    const langID = t.vocal?.langID ?? 4;
+    const built = buildVocaloidVpr({
+      title: `${project.name || 'Harmonia'} - ${t.name}`,
+      bpm: project.bpm || 120,
+      bars: Math.max(4, Math.ceil((p.length || 16) / 4)),
+      compID,
+      voiceName,
+      langID,
+      notes
+    });
+    lastVprLaunchAt = Date.now() - 2000;
+    const safeFile = `${(project.name || 'Harmonia').replace(/[\\/:*?"<>|]/g, '-')}_${voiceName}.vpr`;
+    const res = await bridge.vocaloidLaunchVpr({ vprBytes: built.zipBytes, fileName: safeFile, openInEditor: true });
+    if (!res?.ok) {
+      toast('发送至 VOCALOID6 失败：' + (res?.error || '未知错误'), 'warn');
+      return;
+    }
+    toast(res.launched
+      ? `已将 ${built.noteCount} 个音符与中文音素载入 ${t.vocal?.singerName || '洛天依'} 并打开 VOCALOID6 · 播放或导出 WAV 后点「同步真声回轨」`
+      : `已生成 VOCALOID 工程：${res.path}（请用 VOCALOID6 打开并导出 WAV）`);
+  };
+
+  const syncVocaloidWavBack = async ({ pickManually = false } = {}) => {
+    const t = getTrack();
+    if (!t || t.kind !== 'vocal') return;
+    if (!bridge) { toast('需要在桌面应用中同步 VOCALOID 音频。', 'warn'); return; }
+    try {
+      const res = pickManually
+        ? await bridge.vocaloidPickWav()
+        : await bridge.vocaloidSyncWav({ sinceMs: lastVprLaunchAt });
+      if (!res?.ok) { toast(res?.error || '同步失败', 'warn'); return; }
+      if (res.canceled) return;
+      if (!pickManually && !res.found) {
+        toast('未在 VOCALOID6 缓存或导出目录找到新音频：请在 VOCALOID6 里先播放一遍或导出 WAV，或点「选 WAV 绑定」。', 'warn');
+        return;
+      }
+      const asset = res.asset;
+      if (!asset?.assetId) return;
+      mutate('同步 VOCALOID 洛天依真声回轨', () => {
+        t.vocal = {
+          ...(t.vocal || {}),
+          engine: 'vocaloid',
+          syncedAssetId: asset.assetId,
+          syncedAssetName: asset.name,
+          syncedAt: Date.now()
+        };
+      });
+      audio.setProject(project);
+      toast(`✨ 已成功同步洛天依真声 WAV（${asset.name}）回本轨！现在可直接播放、混音、加降噪与电话亭后期`);
+      paint();
+    } catch (err) {
+      toast('同步 VOCALOID 真声失败：' + (err?.message || err), 'warn');
+    }
+  };
+
   const paint = () => {
     if (disposed || !container.isConnected) return;
     const t = getTrack();
     const isVocal = t?.kind === 'vocal';
-    const roster = normalizeDiscoveredSingers(discoveredBanks);
+    const roster = normalizeDiscoveredSingers(discoveredBanks, pluginScan?.vocaloidBanks || []);
 
     if (!isVocal) {
       container.innerHTML = `<div class="vocal-studio vs-empty-stage">
@@ -532,6 +671,25 @@ export function mountVocalStudio({
     const sortedNotes = [...(p?.notes || [])].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
     const moodX = clamp(style.moodEnergy ?? 0.5, 0, 1);
     const moodY = clamp(style.moodAir ?? 0.5, 0, 1);
+    const pf = normalizePostFx(t.postFx);
+    const activeSceneId = pf.scene.on ? pf.scene.preset : 'off';
+    const auCount = pluginScan?.audioUnits?.length || 0;
+    const vstCount = pluginScan?.vst3Plugins?.length || 0;
+    const isVocaloidActive = activeSinger.engine === 'vocaloid' || t.vocal?.engine === 'vocaloid';
+    const vocaloidBridgeHtml = isVocaloidActive ? `<div class="vs-vocaloid-bridge" role="region" aria-label="VOCALOID 洛天依真声库桥接">
+      <div class="vs-vb-info">
+        <span class="vs-vb-dot ${t.vocal?.syncedAssetId ? 'synced' : ''}"></span>
+        <b>${esc(activeSinger.name)} · VOCALOID 宿主桥接</b>
+        <small>${t.vocal?.syncedAssetId ? `已绑定真声：${esc(t.vocal.syncedAssetName || 'VOCALOID WAV')}（可叠加降噪/电话亭后期）` : 'Harmonia 实时预览就绪 · 一键发往本机 VOCALOID6 渲染正版洛天依真声并自动回轨'}</small>
+      </div>
+      <div class="vs-vb-actions">
+        <button type="button" class="vs-btn primary compact" id="vs-vpr-launch" title="生成含洛天依 compID 与中文 X-SAMPA 音素的 .vpr 并直接用 VOCALOID6 打开">发往 VOCALOID6 渲染</button>
+        <button type="button" class="vs-btn compact" id="vs-vau-open" title="通过 Harmonia 原生 macOS Audio Unit 宿主打开 VOCALOID AU 插件窗口">打开 VOCALOID AU</button>
+        <button type="button" class="vs-btn compact" id="vs-vpr-sync" title="自动读取 VOCALOID6 最新合成缓存 WAV 并绑定回本歌姬轨">自动同步真声</button>
+        <button type="button" class="vs-btn subtle compact" id="vs-vpr-pick" title="手动挑选 VOCALOID6 导出的 WAV 文件绑定到本轨">选 WAV</button>
+        ${t.vocal?.syncedAssetId ? `<button type="button" class="vs-btn subtle compact" id="vs-vpr-clear" title="清除已绑定真声，切回实时旋律改词预览">解绑</button>` : ''}
+      </div>
+    </div>` : '';
 
     container.innerHTML = `<div class="vocal-studio" style="--vs-accent:${activeSinger.accent || '#5fd4ff'}">
       <div class="vs-topbar">
@@ -553,6 +711,7 @@ export function mountVocalStudio({
           <button type="button" class="vs-btn subtle" id="vs-jump-melodyne" title="切换到音高泡泡逐音精修">音高精修 →</button>
         </div>
       </div>
+      ${vocaloidBridgeHtml}
 
       <div class="vs-workspace">
         <!-- 左栏：多歌姬全明星画廊 -->
@@ -568,7 +727,7 @@ export function mountVocalStudio({
               return `<div class="vs-singer-card ${isSelected ? 'active' : ''}" data-pick-singer="${esc(s.id)}" style="--card-col:${s.accent}" role="button" tabindex="0">
                 <div class="vs-card-avatar">${singerPixelAvatarSvg(s)}</div>
                 <div class="vs-card-info">
-                  <div class="vs-card-name"><b>${esc(s.name)}</b>${s.isLocal ? '<i class="vs-tag-local">本机</i>' : '<i class="vs-tag-builtin">内置</i>'}</div>
+                  <div class="vs-card-name"><b>${esc(s.name)}</b>${s.isVocaloid ? '<i class="vs-tag-vocaloid">V5</i>' : (s.isLocal ? '<i class="vs-tag-local">本机</i>' : '<i class="vs-tag-builtin">内置</i>')}</div>
                   <div class="vs-card-sub">${esc(s.voiceType)}</div>
                   <div class="vs-card-langs">${(s.langs || ['跨语种']).map((l) => `<em>${esc(l)}</em>`).join('')}</div>
                 </div>
@@ -576,7 +735,10 @@ export function mountVocalStudio({
               </div>`;
             }).join('')}
           </div>
-          <button type="button" class="vs-import-bank" id="vs-import-bank">${icon('folder')}导入外部歌姬声库…</button>
+          <div class="vs-roster-footer">
+            <button type="button" class="vs-import-bank vs-plugin-hub-btn" id="vs-open-plugins" title="管理与扩展第三方歌姬/乐器/效果插件（AU / VST3 / VOCALOID / 外部目录）">${icon('workshop')}第三方插件接口${auCount || vstCount ? ` (${auCount} AU)` : ''}</button>
+            <button type="button" class="vs-import-bank" id="vs-import-bank">${icon('folder')}导入外部声库…</button>
+          </div>
         </section>
 
         <!-- 中栏：14 款大师调音风格磁贴墙 -->
@@ -619,6 +781,11 @@ export function mountVocalStudio({
               <button type="button" class="vs-switch-pill ${style.autoVibrato !== false ? 'on' : ''}" id="vs-toggle-vib" aria-pressed="${style.autoVibrato !== false}"><i></i><span>长音自动颤音</span></button>
               <span class="vs-xy-nums" id="vs-xy-nums">张力 ${Math.round(moodX * 100)}% · 气声 ${Math.round(moodY * 100)}%</span>
             </div>
+            <div class="vs-postfx-strip" role="group" aria-label="歌姬后期降噪与场景音效">
+              <span class="vs-pf-lbl">后期</span>
+              ${[['off', '原声'], ['studio-clean', '棚录降噪'], ['telephone', '电话亭'], ['radio', '收音机'], ['megaphone', '扩音器']].map(([id, lbl]) => `<button type="button" class="vs-pf-chip ${activeSceneId === id ? 'active' : ''}" data-vs-postfx="${id}">${lbl}</button>`).join('')}
+              <button type="button" class="vs-pf-chip more" id="vs-open-postfx" title="打开完整声音后期实验室（智能降噪 + 12 款场景音效 + 第三方 AU）">更多…</button>
+            </div>
           </div>
 
           <div class="vs-lyrics-box">
@@ -659,6 +826,39 @@ export function mountVocalStudio({
       await chooseVoicebank?.();
       refreshLibrary();
     });
+    container.querySelector('#vs-open-plugins')?.addEventListener('click', () => openPluginHub?.({ tab: 'vocal' }));
+    container.querySelector('#vs-vpr-launch')?.addEventListener('click', launchToVocaloidEditor);
+    container.querySelector('#vs-vpr-sync')?.addEventListener('click', () => syncVocaloidWavBack({ pickManually: false }));
+    container.querySelector('#vs-vpr-pick')?.addEventListener('click', () => syncVocaloidWavBack({ pickManually: true }));
+    container.querySelector('#vs-vpr-clear')?.addEventListener('click', () => {
+      mutate('解绑 VOCALOID 真声', () => {
+        if (t.vocal) { delete t.vocal.syncedAssetId; delete t.vocal.syncedAssetName; delete t.vocal.syncedAt; }
+      });
+      audio.setProject(project);
+      toast('已切回实时旋律改词预览模式');
+      paint();
+    });
+    container.querySelector('#vs-vau-open')?.addEventListener('click', async () => {
+      if (!bridge?.pluginOpenUi) { toast('原生 Audio Unit 宿主需要在桌面应用内运行。', 'warn'); return; }
+      toast('正在启动本机 VOCALOID AU 原生插件窗口…');
+      const res = await bridge.pluginOpenUi({ type: 'aumu', subtype: 'vlri', mfrCode: 'Yamh', stateBase64: t.vocal?.auState || '', title: `HARMONIA · VOCALOID AU (${activeSinger.name})` });
+      if (!res?.ok) { toast('启动 VOCALOID AU 失败：' + (res?.error || '未安装或不可用'), 'warn'); return; }
+      if (res.stateBase64) {
+        mutate('保存 VOCALOID AU 状态', () => { t.vocal = { ...(t.vocal || {}), auState: res.stateBase64 }; });
+      }
+    });
+    container.querySelectorAll('[data-vs-postfx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.dataset.vsPostfx;
+        const before = clone(project);
+        applyPostFxScene(t, sid);
+        audio.updateTrackLive(t);
+        markChanged(before, `歌姬后期场景：${btn.textContent}`);
+        toast(`已应用声音后期：${btn.textContent}`);
+        paint();
+      });
+    });
+    container.querySelector('#vs-open-postfx')?.addEventListener('click', () => openPedals?.());
 
     container.querySelectorAll('[data-pick-singer]').forEach((card) => {
       card.addEventListener('click', (e) => {
@@ -834,14 +1034,23 @@ export function mountVocalStudio({
   };
 
   const refreshLibrary = async () => {
-    if (!bridge?.voicebankLibrary) return;
     try {
-      const lib = await bridge.voicebankLibrary();
+      const [lib, plug] = await Promise.all([
+        bridge?.voicebankLibrary?.().catch(() => null),
+        bridge?.pluginScan?.().catch(() => null)
+      ]);
+      let changed = false;
       if (Array.isArray(lib?.banks) && lib.banks.length) {
         discoveredBanks = lib.banks;
         state.cachedVoicebankLibrary = lib.banks;
-        if (!disposed) paint();
+        changed = true;
       }
+      if (plug?.ok) {
+        pluginScan = plug;
+        state.cachedPluginScan = plug;
+        changed = true;
+      }
+      if (changed && !disposed) paint();
     } catch {}
   };
 

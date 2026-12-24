@@ -212,6 +212,8 @@ export function validateProject(data) {
       if(!track.vocal||typeof track.vocal!=='object')throw new Error('歌声设置无效。');
       if(track.vocal.bankPitch!==undefined&&(!Number.isInteger(track.vocal.bankPitch)||track.vocal.bankPitch<12||track.vocal.bankPitch>96))throw new Error('声库录音音高无效。');
     }
+    if(track.postFx!==undefined&&(typeof track.postFx!=='object'||track.postFx===null))throw new Error('声音后期设置无效。');
+    if(track.auPlugins!==undefined&&(!Array.isArray(track.auPlugins)||track.auPlugins.length>16))throw new Error('第三方插件槽位无效。');
     if(track.program!==undefined&&(!Number.isInteger(track.program)||track.program<0||track.program>127))throw new Error('轨道音色号无效。');
     if(track.automation!==undefined){
       if(!track.automation||typeof track.automation!=='object')throw new Error('自动化数据无效。');

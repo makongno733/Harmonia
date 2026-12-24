@@ -1,17 +1,15 @@
 import { AAC_SAMPLE_RATES, DSD_BASE_RATE, DSD64_RATE, PCM_SAMPLE_RATES } from './audio-rates.mjs';
 import { encodeDsf } from './export-dsf.mjs';
 
-// 导出编码：WAV（16/24/32-bit float，含抖动）、FLAC（无损）、M4A/AAC（由桌面端系统编码器转码）。
-// 三个编码器都接收 Web Audio 的 AudioBuffer；采样率、声道与归一化在渲染阶段决定。
+// 导出编码：WAV（16/24/32-bit float，含抖动）、MP3（FFmpeg libmp3lame 128–320 kbps）、FLAC（无损）、M4A/AAC、DSD64。
+// 编码器接收 Web Audio 的 AudioBuffer；采样率、声道与归一化在渲染阶段决定。
 
 export const EXPORT_FORMATS = Object.freeze({
-  wav: { name: 'WAV', depths: [16, 24, 'float32'], defaultDepth: 16, sampleRates: PCM_SAMPLE_RATES },
-  flac: { name: 'FLAC', depths: [16, 24], defaultDepth: 16, sampleRates: PCM_SAMPLE_RATES },
-  m4a: { name: 'M4A', depths: [24], defaultDepth: 24, sampleRates: AAC_SAMPLE_RATES },
-  dsf: { name: 'DSD64', depths: [1], defaultDepth: 1, sampleRates: [DSD_BASE_RATE], outputRate: DSD64_RATE },
-  // MP3 暂不提供：lamejs 在当前 Electron/打包方式下运行时失败（MPEGMode is not defined），
-  // 宁可明确不支持，也不放出会生成坏文件的选项。
-  __mp3Unavailable: { name: 'MP3', unavailable: true }
+  wav: { name: 'WAV', desc: '无损母带 PCM', depths: [16, 24, 'float32'], defaultDepth: 24, sampleRates: PCM_SAMPLE_RATES },
+  mp3: { name: 'MP3', desc: '通用发行有损', depths: [24], defaultDepth: 24, sampleRates: [44100, 48000], bitrates: [128, 192, 256, 320], defaultBitrate: 320 },
+  flac: { name: 'FLAC', desc: '无损压缩归档', depths: [16, 24], defaultDepth: 24, sampleRates: PCM_SAMPLE_RATES },
+  m4a: { name: 'M4A', desc: 'AAC 高效音频', depths: [24], defaultDepth: 24, sampleRates: AAC_SAMPLE_RATES, bitrates: [128, 192, 256, 320], defaultBitrate: 256 },
+  dsf: { name: 'DSD64', desc: '1-bit Hi-Res', depths: [1], defaultDepth: 1, sampleRates: [DSD_BASE_RATE], outputRate: DSD64_RATE }
 });
 
 export function formatInfo(format) {
@@ -205,9 +203,9 @@ export function encodeFlac(buffer, { bitDepth = 16, dither = true } = {}) {
   return out.subarray(0, offset);
 }
 
-/** MP3：编码器在当前运行时不可用，明确报错而不是生成坏文件。 */
+/** MP3：桌面端通过 FFmpeg (libmp3lame) 无损母带转码，纯浏览器离线编码不直接执行。 */
 export function encodeMp3() {
-  throw new Error('当前版本还不能导出 MP3（缺少许可清晰、可离线打包的编码器）。可以用 WAV、FLAC 或 M4A。');
+  throw new Error('MP3 需要桌面端编码器（FFmpeg/LAME）转码，请在桌面应用中通过后台导出完成。');
 }
 
 export function encodeExport(buffer, options = {}) {
@@ -215,7 +213,7 @@ export function encodeExport(buffer, options = {}) {
   if (format === 'wav') return { bytes: encodeWav(buffer, options), mime: 'audio/wav', ext: 'wav' };
   if (format === 'flac') return { bytes: encodeFlac(buffer, options), mime: 'audio/flac', ext: 'flac' };
   if (format === 'dsf') return { bytes: encodeDsf(buffer), mime: 'audio/x-dsf', ext: 'dsf' };
-  if (format === 'mp3') throw new Error('当前版本还不能导出 MP3（缺少许可清晰、可离线打包的编码器），请选择 WAV、FLAC 或 M4A。');
+  if (format === 'mp3') throw new Error('MP3 需要桌面端编码器（FFmpeg/LAME）转码，只能在桌面窗口里导出。');
   if (format === 'm4a') throw new Error('M4A 需要系统编码器转码，只能在桌面窗口里导出。');
   throw new Error('不支持的导出格式。');
 }

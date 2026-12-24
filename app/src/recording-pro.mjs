@@ -6,7 +6,8 @@ export const DEFAULT_RECORDING_CONFIG = Object.freeze({
   countInBars: 1,       // 0 = 关, 1 = 1小节(4拍), 2 = 2小节(8拍)
   punchEnabled: false,  // 按循环选区自动穿插录（Punch-In / Punch-Out）
   inputMonitor: false,  // 录音前/录音中输入实时监听
-  latencyMs: 0          // 录音延迟自动补偿（-200 .. +200 ms）
+  latencyMs: 0,         // 录音延迟自动补偿（-200 .. +200 ms）
+  autoDenoise: false    // 录音结束后自动执行 FFT 频谱降噪并保存干净新 Take
 });
 
 export function normalizeRecordingConfig(raw) {
@@ -17,7 +18,8 @@ export function normalizeRecordingConfig(raw) {
     countInBars,
     punchEnabled: Boolean(src.punchEnabled),
     inputMonitor: Boolean(src.inputMonitor),
-    latencyMs
+    latencyMs,
+    autoDenoise: Boolean(src.autoDenoise)
   };
 }
 

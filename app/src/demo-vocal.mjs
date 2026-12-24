@@ -21,15 +21,15 @@ const PARTICLES = { へ: 'え', を: 'お' };
 const EQ = (type, freq, gain, q=.75) => ({type, freq, gain, q});
 
 const INSTRUMENT_MIX = [
-  { gain:.71, pan:0, send:.035, eq:[EQ('lowshelf',95,1),EQ('bell',310,-2)], compThreshold:-20, compRatio:2.2 },
-  { gain:.54, pan:-.31, send:.16, eq:[EQ('lowcut',142,0),EQ('bell',2450,-1.8)] },
-  { gain:.49, pan:.29, send:.18, eq:[EQ('lowcut',155,0),EQ('bell',2400,-1.7)] },
-  { gain:.61, pan:-.12, send:.16, eq:[EQ('lowcut',100,0),EQ('bell',280, -1.15)] },
-  { gain:.47, pan:.15, send:.17, eq:[EQ('lowcut',125,0),EQ('bell',280,-1.65)] },
-  { gain:.39, pan:.11, send:.10, eq:[EQ('lowcut',150,0),EQ('bell',2200,-2.5)] },
-  { gain:.48, pan:0, send:.22, eq:[EQ('lowcut',136,0),EQ('highshelf',6000,-.9)] },
-  { gain:.33, pan:-.15, send:.16, eq:[EQ('lowcut',330,0)] },
-  { gain:.68, pan:0, send:.06, eq:[EQ('bell',325,-1.5)], compThreshold:-19, compRatio:2.1, compMix:.6 }
+  { gain:.55, pan:0, send:.035, eq:[EQ('lowshelf',95,1),EQ('bell',310,-2)], compThreshold:-20, compRatio:2.2 },
+  { gain:.42, pan:-.31, send:.16, eq:[EQ('lowcut',142,0),EQ('bell',2450,-2.8)] },
+  { gain:.38, pan:.29, send:.18, eq:[EQ('lowcut',155,0),EQ('bell',2400,-2.8)] },
+  { gain:.47, pan:-.12, send:.16, eq:[EQ('lowcut',100,0),EQ('bell',280,-1.4),EQ('bell',2600,-2.2)] },
+  { gain:.37, pan:.15, send:.17, eq:[EQ('lowcut',125,0),EQ('bell',280,-1.8),EQ('bell',2600,-2.2)] },
+  { gain:.31, pan:.11, send:.10, eq:[EQ('lowcut',150,0),EQ('bell',2200,-3.0)] },
+  { gain:.38, pan:0, send:.22, eq:[EQ('lowcut',136,0),EQ('bell',2600,-2.4),EQ('highshelf',6000,-.9)] },
+  { gain:.26, pan:-.15, send:.16, eq:[EQ('lowcut',330,0)] },
+  { gain:.54, pan:0, send:.06, eq:[EQ('bell',325,-1.5)], compThreshold:-19, compRatio:2.1, compMix:.6 }
 ];
 
 function upperNotes(notes, from, to) {
@@ -47,10 +47,11 @@ export function addAliceVocal(project) {
   if (!source) return project;
   const vocal = createVocalTrack('歌声 · 月の窓',16);
   vocal.id = DEMO_VOCAL_ID;
-  vocal.gain = .94;
+  vocal.gain = 1.45;
   vocal.color = '#dca0b9';
-  vocal.mix = { ...vocal.mix, send:.20, eq:[EQ('lowcut',105,0),EQ('bell',300,-1.5),EQ('bell',2500,1.2),EQ('highshelf',7200,-.8)],
-    compThreshold:-18, compRatio:2.65, compAttack:.013, compRelease:.115, compKnee:8, compMix:.80 };
+  vocal.mix = { ...vocal.mix, send:.20, eq:[EQ('lowcut',105,0),EQ('bell',300,-1.8),EQ('bell',2750,2.8),EQ('highshelf',7500,1.2)],
+    compThreshold:-20, compRatio:3.0, compAttack:.011, compRelease:.10, compKnee:7, compMix:.85 };
+  vocal.pedals = { ...(vocal.pedals || {}), goodizer: { on: true, mode: 'B', amount: 0.28 } };
   vocal.mix.eq=vocal.mix.eq.map((band,index)=>({id:`${DEMO_VOCAL_ID}-eq-${index}`,...band}));
   vocal.vocal.language = 'ja';
   vocal.patterns = [];

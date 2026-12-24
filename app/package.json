@@ -1,7 +1,7 @@
 {
   "name": "kithara",
   "productName": "HARMONIA",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "HARMONIA · 和律 — An AI-native, pixel-art digital audio workstation.",
   "private": true,
   "main": "electron/main.cjs",

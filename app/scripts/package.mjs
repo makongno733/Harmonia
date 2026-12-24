@@ -62,6 +62,15 @@ for (const out of paths) {
   } catch (e) {
     console.warn('warning: failed to bundle HarmoniaSpeech.app:', e?.message || e);
   }
+  try {
+    const auBinSrc = path.resolve('electron', 'harmonia-au-host');
+    const auBinDst = path.join(resources, 'harmonia-au-host');
+    await fs.copyFile(auBinSrc, auBinDst);
+    await fs.chmod(auBinDst, 0o755);
+    await promisify(execFile)('/usr/bin/codesign', ['--force', '--sign', '-', auBinDst]);
+  } catch (e) {
+    console.warn('warning: failed to bundle harmonia-au-host:', e?.message || e);
+  }
   const helperDir = path.join(resources, 'diffsinger');
   await fs.mkdir(helperDir, { recursive: true });
   for (const [directory, files] of [

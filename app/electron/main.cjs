@@ -27,12 +27,14 @@ const {createSfzLibrary}=require('./sfz-library.cjs');
 const diffsinger=require('./diffsinger.cjs');
 const {decodeOtoBytes,parseOto}=require('./voicebank-parse.cjs');
 const {listVoicebanks}=require('./voicebank-library.cjs');
+const {createPluginHost}=require('./plugin-host.cjs');
 registerFontScheme();
 let window,projectPath=null,dirty=false,allowClose=false,closingDialog=false,quitting=false;
 let audioLibrary=null;
 let sampleLibrary=null;
 let fontLibrary=null;
 let sfzLibrary=null;
+let pluginHost=null;
 let exportJob=null;
 let pendingOpenPath = null;
 let mcpServer=null,mcpPort=0,mcpToken='',mcpBridgePath='';
@@ -89,8 +91,15 @@ async function writeExportResult(job, payload) {
     let source = job.temp;
     if (job.wantsM4a) {
       source = job.encodedTemp;
+      window?.webContents.send('export:progress', { stage: `正在编码 M4A (${job.options.audioBitrate || 256} kbps)…`, done: 0.92, total: 1 });
       await new Promise((resolve, reject) => {
         job.transcoder = transcodeM4a(job.temp, source, job.options, error => error ? reject(error) : resolve());
+      });
+    } else if (job.wantsMp3) {
+      source = job.encodedTemp;
+      window?.webContents.send('export:progress', { stage: `正在编码 MP3 (${job.options.audioBitrate || 320} kbps)…`, done: 0.92, total: 1 });
+      await new Promise((resolve, reject) => {
+        job.transcoder = transcodeMp3(job.temp, source, { ...job.options, title: job.name }, error => error ? reject(error) : resolve());
       });
     }
     if (job.settled) return;
@@ -112,11 +121,12 @@ function armWatchdog(job) {
   }, 120000);
 }
 
-// macOS 使用系统 afconvert；Windows/Linux 使用可选的 FFmpeg（PATH 或 KITHARA_FFMPEG）。
+// macOS 查找内置/Homebrew/系统 FFmpeg（用于 MP3 编码及跨平台转码）；M4A 在 macOS 优先用系统 afconvert。
 function findFfmpeg(){
   const fsSync=require('node:fs');
   const exe=process.platform==='win32'?'ffmpeg.exe':'ffmpeg';
-  const candidates=[process.env.KITHARA_FFMPEG,path.join(process.resourcesPath||'','ffmpeg',exe),path.join(__dirname,'..','ffmpeg',exe)].filter(Boolean);
+  const macExtras=process.platform==='darwin'?['/opt/homebrew/bin/ffmpeg','/usr/local/bin/ffmpeg','/opt/local/bin/ffmpeg']:[];
+  const candidates=[process.env.KITHARA_FFMPEG,path.join(process.resourcesPath||'','ffmpeg',exe),path.join(__dirname,'..','ffmpeg',exe),...macExtras].filter(Boolean);
   for(const candidate of candidates)if(fsSync.existsSync(candidate))return candidate;
   try{
     const probe=require('node:child_process').spawnSync(process.platform==='win32'?'where':'which',[exe],{encoding:'utf8',timeout:5000,windowsHide:true});
@@ -124,6 +134,28 @@ function findFfmpeg(){
     if(found)return found;
   }catch{}
   return null;
+}
+function transcodeMp3(source,target,options,done){
+  const kbps=Math.max(96,Math.min(320,Number(options.audioBitrate)||320));
+  const ffmpeg=findFfmpeg();
+  if(!ffmpeg)return done(new Error('未找到 FFmpeg (libmp3lame) 编码器：请安装 FFmpeg（macOS 可执行 brew install ffmpeg）或设置 KITHARA_FFMPEG；也可以改用 WAV / FLAC / M4A 导出。'));
+  const finish=()=>require('node:fs').stat(target,(statError,stat)=>{
+    if(statError||!stat.size)return done(new Error('MP3 转码没有产生输出。'));
+    done(null,stat.size);
+  });
+  const args=[
+    '-hide_banner','-loglevel','error','-y',
+    '-i',source,
+    '-vn','-c:a','libmp3lame','-b:a',kbps+'k',
+    '-id3v2_version','3',
+    ...(options.title?['-metadata','title='+String(options.title).slice(0,120)]:[]),
+    '-metadata','comment=Rendered by HARMONIA DAW',
+    target
+  ];
+  return require('node:child_process').execFile(ffmpeg,args,{timeout:600000,windowsHide:true},(error,_stdout,stderr)=>{
+    if(error)return done(new Error('MP3 转码失败：'+String(stderr||error.message||error).trim().slice(0,300)));
+    finish();
+  });
 }
 function transcodeM4a(source,target,options,done){
   const kbps=Math.max(64,Math.min(320,Number(options.audioBitrate)||256));
@@ -159,13 +191,15 @@ async function exportBackgroundJob({project, options, name, path: testPath, voic
   }
   if (exportJob) throw new Error('已有导出任务在进行。');
   const wantsM4a = options.format === 'm4a';
-  const renderOptions = wantsM4a ? {...options, format: 'wav', bitDepth: 24} : options;
+  const wantsMp3 = options.format === 'mp3';
+  const needsTranscode = wantsM4a || wantsMp3;
+  const renderOptions = needsTranscode ? {...options, format: 'wav', bitDepth: 24} : options;
   const prefix = path.join(path.dirname(target), '.kithara-' + require('node:crypto').randomUUID());
   const temp = prefix + '.' + renderOptions.format + '.part';
-  const encodedTemp = prefix + '.m4a';
+  const encodedTemp = prefix + '.' + (wantsMp3 ? 'mp3' : 'm4a');
   const stream = require('node:fs').createWriteStream(temp, {flags: 'wx'});
   return new Promise((resolve, reject) => {
-    const job = {target, temp, encodedTemp, stream, bytes: 0, wantsM4a, options, resolve, reject, listeners: [], temporaryFiles: wantsM4a ? [temp, encodedTemp] : [temp]};
+    const job = {target, temp, encodedTemp, stream, bytes: 0, wantsM4a, wantsMp3, name, options, resolve, reject, listeners: [], temporaryFiles: needsTranscode ? [temp, encodedTemp] : [temp]};
     exportJob = job;
     const fail = error => finishExportJob(job, error instanceof Error ? error : new Error(String(error)));
     stream.on('error', fail);
@@ -227,8 +261,14 @@ function setupIPC(){
     return {ok:true,items:alive.slice(0,8)};
   });
   handle('app:capabilities',async()=>{
-    const ffmpeg=process.platform==='darwin'?null:findFfmpeg();
-    return {platform:process.platform,m4a:process.platform==='darwin'||Boolean(ffmpeg),m4aEncoder:process.platform==='darwin'?'afconvert':(ffmpeg?'ffmpeg':null)};
+    const ffmpeg=findFfmpeg();
+    return {
+      platform:process.platform,
+      m4a:process.platform==='darwin'||Boolean(ffmpeg),
+      m4aEncoder:process.platform==='darwin'?'afconvert':(ffmpeg?'ffmpeg':null),
+      mp3:Boolean(ffmpeg),
+      mp3Encoder:ffmpeg?'ffmpeg (libmp3lame)':null
+    };
   });
   handle('project:save',async({project,saveAs=false,silent=false})=>{
     const {validateProject}=await modelPromise;const data=validateProject(project);
@@ -464,6 +504,33 @@ function setupIPC(){
     // 手动选的文件夹也记住，下次从声库库里能直接看到
     try{const custom=await readVoicebankRoots();const parent=path.dirname(picked.filePaths[0]);if(!custom.includes(parent)){custom.push(parent);await fs.writeFile(voicebankRootsFile(),JSON.stringify(custom,null,2));}}catch{}
     return opened;
+  });
+  // 第三方音频插件宿主（macOS Audio Unit / VST3 / VOCALOID5 & 6 洛天依桥接）
+  handle('plugin:scan',async()=>pluginHost.scanAll());
+  handle('plugin:add-dir',async()=>{
+    const picked=await dialog.showOpenDialog(window,{title:'添加第三方插件 / 声库扫描目录（AU / VST3 / 声库）',properties:['openDirectory','createDirectory']});
+    if(picked.canceled)return {canceled:true};
+    const customDirs=await pluginHost.addCustomDir(picked.filePaths[0]);
+    const scanned=await pluginHost.scanAll();
+    return {...scanned,customDirs};
+  });
+  handle('plugin:open-ui',async(payload)=>pluginHost.openPluginUi(payload||{}));
+  handle('plugin:render-fx',async(payload)=>pluginHost.renderFx(payload||{}));
+  handle('plugin:render-inst',async(payload)=>pluginHost.renderInstrument(payload||{}));
+  handle('vocaloid:launch-vpr',async(payload)=>pluginHost.launchVocaloidVpr(payload||{}));
+  handle('vocaloid:sync-wav',async(payload)=>{
+    const res=await pluginHost.findLatestVocaloidWav(payload||{});
+    if(!res.found)return {found:false,candidates:res.candidates||[]};
+    const stored=await audioLibrary.store({name:res.file.name,bytes:res.bytes});
+    return {found:true,file:res.file,asset:{assetId:stored.assetId,name:stored.name,hash:stored.hash,bytes:stored.bytes}};
+  });
+  handle('vocaloid:pick-wav',async()=>{
+    const picked=await dialog.showOpenDialog(window,{title:'选择 VOCALOID 导出的真声 WAV（同步回歌姬轨）',properties:['openFile'],filters:[{name:'音频',extensions:['wav','aif','aiff','flac','m4a','mp3']}]});
+    if(picked.canceled)return {canceled:true};
+    const file=picked.filePaths[0];
+    const bytes=new Uint8Array(await fs.readFile(file));
+    const stored=await audioLibrary.store({name:path.basename(file),bytes});
+    return {asset:{assetId:stored.assetId,name:stored.name,hash:stored.hash,bytes:stored.bytes},path:file};
   });
   handle('file:export-stems',async({name,stems})=>{
     if(!Array.isArray(stems)||!stems.length||stems.length>64)throw new Error('分轨数据无效。');
@@ -914,7 +981,7 @@ function createWindow(){
 }
 function applicationMenuTemplate(){
   const isMac=process.platform==='darwin';
-  const file=[{label:'新建作品',accelerator:'CmdOrCtrl+N',click:()=>send('new')},{label:'打开示例曲 · Alice Maestra',click:()=>send('demo')},{label:'打开…',accelerator:'CmdOrCtrl+O',click:()=>send('open')},{label:'保存',accelerator:'CmdOrCtrl+S',click:()=>send('save')},{label:'另存为…',accelerator:'CmdOrCtrl+Shift+S',click:()=>send('save-as')},{type:'separator'},{label:'导入 MIDI…',click:()=>send('import-midi')},{label:'导入旋律音频…',click:()=>send('import-audio')},{type:'separator'},{label:'导出 MIDI…',click:()=>send('export-midi')},{label:'导出 WAV…',click:()=>send('export-wav')}];
+  const file=[{label:'新建作品',accelerator:'CmdOrCtrl+N',click:()=>send('new')},{label:'打开示例曲 · Alice Maestra',click:()=>send('demo')},{label:'打开示例曲 2 · 千灯破晓录（中文×ZUN号）',click:()=>send('demo2')},{label:'打开…',accelerator:'CmdOrCtrl+O',click:()=>send('open')},{label:'保存',accelerator:'CmdOrCtrl+S',click:()=>send('save')},{label:'另存为…',accelerator:'CmdOrCtrl+Shift+S',click:()=>send('save-as')},{type:'separator'},{label:'导入 MIDI…',click:()=>send('import-midi')},{label:'导入旋律音频…',click:()=>send('import-audio')},{type:'separator'},{label:'导出音频… (WAV / MP3 / FLAC / M4A / DSD64)',accelerator:'CmdOrCtrl+R',click:()=>send('export-dialog')},{label:'导出分轨 (Stems)…',click:()=>send('export-stems')},{label:'导出 MIDI…',click:()=>send('export-midi')}];
   const undoRedo=[{label:'撤销',accelerator:'CmdOrCtrl+Z',click:()=>send('undo')},{label:'重做',accelerator:'CmdOrCtrl+Shift+Z',click:()=>send('redo')},{type:'separator'}];
   const selectAll={label:'全选音符',accelerator:'CmdOrCtrl+A',click:()=>send('select-all')};
   const editMac=[...undoRedo,{role:'cut'},{role:'copy'},{role:'paste'},selectAll];
@@ -991,6 +1058,7 @@ app.whenReady().then(async()=>{
   fontLibrary=createFontLibrary(app.getPath('userData'));
   setUserFontResolver(async (id)=>{const buffer=await fontLibrary.read(id);return buffer;});
   sfzLibrary=createSfzLibrary(app.getPath('userData'));
+  pluginHost=createPluginHost(app.getPath('userData'));
   setSampleResolver(async (key)=>{
     try{return await sampleLibrary.readFile(key);}catch{}
     return sfzLibrary.readSample(key);

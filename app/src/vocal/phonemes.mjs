@@ -284,7 +284,17 @@ const HANZI_TO_PINYIN = {
   向:'xiang',着:'zhe',过:'guo',完:'wan',全:'quan',真:'zhen',很:'hen',太:'tai',最:'zui',更:'geng',多:'duo',少:'shao',
   大:'da',小:'xiao',长:'chang',短:'duan',高:'gao',低:'di',深:'shen',浅:'qian',轻:'qing',重:'zhong',冷:'leng',暖:'nuan',
   甜:'tian',苦:'ku',酸:'suan',痛:'tong',醉:'zui',醒:'xing',睡:'shui',幻:'huan',灵:'ling',魂:'hun',命:'ming',运:'yun',
-  神:'shen',仙:'xian',樱:'ying',蝶:'die',羽:'yu',翼:'yi',剑:'jian',琴:'qin',弦:'xian',律:'lv',调:'diao',拍:'pai',舞:'wu'
+  神:'shen',仙:'xian',樱:'ying',蝶:'die',羽:'yu',翼:'yi',剑:'jian',琴:'qin',弦:'xian',律:'lv',调:'diao',拍:'pai',舞:'wu',
+  // 国风 / 黄金年代中文术力口扩展字表（覆盖千灯破晓录与常用古风叙事词）
+  安:'an',色:'se',照:'zhao',亮:'liang',背:'bei',锋:'feng',鞘:'qiao',酒:'jiu',馆:'guan',鼓:'gu',敲:'qiao',闯:'chuang',霄:'xiao',
+  折:'zhe',扇:'shan',摇:'yao',清:'qing',漫:'man',化:'hua',作:'zuo',谣:'yao',悬:'xuan',铜:'tong',号:'hao',响:'xiang',端:'duan',
+  招:'zhao',算:'suan',飘:'piao',底:'di',焰:'yan',从:'cong',熄:'xi',灭:'mie',拉:'la',奔:'ben',地:'di',鸣:'ming',斩:'zhan',
+  破:'po',指:'zhi',苍:'cang',穹:'qiong',勾:'gou',誓:'shi',纵:'zong',身:'shen',跃:'yue',入:'ru',翻:'fan',涌:'yong',阴:'yin',
+  流:'liu',转:'zhuan',晓:'xiao',之:'zhi',结:'jie',东:'dong',浪:'lang',蓬:'peng',莱:'lai',阁:'ge',檐:'yan',古:'gu',筝:'zheng',
+  拨:'bo',乱:'luan',铃:'ling',曲:'qu',惊:'jing',动:'dong',荒:'huang',管:'guan',妖:'yao',迷:'mi',雾:'wu',并:'bing',肩:'jian',
+  行:'xing',无:'wu',所:'suo',畏:'wei',惧:'ju',言:'yan',刻:'ke',此:'ci',燎:'liao',原:'yuan',阑:'lan',珊:'shan',首:'shou',
+  微:'wei',尖:'jian',冲:'chong',迎:'ying',接:'jie',黎:'li',直:'zhi',西:'xi',南:'nan',北:'bei',霜:'shuang',岚:'lan',烟:'yan',
+  侠:'xia',龙:'long',凤:'feng',狐:'hu',墨:'mo',画:'hua',诗:'shi',茶:'cha',尘:'chen',缘:'yuan',劫:'jie'
 };
 
 const DAKUTEN_FALLBACK = {

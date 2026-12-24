@@ -381,7 +381,9 @@ export function singerPixelAvatarSvg(singer = {}) {
   let headphones = false;
 
   if (!hair) {
-    if (/teto|テト|重音/i.test(name)) {
+    if (/tianyi|天依|洛天依/i.test(name)) {
+      hair = '#9ea8b8'; hairHi = '#d6e4f5'; eye = '#2ca06c'; outfit = '#1d2b3a'; accent = '#66ccff'; headphones = true;
+    } else if (/teto|テト|重音/i.test(name)) {
       hair = '#d93d5c'; hairHi = '#ff859d'; eye = '#a61c3c'; outfit = '#2b2733'; accent = '#ff5e7d'; twinDrills = true;
     } else if (/chiaki|千秋/i.test(name)) {
       hair = '#3b6fe0'; hairHi = '#8cb6ff'; eye = '#1d3c82'; outfit = '#202b47'; accent = '#68b5ff'; headphones = true;

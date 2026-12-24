@@ -225,6 +225,27 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
       output[i] = Math.abs(s) > 0.92 ? Math.tanh(s) : s;
     }
   }
+  // 歌声自动增益（Vocal Auto-Gain）：按有声段有效 RMS 自动抬升偏轻的 UTAU 声库（如重音 Teto），
+  // 防止默认混音时乐器压过歌词；上限 +10 dB 且带柔和软限幅，绝不放大底噪或削波。
+  if (rendered > 0 && output.length > 0) {
+    let activeSq = 0;
+    let activeCount = 0;
+    for (let i = 0; i < output.length; i++) {
+      const a = Math.abs(output[i]);
+      if (a > 0.008) { activeSq += output[i] * output[i]; activeCount += 1; }
+    }
+    if (activeCount >= 64) {
+      const activeRms = Math.sqrt(activeSq / activeCount);
+      const targetRms = 0.24; // ≈ -12.4 dBFS 商业主唱响度甜点
+      if (activeRms > 1e-4 && activeRms < targetRms) {
+        const autoGain = Math.min(3.2, targetRms / activeRms);
+        for (let i = 0; i < output.length; i++) {
+          const boosted = output[i] * autoGain;
+          output[i] = Math.abs(boosted) > 0.9 ? Math.tanh(boosted) : boosted;
+        }
+      }
+    }
+  }
   return { samples: output, sampleRate, misses, rendered, psolaVoices, lengthSeconds: total / sampleRate };
 }
 

@@ -8,6 +8,7 @@ import { createReverbBus } from './reverb.mjs';
 import { createTrackCompressor } from './compressor.mjs';
 import { normalizeBands } from './eq.mjs';
 import { normalizePedals, GOODIZER_MODES } from './pedals.mjs';
+import { createPostFxChain, effectiveGateForTrack } from './post-fx.mjs';
 import { DRUM_PIECES, normalizeDrums } from './drums.mjs';
 
 export const DEFAULT_TRACK_MIX = Object.freeze({
@@ -138,7 +139,7 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
   applyDrums(track.drums);
 
   const pedals = normalizePedals(track.pedals);
-  const compressor = createTrackCompressor(ctx, mix, { attack: mix.compAttack, release: mix.compRelease, knee: mix.compKnee, gate: pedals.gate });
+  const compressor = createTrackCompressor(ctx, mix, { attack: mix.compAttack, release: mix.compRelease, knee: mix.compKnee, gate: effectiveGateForTrack(pedals.gate, track.postFx) });
   const comp = compressor.node;
   const reduction = { value: 0 };
   if (comp.port) comp.port.onmessage = (event) => { if (Number.isFinite(event.data?.reductionDb)) reduction.value = event.data.reductionDb; };
@@ -296,6 +297,9 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
     sgWet.gain.value = amt * 0.85;
   };
 
+  // 声音后期处理：智能降噪（去喷麦/50·60Hz 电流/去齿音/去嘶声）+ 场景声学模拟（电话亭/收音机/对讲机/扩音器/广播…）
+  const postFxChain = createPostFxChain(ctx, track.postFx);
+
   // 极性反相 (Ø) + M/S 立体声宽度矩阵（支持 0% 单声道 → 100% 原始 → 200% 展宽）
   const phaseNode = ctx.createGain();
   phaseNode.gain.value = mix.phaseInvert ? -1 : 1;
@@ -366,7 +370,7 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
   compMix.connect(ampPre); ampPre.connect(shaper); shaper.connect(ampBass); ampBass.connect(ampMid); ampMid.connect(ampTreble);
   ampTreble.connect(cabLow); cabLow.connect(cabHigh); cabHigh.connect(ampOut);
   ampOut.connect(chorusIn); chorusOut.connect(phaserIn); phaserOut.connect(tremoloIn);
-  tremoloOut.connect(delayIn); delayOut.connect(sgIn); sgOut.connect(phaseNode); phaseNode.connect(widthIn); widthOut.connect(fader);
+  tremoloOut.connect(delayIn); delayOut.connect(sgIn); sgOut.connect(postFxChain.input); postFxChain.output.connect(phaseNode); phaseNode.connect(widthIn); widthOut.connect(fader);
   fader.connect(panner);
   panner.connect(analyser);
   analyser.connect(master);
@@ -422,11 +426,12 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
       wet.gain.value = wetAmount;
       dry.gain.value = 1 - wetAmount;
       const nextPedals = normalizePedals(nextTrack.pedals);
-      compressor.setGate?.(nextPedals.gate);
+      compressor.setGate?.(effectiveGateForTrack(nextPedals.gate, nextTrack.postFx));
       applyAmp(nextPedals.amp);
       applyDrums(nextTrack.drums);
       applyModPedals(nextPedals);
       applyGoodizer(nextPedals.goodizer);
+      postFxChain.apply(nextTrack.postFx);
       setSmoothParam(ctx, phaseNode.gain, next.phaseInvert ? -1 : 1);
       applyStereoWidth(next.stereoWidth);
       const targetGain = Math.max(0, Math.min(2.0, Number.isFinite(nextTrack.gain) ? nextTrack.gain : 0.72));
@@ -440,6 +445,7 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
     },
     dispose() {
       for (const osc of [chorusLfo, phaserLfo, tremoloLfo]) { try { osc.stop(); } catch {} }
+      try { postFxChain.dispose(); } catch {}
       for (const bus of drumBuses.values()) { for (const node of [bus.gain, bus.pan, bus.low, bus.mid, bus.high]) { try { node.disconnect(); } catch {} } }
       for (const node of [input, ...eqNodes, comp, makeup, wet, dry, compMix, ampPre, shaper, ampBass, ampMid, ampTreble, cabLow, cabHigh, ampOut, chorusIn, chorusOut, chorusDry, chorusWet, chorusDelayA, chorusDelayB, chorusDepthA, chorusDepthB, phaserIn, phaserOut, phaserDry, phaserWet, ...phaserStages, phaserDepth, tremoloIn, tremoloOut, tremoloGain, tremoloDepth, delayIn, delayOut, delayDry, delayWet, delayNode, delayFeedback, delayTone, sgIn, sgOut, sgDry, sgWet, sgLow, sgMid, sgHigh, sgDrive, sgExciter, sgTrim, phaseNode, widthIn, widthOut, ...widthNodes, fader, panner, analyser, meterSplitter, analyserL, analyserR, send].filter(Boolean)) {
         try { node.disconnect(); } catch {}

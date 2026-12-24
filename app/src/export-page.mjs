@@ -126,10 +126,14 @@ api.onRun(async (payload) => {
     });
     api.progress({ stage: '归一化与编码', done: 0.8, total: 1 });
     let output = buffer;
-    const { startBar, endBar } = payload.options;
+    const { startBar, endBar, tailMode } = payload.options;
     if (Number.isFinite(startBar) && Number.isFinite(endBar) && endBar > startBar) {
       const secondsPerBar = (4 * 60) / payload.project.bpm;
-      output = sliceBuffer(buffer, startBar * secondsPerBar, endBar * secondsPerBar + 0.8);
+      const tailSec = tailMode === 'cut' ? 0 : 0.8;
+      output = sliceBuffer(buffer, startBar * secondsPerBar, endBar * secondsPerBar + tailSec);
+    } else if (tailMode === 'cut') {
+      const exactDuration = (payload.project.bars * 4 * 60) / payload.project.bpm;
+      if (buffer.duration > exactDuration + 0.05) output = sliceBuffer(buffer, 0, exactDuration);
     }
     if (payload.options.normalize) normalizeBuffer(output, -1);
     if (payload.options.truePeak) limitTruePeak(output, -1);

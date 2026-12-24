@@ -1,6 +1,6 @@
 import { PCM_SAMPLE_RATES } from './audio-rates.mjs';
 import { buildDiffSingerSegments } from './vocal/diffsinger.mjs';
-import { buildBuiltinVocalSegments } from './vocal/builtin-singers.mjs';
+import { buildBuiltinVocalSegments, renderBuiltinSingerPhrase } from './vocal/builtin-singers.mjs';
 import { spawnSynthVoice } from './synth.mjs';
 import { eventsForProject, clamp, programForTrack, bankForTrack } from './model.mjs';
 import { scheduleNote } from './sf2/player.mjs';
@@ -390,12 +390,13 @@ export class AudioEngine {
     return this.audioInfo;
   }
 
-  /** 渲染／取回歌声段落。支持 UTAU 声库、DiffSinger 神经歌姬与内置原创歌姬并存。 */
+  /** 渲染／取回歌声段落。支持 UTAU 声库、DiffSinger 神经歌姬、VOCALOID 洛天依桥接真声与内置原创歌姬并存。 */
   async prepareVocals(project, { onProgress = null, shouldCancel = null } = {}) {
     const hasDiff = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine === 'diffsinger');
     const hasBuiltin = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine === 'builtin');
-    const hasUtau = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine !== 'diffsinger' && track.vocal?.engine !== 'builtin');
-    if (!this.voicebank && !hasDiff && !hasBuiltin) {
+    const hasVocaloid = project.tracks.some(track => track.kind === 'vocal' && track.vocal?.engine === 'vocaloid');
+    const hasUtau = project.tracks.some(track => track.kind === 'vocal' && !['diffsinger', 'builtin', 'vocaloid'].includes(track.vocal?.engine));
+    if (!this.voicebank && !hasDiff && !hasBuiltin && !hasVocaloid) {
       this.vocalSegments = [];
       this.vocalInfo = { state: 'none', details: [] };
       return this.vocalInfo;
@@ -415,12 +416,69 @@ export class AudioEngine {
       ? await buildDiffSingerSegments(project, globalThis.museline?.diffRender, context, { onProgress, shouldCancel })
       : { segments: [], misses: [] };
     if (diff.cancelled || shouldCancel?.()) return { state: 'cancelled', cancelled: true };
-    this.vocalSegments = [...result.segments, ...builtin.segments, ...diff.segments];
-    const details = [...result.misses, ...builtin.misses, ...diff.misses];
+
+    // VOCALOID5/6 桥接轨道：已同步真声 WAV 时直接高保真回放真声；尚未同步时自动走中文即时预览，确保不静音
+    const vocaloidSegments = [];
+    const vocaloidMisses = [];
+    if (hasVocaloid) {
+      const spb = 60 / Math.max(30, project.bpm || 120);
+      for (const track of project.tracks) {
+        if (track.kind !== 'vocal' || track.vocal?.engine !== 'vocaloid') continue;
+        if (shouldCancel?.()) return { state: 'cancelled', cancelled: true };
+        const syncedId = track.vocal?.syncedAssetId;
+        let usedSynced = false;
+        if (syncedId) {
+          try {
+            let entry = this.audioLibrary.buffers.get(syncedId);
+            if (!entry?.buffer) {
+              const resp = await fetch(`museline://audio/${encodeURIComponent(syncedId)}`);
+              if (resp.ok) {
+                const decoded = await context.decodeAudioData(await resp.arrayBuffer());
+                entry = { buffer: decoded, duration: decoded.duration };
+                this.audioLibrary.buffers.set(syncedId, entry);
+              }
+            }
+            if (entry?.buffer) {
+              vocaloidSegments.push({ trackId: track.id, startBeat: track.vocal?.syncedStartBeat || 0, buffer: entry.buffer });
+              usedSynced = true;
+            }
+          } catch (err) {
+            vocaloidMisses.push({ trackId: track.id, reason: err?.message || '同步的 VOCALOID 音频读取失败' });
+          }
+        }
+        if (!usedSynced) {
+          const fallbackSinger = /萌|meng/i.test(track.vocal?.singerName || '') ? 'harmonia-sora' : 'harmonia-lumi';
+          for (const clip of track.clips || []) {
+            const pat = track.patterns?.find((p) => p.id === clip.patternId);
+            if (!pat || !pat.notes?.length) continue;
+            const secNotes = pat.notes.map((n) => ({
+              ...n,
+              start: n.start * spb,
+              duration: Math.max(0.06, n.duration * spb)
+            }));
+            const lenSec = Math.max(0.4, clip.length * spb + 0.45);
+            const res = renderBuiltinSingerPhrase({
+              notes: secNotes,
+              singerId: fallbackSinger,
+              sampleRate: VOCAL_SAMPLE_RATE,
+              lengthSeconds: lenSec,
+              style: track.vocal?.style,
+              language: track.vocal?.language || 'zh'
+            });
+            const buf = context.createBuffer(1, res.samples.length, VOCAL_SAMPLE_RATE);
+            buf.getChannelData(0).set(res.samples);
+            vocaloidSegments.push({ trackId: track.id, startBeat: clip.start, buffer: buf });
+          }
+        }
+      }
+    }
+
+    this.vocalSegments = [...result.segments, ...builtin.segments, ...diff.segments, ...vocaloidSegments];
+    const details = [...result.misses, ...builtin.misses, ...diff.misses, ...vocaloidMisses];
     this.vocalInfo = {
       state: this.vocalSegments.length ? 'ready' : result.missing || 'ready',
       segments: this.vocalSegments.length, misses: details.length, details,
-      rendered: (result.rendered || 0) + (builtin.rendered || 0), cached: result.cached || 0, cacheSize: this.vocalCache.size, cancelled: false
+      rendered: (result.rendered || 0) + (builtin.rendered || 0) + vocaloidSegments.length, cached: result.cached || 0, cacheSize: this.vocalCache.size, cancelled: false
     };
     return this.vocalInfo;
   }

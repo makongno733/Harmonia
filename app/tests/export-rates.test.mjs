@@ -28,3 +28,13 @@ test('DSF contains a valid two-channel DSD64 header and modulated payload', () =
   assert.equal(data.getBigUint64(12,true),BigInt(dsf.bytes.length));
   assert.ok(new Set(dsf.bytes.slice(92,300)).size>8);
 });
+
+test('MP3 export format metadata is registered with standard bitrates and sample rates', () => {
+  const mp3 = formatInfo('mp3');
+  assert.equal(mp3.name, 'MP3');
+  assert.ok(mp3.sampleRates.includes(44100));
+  assert.ok(mp3.sampleRates.includes(48000));
+  assert.deepEqual(mp3.bitrates, [128, 192, 256, 320]);
+  assert.equal(mp3.defaultBitrate, 320);
+  assert.throws(() => encodeExport(signal(44100, 1024), { format: 'mp3' }), /MP3/);
+});
