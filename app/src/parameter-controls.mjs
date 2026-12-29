@@ -10,7 +10,7 @@ export function parameterValue(ratio, min, max, logarithmic = false) {
 }
 let _knobUid = 0;
 export function enhanceParameters(root) {
-  root.querySelectorAll('.comp-fields input[type="number"],.pedal-knobs input[type="number"],.adsr-knobs input[type="number"],.synth-params input[type="number"]').forEach(input => {
+  root.querySelectorAll('.comp-fields input[type="number"],.pedal-knobs input[type="number"],.adsr-knobs input[type="number"],.synth-params input[type="number"],.pf-knobs-row input[type="number"]').forEach(input => {
     if (input.dataset.rotary) return;
     const min = Number(input.min), max = Number(input.max); if (!(max > min)) return;
     input.dataset.rotary = 'true';

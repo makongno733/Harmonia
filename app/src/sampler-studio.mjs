@@ -4,6 +4,7 @@
 // 3) 16 打击垫可拖拽互换槽位 + 单片独立横拉增益/音高/声像/倒放/切断 + 滤波器 + 6 大电音随机切片/Glitch 故障重排生成器。
 
 import { uid, clamp, createSamplerTrack } from './model.mjs';
+import { encodeWav } from './audio.mjs';
 import {
   EDM_CHOP_STYLES,
   equalSlices,
@@ -80,16 +81,29 @@ export function mountSamplerStudio({
 }) {
   if (!container || !project) return () => {};
 
-  // 找当前采样轨或自动定位/一键新建采样轨
+  // 找当前采样轨或自动定位/一键新建采样轨；交互状态持久化在 state.samplerUi，避免 mutate() 重绘后重置
+  const ui = (state && typeof state === 'object')
+    ? (state.samplerUi ||= { selectedSliceIdx: 0, zoom: 1, scrollRatio: 0, edmStyle: 'future-bass', edmSeed: 42, edmBars: 2, edmGlitch: 0.36, sensitivity: 0.55 })
+    : { selectedSliceIdx: 0, zoom: 1, scrollRatio: 0, edmStyle: 'future-bass', edmSeed: 42, edmBars: 2, edmGlitch: 0.36, sensitivity: 0.55 };
   let samplerTrack = track?.kind === 'sampler' ? track : project.tracks.find((t) => t.kind === 'sampler') || null;
-  let selectedSliceIdx = 0;
-  let zoom = 1;
-  let scrollRatio = 0;
-  let edmStyle = 'future-bass';
-  let edmSeed = 42;
-  let edmBars = 2;
-  let edmGlitch = 0.36;
-  let sensitivity = 0.55;
+  let selectedSliceIdx = ui.selectedSliceIdx ?? 0;
+  let zoom = ui.zoom ?? 1;
+  let scrollRatio = ui.scrollRatio ?? 0;
+  let edmStyle = ui.edmStyle || 'future-bass';
+  let edmSeed = ui.edmSeed ?? 42;
+  let edmBars = ui.edmBars ?? 2;
+  let edmGlitch = ui.edmGlitch ?? 0.36;
+  let sensitivity = ui.sensitivity ?? 0.55;
+  const saveUi = () => {
+    ui.selectedSliceIdx = selectedSliceIdx;
+    ui.zoom = zoom;
+    ui.scrollRatio = scrollRatio;
+    ui.edmStyle = edmStyle;
+    ui.edmSeed = edmSeed;
+    ui.edmBars = edmBars;
+    ui.edmGlitch = edmGlitch;
+    ui.sensitivity = sensitivity;
+  };
   let draggingHandle = null; // { kind: 'trimStart' | 'trimEnd' | 'slice', idx? }
   let activeAudition = null;
   let disposed = false;
@@ -193,6 +207,19 @@ export function mountSamplerStudio({
     toast?.(`已载入「${displayName}」（${buffer.duration.toFixed(2)}s · 自动切出 ${t.sampler.slices.length} 片）`);
   };
 
+  const persistSampleBuffer = async (fallbackId, buffer, displayName) => {
+    const storeAudio = globalThis.window?.museline?.storeAudio;
+    if (typeof storeAudio === 'function' && buffer) {
+      try {
+        const bytes = encodeWav(buffer);
+        const safeName = `${String(displayName || fallbackId).replace(/[\\/:*?"<>|]/g, '-').slice(0, 60)}.wav`;
+        const stored = await storeAudio({ name: safeName, bytes });
+        if (stored?.ok && stored.asset?.assetId) return stored.asset.assetId;
+      } catch {}
+    }
+    return fallbackId;
+  };
+
   const importLocalFile = async (file) => {
     if (!file) return;
     try {
@@ -200,7 +227,8 @@ export function mountSamplerStudio({
       const arr = await file.arrayBuffer();
       const decoded = await ctx.decodeAudioData(arr.slice(0));
       const cleanName = file.name.replace(/\.[^.]+$/, '');
-      const sid = `drop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const fallbackId = `drop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const sid = await persistSampleBuffer(fallbackId, decoded, cleanName);
       loadDecodedBuffer(sid, decoded, cleanName);
     } catch (err) {
       toast?.(`音频解码失败：${err?.message || '不支持的格式'}`);
@@ -208,24 +236,42 @@ export function mountSamplerStudio({
   };
 
   const grabFromAudioTrack = async () => {
-    const audioTrack = project.tracks.find((t) => t.kind === 'audio' && t.clips?.length);
-    if (!audioTrack) {
-      toast?.('当前工程还没有音频轨片段，可先录音/导入音频或直接拖入下载的 WAV/MP3 文件。');
-      return;
+    try {
+      const audioTrack = (track?.kind === 'audio' && track.clips?.length ? track : null)
+        || project.tracks.find((t) => t.kind === 'audio' && t.clips?.length);
+      if (!audioTrack) {
+        toast?.('当前工程还没有音频轨片段，可先录音/导入音频或直接拖入下载的 WAV/MP3 文件。');
+        return;
+      }
+      const clip = audioTrack.clips.find((c) => c.id === state?.clipId) || audioTrack.clips[0];
+      let entry = audio.audioLibrary?.buffers?.get(clip.assetId) || sampleBuffers.get(clip.assetId);
+      if (!entry?.buffer && audio.audioLibrary?.load) {
+        try {
+          const ctx = audio.context || await audio.ensure();
+          entry = await audio.audioLibrary.load(clip.assetId, ctx);
+        } catch {}
+      }
+      if (!entry?.buffer) {
+        toast?.('音频轨素材仍在加载中，请稍候再试。');
+        return;
+      }
+      // 直接复用持久化的 clip.assetId，保存后重新打开工程可直接从音频库恢复采样
+      loadDecodedBuffer(clip.assetId, entry.buffer, clip.name || audioTrack.name);
+    } catch (err) {
+      toast?.(`抓取音频轨失败：${err?.message || err}`);
     }
-    const clip = audioTrack.clips[0];
-    const entry = audio.audioLibrary?.get?.(clip.assetId) || sampleBuffers.get(clip.assetId);
-    if (!entry?.buffer) {
-      toast?.('音频轨素材仍在加载中，请稍候再试。');
-      return;
-    }
-    loadDecodedBuffer(`grab-${clip.assetId}`, entry.buffer, clip.name || audioTrack.name);
   };
 
   const loadBuiltInDemo = async (kind) => {
-    const ctx = audio.context || await audio.ensure();
-    const built = buildSyntheticEdmSample(ctx, kind, project.bpm || 128);
-    loadDecodedBuffer(`builtin-${kind}-${project.bpm || 128}`, built.buffer, built.name);
+    try {
+      const ctx = audio.context || await audio.ensure();
+      const built = buildSyntheticEdmSample(ctx, kind, project.bpm || 128);
+      const fallbackId = `builtin-${kind}-${project.bpm || 128}`;
+      const sid = await persistSampleBuffer(fallbackId, built.buffer, built.name);
+      loadDecodedBuffer(sid, built.buffer, built.name);
+    } catch (err) {
+      toast?.(`内置采样加载失败：${err?.message || err}`);
+    }
   };
 
   const drawWaveform = () => {
@@ -850,11 +896,12 @@ export function mountSamplerStudio({
     const diceBtn = container.querySelector('#smp-edm-dice');
     if (diceBtn) diceBtn.onclick = () => {
       edmSeed = ((edmSeed * 1664525 + 1013904223) >>> 0) % 9999 + 1;
+      saveUi();
       applyEdmGeneration();
       renderStudio();
     };
     const genBtn = container.querySelector('#smp-edm-generate');
-    if (genBtn) genBtn.onclick = () => applyEdmGeneration();
+    if (genBtn) genBtn.onclick = () => { saveUi(); applyEdmGeneration(); };
   };
 
   // 如果采样轨已有 sampleId 但尚未解码，异步加载完后自动刷新波形
@@ -869,6 +916,7 @@ export function mountSamplerStudio({
 
   renderStudio();
   return () => {
+    saveUi();
     disposed = true;
     try { activeAudition?.stop(); } catch {}
   };

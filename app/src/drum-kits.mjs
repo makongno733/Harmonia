@@ -333,9 +333,12 @@ export function spawnDrumKitVoice(ctx, kitId, event, when, _duration, destinatio
     const offsets = [0, 0.011, 0.022, 0.032];
     offsets.forEach((off, idx) => {
       const peak = idx === 3 ? c.level * 0.92 : c.level * 0.56;
+      const decayEnd = idx === 3
+        ? now + off + Math.max(0.02, c.dec)
+        : Math.min(now + off + 0.018, now + offsets[idx + 1] - 0.001);
       g.gain.setValueAtTime(0.0001, now + off);
       g.gain.linearRampToValueAtTime(peak, now + off + 0.002);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + off + (idx === 3 ? c.dec : 0.018));
+      g.gain.exponentialRampToValueAtTime(0.0001, Math.max(now + off + 0.003, decayEnd));
     });
     n.connect(f);
     f.connect(g);

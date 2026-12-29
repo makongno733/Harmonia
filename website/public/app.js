@@ -1,4 +1,4 @@
-// HARMONIA · 和律 v2.1.0 — Minimalist Studio Workstation Interactions
+// HARMONIA · 和律 v2.2.1 — Minimalist Studio Workstation Interactions
 // Auto-OS binary targeting, 64-band RTA analyzer with peak-hold, 8-view workstation switcher & lightbox.
 
 const SCREENS = [
@@ -63,19 +63,19 @@ function initPlatformTargeting() {
   const navBtn = document.getElementById('nav-dl-btn');
 
   if (os === 'windows') {
-    if (meta) meta.textContent = 'DETECTED: WINDOWS X64';
+    if (meta) meta.textContent = 'EDITION 2.2.1 · MIT OPEN SOURCE · DETECTED WINDOWS X64';
     if (pBtn) pBtn.href = '/download/windows';
     if (pTitle) pTitle.textContent = '下载 Windows x64 安装版';
-    if (pMeta) pMeta.textContent = 'v2.1.0 · 247 MB';
+    if (pMeta) pMeta.textContent = 'v2.2.1 · 247 MB';
     if (sBtn) sBtn.href = '/download/macos';
     if (sTitle) sTitle.textContent = 'macOS (.dmg)';
     if (sMeta) sMeta.textContent = '281 MB';
     if (navBtn) navBtn.href = '/download/windows';
   } else {
-    if (meta) meta.textContent = 'DETECTED: MACOS APPLE SILICON';
+    if (meta) meta.textContent = 'EDITION 2.2.1 · MIT OPEN SOURCE · DETECTED MACOS APPLE SILICON';
     if (pBtn) pBtn.href = '/download/macos';
     if (pTitle) pTitle.textContent = '下载 macOS (.dmg)';
-    if (pMeta) pMeta.textContent = 'v2.1.0 · 281 MB';
+    if (pMeta) pMeta.textContent = 'v2.2.1 · 281 MB';
     if (sBtn) sBtn.href = '/download/windows';
     if (sTitle) sTitle.textContent = 'Windows x64 安装版';
     if (sMeta) sMeta.textContent = '247 MB';

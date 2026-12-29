@@ -5,7 +5,8 @@ import { VOCAL_NODE_TYPES, VOCAL_PORT_TYPES } from './vocal-graph.mjs';
 const NODE_W = 168;
 
 export function nodeHeight(node) {
-  const spec = VOCAL_NODE_TYPES[node.type];
+  const spec = VOCAL_NODE_TYPES[node?.type];
+  if (!spec) return 80;
   const rows = Math.max(spec.inputs.length, spec.outputs.length);
   const params = Object.keys(node.params || {}).length;
   const paramRows = node.params?.text ? 1 : params;
@@ -13,44 +14,63 @@ export function nodeHeight(node) {
 }
 
 export function edgePath(fromNode, fromPort, toNode, toPort) {
-  const spec = VOCAL_NODE_TYPES[fromNode.type];
-  const outIndex = spec.outputs.findIndex(([name]) => name === fromPort);
-  const inIndex = VOCAL_NODE_TYPES[toNode.type].inputs.findIndex(([name]) => name === toPort);
-  const x1 = fromNode.x + NODE_W;
-  const y1 = fromNode.y + 40 + Math.max(0, outIndex) * 18;
-  const x2 = toNode.x;
-  const y2 = toNode.y + 40 + Math.max(0, inIndex) * 18;
+  const fromSpec = VOCAL_NODE_TYPES[fromNode?.type];
+  const toSpec = VOCAL_NODE_TYPES[toNode?.type];
+  if (!fromSpec || !toSpec) return '';
+  const outIndex = fromSpec.outputs.findIndex(([name]) => name === fromPort);
+  const inIndex = toSpec.inputs.findIndex(([name]) => name === toPort);
+  const x1 = (Number.isFinite(Number(fromNode.x)) ? Number(fromNode.x) : 20) + NODE_W;
+  const y1 = (Number.isFinite(Number(fromNode.y)) ? Number(fromNode.y) : 20) + 40 + Math.max(0, outIndex) * 18;
+  const x2 = Number.isFinite(Number(toNode.x)) ? Number(toNode.x) : 20;
+  const y2 = (Number.isFinite(Number(toNode.y)) ? Number(toNode.y) : 20) + 40 + Math.max(0, inIndex) * 18;
   const dx = Math.max(30, Math.abs(x2 - x1) * 0.45);
   return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
 }
 
 export function workshopMarkup({ workflow, icon, selected, status, running }) {
-  const nodes = workflow.nodes.map((node) => {
-    const spec = VOCAL_NODE_TYPES[node.type];
-    const inputs = spec.inputs.map(([port, type], index) => `<button class="vw-port in ${selected?.to === node.id && selected?.toPort === port ? 'pending' : ''}" data-input="${node.id}:${port}" style="top:${34 + index * 18}px" title="输入：${type}"></button>
-      <span class="vw-port-label in" style="top:${34 + index * 18}px">${type}</span>`).join('');
-    const outputs = spec.outputs.map(([port, type], index) => `<button class="vw-port out" data-output="${node.id}:${port}" style="top:${34 + index * 18}px" title="输出：${type}"></button>
-      <span class="vw-port-label out" style="top:${34 + index * 18}px">${type}</span>`).join('');
-    const params = Object.entries(node.params || {}).map(([key, value]) => {
-      if (key === 'text') return `<input class="vw-text" data-param="${node.id}:${key}" value="${escapeHtml(String(value))}" aria-label="歌词" placeholder="留空沿用音符歌词">`;
-      if (key === 'engine') return `<select class="vw-select" data-param="${node.id}:${key}" aria-label="歌声引擎"><option value="track" ${value === 'track' ? 'selected' : ''}>沿用轨道</option><option value="utau" ${value === 'utau' ? 'selected' : ''}>UTAU</option><option value="diffsinger" ${value === 'diffsinger' ? 'selected' : ''}>DiffSinger</option></select>`;
-      if (key === 'language') return `<select class="vw-select" data-param="${node.id}:${key}" aria-label="语言"><option value="ja" ${value === 'ja' ? 'selected' : ''}>日语</option><option value="zh" ${value === 'zh' ? 'selected' : ''}>中文</option><option value="en" ${value === 'en' ? 'selected' : ''}>英语</option><option value="fr" ${value === 'fr' ? 'selected' : ''}>法语</option></select>`;
-      const name = { portamento: '滑音', vibrato: '颤音', vibratoRate: '速率' }[key] || key;
-      return `<label class="vw-param"><span>${name}</span><input type="number" data-param="${node.id}:${key}" value="${Number(value)}" step="0.01" aria-label="${name}"></label>`;
+  const nodes = (workflow?.nodes || []).map((node) => {
+    const spec = VOCAL_NODE_TYPES[node?.type];
+    if (!spec) return '';
+    const safeId = escapeHtml(String(node.id ?? ''));
+    const safeTitle = escapeHtml(String(spec.title));
+    const nx = Number.isFinite(Number(node.x)) ? Number(node.x) : 20;
+    const ny = Number.isFinite(Number(node.y)) ? Number(node.y) : 20;
+    const inputs = spec.inputs.map(([port, type], index) => {
+      const safePort = escapeHtml(String(port));
+      const safeType = escapeHtml(String(type));
+      return `<button class="vw-port in ${selected?.to === node.id && selected?.toPort === port ? 'pending' : ''}" data-input="${safeId}:${safePort}" style="top:${34 + index * 18}px" title="输入：${safeType}"></button>
+      <span class="vw-port-label in" style="top:${34 + index * 18}px">${safeType}</span>`;
     }).join('');
-    return `<div class="vw-node" data-node="${node.id}" style="left:${node.x}px;top:${node.y}px">
-      <header data-drag="${node.id}"><b>${spec.title}</b><button class="vw-remove" data-remove="${node.id}" aria-label="删除节点">×</button></header>
+    const outputs = spec.outputs.map(([port, type], index) => {
+      const safePort = escapeHtml(String(port));
+      const safeType = escapeHtml(String(type));
+      return `<button class="vw-port out ${selected?.from === node.id && selected?.fromPort === port ? 'pending' : ''}" data-output="${safeId}:${safePort}" style="top:${34 + index * 18}px" title="输出：${safeType}"></button>
+      <span class="vw-port-label out" style="top:${34 + index * 18}px">${safeType}</span>`;
+    }).join('');
+    const params = Object.entries(node.params || {}).map(([key, value]) => {
+      const safeKey = escapeHtml(String(key));
+      if (key === 'text') return `<input class="vw-text" data-param="${safeId}:${safeKey}" value="${escapeHtml(String(value ?? ''))}" aria-label="歌词" placeholder="留空沿用音符歌词">`;
+      if (key === 'engine') return `<select class="vw-select" data-param="${safeId}:${safeKey}" aria-label="歌声引擎"><option value="track" ${value === 'track' ? 'selected' : ''}>沿用轨道</option><option value="utau" ${value === 'utau' ? 'selected' : ''}>UTAU</option><option value="diffsinger" ${value === 'diffsinger' ? 'selected' : ''}>DiffSinger</option></select>`;
+      if (key === 'language') return `<select class="vw-select" data-param="${safeId}:${safeKey}" aria-label="语言"><option value="ja" ${value === 'ja' ? 'selected' : ''}>日语</option><option value="zh" ${value === 'zh' ? 'selected' : ''}>中文</option><option value="en" ${value === 'en' ? 'selected' : ''}>英语</option><option value="fr" ${value === 'fr' ? 'selected' : ''}>法语</option></select>`;
+      const name = escapeHtml(String({ portamento: '滑音', vibrato: '颤音', vibratoRate: '速率' }[key] || key));
+      const numVal = Number.isFinite(Number(value)) ? Number(value) : 0;
+      return `<label class="vw-param"><span>${name}</span><input type="number" data-param="${safeId}:${safeKey}" value="${numVal}" step="0.01" aria-label="${name}"></label>`;
+    }).join('');
+    return `<div class="vw-node" data-node="${safeId}" style="left:${nx}px;top:${ny}px">
+      <header data-drag="${safeId}"><b>${safeTitle}</b><button class="vw-remove" data-remove="${safeId}" aria-label="删除节点">×</button></header>
       ${inputs}${outputs}
       <div class="vw-params">${params}</div>
     </div>`;
   }).join('');
-  const edges = workflow.edges.map((edge) => {
-    const from = workflow.nodes.find((node) => node.id === edge.from);
-    const to = workflow.nodes.find((node) => node.id === edge.to);
-    if (!from || !to) return '';
-    return `<path class="vw-edge" d="${edgePath(from, edge.fromPort, to, edge.toPort)}" data-edge="${edge.to}:${edge.toPort}"></path>`;
+  const edges = (workflow?.edges || []).map((edge) => {
+    const from = (workflow?.nodes || []).find((node) => node.id === edge.from);
+    const to = (workflow?.nodes || []).find((node) => node.id === edge.to);
+    if (!from || !to || !VOCAL_NODE_TYPES[from.type] || !VOCAL_NODE_TYPES[to.type]) return '';
+    const d = edgePath(from, edge.fromPort, to, edge.toPort);
+    if (!d) return '';
+    return `<path class="vw-edge" d="${d}" data-edge="${escapeHtml(String(edge.to ?? ''))}:${escapeHtml(String(edge.toPort ?? ''))}"></path>`;
   }).join('');
-  const palette = Object.entries(VOCAL_NODE_TYPES).map(([type, spec]) => `<button class="vw-add" data-add="${type}">${spec.title}</button>`).join('');
+  const palette = Object.entries(VOCAL_NODE_TYPES).map(([type, spec]) => `<button class="vw-add" data-add="${escapeHtml(String(type))}">${escapeHtml(String(spec.title))}</button>`).join('');
   return `<div class="vocal-workshop">
     <div class="vw-toolbar">
       <div class="vw-palette">${palette}</div>
@@ -132,8 +152,10 @@ export function bindWorkshop({ dialog, icon, initialStatus, getWorkflow, setWork
         event.preventDefault();
         const id = header.dataset.drag;
         const node = getWorkflow().nodes.find((item) => item.id === id);
+        if (!node) return;
         const startX = event.clientX, startY = event.clientY, originX = node.x, originY = node.y;
-        const element = root.querySelector(`[data-node="${id}"]`);
+        const element = Array.from(root.querySelectorAll('[data-node]')).find((el) => el.dataset.node === id);
+        if (!element) return;
         const move = (moveEvent) => {
           const x = Math.max(0, Math.min(canvas.clientWidth - NODE_W - 4, originX + moveEvent.clientX - startX));
           const y = Math.max(0, Math.min(Math.max(20, canvas.clientHeight - element.offsetHeight - 4), originY + moveEvent.clientY - startY));
@@ -141,9 +163,16 @@ export function bindWorkshop({ dialog, icon, initialStatus, getWorkflow, setWork
           element.style.left = x + 'px'; element.style.top = y + 'px';
           redrawWires();
         };
-        const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); setWorkflow(getWorkflow()); };
+        const up = () => {
+          document.removeEventListener('pointermove', move);
+          document.removeEventListener('pointerup', up);
+          document.removeEventListener('pointercancel', up);
+          setWorkflow(getWorkflow());
+        };
         document.addEventListener('pointermove', move);
         document.addEventListener('pointerup', up);
+        document.addEventListener('pointercancel', up);
+        dialog.addEventListener('close', up, { once: true });
       };
     });
     let activeRequest = 0;
@@ -236,7 +265,19 @@ export function ensureWorkflow(workflow) {
     return base;
   }
   workflow = structuredClone(workflow);
+  workflow.nodes = workflow.nodes.filter((node) => node && typeof node === 'object' && VOCAL_NODE_TYPES[node.type]);
+  const validIds = new Set(workflow.nodes.map((node) => node.id));
+  workflow.edges = Array.isArray(workflow.edges)
+    ? workflow.edges.filter((edge) => edge && validIds.has(edge.from) && validIds.has(edge.to))
+    : [];
   for (const node of workflow.nodes) {
+    const spec = VOCAL_NODE_TYPES[node.type];
+    const allowedKeys = Object.keys(spec.params || {});
+    const cleanParams = {};
+    for (const key of allowedKeys) {
+      cleanParams[key] = node.params?.[key] !== undefined ? node.params[key] : spec.params[key];
+    }
+    node.params = cleanParams;
     if (node.type === 'voicebank') node.params = { engine: 'track', ...node.params };
     if (!Number.isFinite(node.x)) node.x = 30;
     if (!Number.isFinite(node.y)) node.y = 20;

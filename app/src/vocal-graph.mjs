@@ -177,7 +177,7 @@ export function resolveWorkshopRender(workflow, trackEngine = 'utau') {
   }
   const selected = voice.params?.engine;
   const engine = selected && selected !== 'track' ? selected : trackEngine;
-  if (!['utau', 'diffsinger'].includes(engine)) throw new Error('歌声引擎无效。');
+  if (!['utau', 'diffsinger', 'builtin', 'vocaloid'].includes(engine)) throw new Error('歌声引擎无效。');
   return { ...resolveWorkflowParams(workflow), engine };
 }
 

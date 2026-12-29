@@ -66,10 +66,11 @@ function bellResponse(freq, sampleRate, center, gainDb, q) {
   return biquadMagnitude(freq, sampleRate, [b0 / a0, b1 / a0, b2 / a0], [1, a1 / a0, a2 / a0]);
 }
 
-function shelfResponse(freq, sampleRate, corner, gainDb, q, low) {
+function shelfResponse(freq, sampleRate, corner, gainDb, _q, low) {
   const A = 10 ** (gainDb / 40);
   const w0 = (2 * Math.PI * corner) / sampleRate;
-  const alpha = Math.sin(w0) / (2 * q);
+  // W3C Web Audio lowshelf/highshelf 固定斜率 S=1（等效 Q = 1/sqrt(2)），曲线公式与实际听感严格一致
+  const alpha = Math.sin(w0) * Math.SQRT1_2;
   const cos = Math.cos(w0);
   const sq = 2 * Math.sqrt(A) * alpha;
   let b0, b1, b2, a0, a1, a2;
@@ -159,7 +160,8 @@ function bandCoeffs(band, sampleRate) {
     case 'lowshelf':
     case 'highshelf': {
       const A = 10 ** (band.gain / 40);
-      const sq = 2 * Math.sqrt(A) * alpha;
+      const shelfAlpha = sin * Math.SQRT1_2;
+      const sq = 2 * Math.sqrt(A) * shelfAlpha;
       if (band.type === 'lowshelf') {
         b0 = A * (A + 1 - (A - 1) * cos + sq);
         b1 = 2 * A * (A - 1 - (A + 1) * cos);

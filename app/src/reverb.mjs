@@ -14,6 +14,11 @@ export function buildImpulseResponse(ctx, { seconds = 2.4, decay = 3.1, damping 
   const rate = ctx.sampleRate;
   const length = Math.max(1, Math.round(seconds * rate));
   const impulse = ctx.createBuffer(2, length, rate);
+  // damping = 0 → 明亮无低通 (alpha = 1)；damping = 1 → 强低通暗沉 (alpha = 0.12，绝不静音)
+  // 同时按一阶低通噪声方差归一化，保持不同阻尼档位响度稳定且留足早期反射/金属尖峰动态余量
+  const damp = Math.max(0, Math.min(1, Number.isFinite(damping) ? damping : 0.35));
+  const alpha = 1 - damp * 0.88;
+  const norm = Math.min(1, 0.46 / Math.sqrt(alpha / (2 - alpha)));
   for (let channel = 0; channel < 2; channel++) {
     const data = impulse.getChannelData(channel);
     const random = seededRandom(seed + channel * 977);
@@ -22,8 +27,8 @@ export function buildImpulseResponse(ctx, { seconds = 2.4, decay = 3.1, damping 
       const t = i / rate;
       const envelope = Math.exp(-decay * t);
       const noise = random();
-      previous = previous * (1 - damping) + noise * damping;
-      data[i] = previous * envelope * (channel === 0 ? 1 : (0.35 + 0.65 * width));
+      previous = previous * (1 - alpha) + noise * alpha;
+      data[i] = previous * norm * envelope * (channel === 0 ? 1 : (0.35 + 0.65 * width));
     }
     // 金属感：叠加几根稀疏的早期反射（弹簧、板式、箱体的“金属味”）
     if (metallic > 0) {

@@ -433,14 +433,28 @@ export function normalizeVocalStyle(style) {
   else if (source.preset === CLEAR_LEAD_STYLE.preset) output.preset = CLEAR_LEAD_STYLE.preset;
   else delete output.preset;
 
+  // 若输入已由 normalizeVocalStyle 调制过且 preset 一致，则未被动过的字段先还原回未调制基准值，
+  // 保证 normalizeVocalStyle(normalizeVocalStyle(x)) 严格幂等，且拖动/归中情绪 XY 盘绝不复利漂移。
+  const snap = source._moodSnapshot && typeof source._moodSnapshot === 'object'
+    && (source._moodSnapshot.preset ?? null) === (output.preset ?? null)
+    ? source._moodSnapshot
+    : null;
+  const pickBase = (key, fallback) => {
+    const raw = Number(source[key]);
+    if (!Number.isFinite(raw)) return fallback;
+    if (snap && snap.base && snap.modulated && Number.isFinite(Number(snap.base[key])) && Number.isFinite(Number(snap.modulated[key]))) {
+      if (Math.abs(raw - Number(snap.modulated[key])) < 1e-6) return Number(snap.base[key]);
+    }
+    return raw;
+  };
+
   for (const key of Object.keys(DEFAULT_VOCAL_STYLE)) {
     const fallback = presetObj[key] !== undefined ? presetObj[key] : DEFAULT_VOCAL_STYLE[key];
     if (typeof fallback === 'boolean') {
       output[key] = source[key] === undefined ? fallback : Boolean(source[key]);
       continue;
     }
-    const value = Number(source[key]);
-    output[key] = Number.isFinite(value) ? value : fallback;
+    output[key] = pickBase(key, fallback);
   }
 
   // XY 情绪调音盘（可选，默认 0.5 中性，确保向后兼容旧工程与单测）
@@ -456,31 +470,66 @@ export function normalizeVocalStyle(style) {
   output.hardTune = source.hardTune !== undefined ? Boolean(source.hardTune) : Boolean(presetObj.hardTune);
   output.melisma = typeof source.melisma === 'string' ? source.melisma : (presetObj.melisma || 'none');
 
+  const basePortamento = output.portamento;
+  const baseVibratoRate = output.vibratoRate;
+  const baseVibratoDepth = output.vibratoDepth;
+  const baseAttack = output.attack;
+  const baseRelease = output.release;
+  const baseScoop = pickBase('scoopSemis', presetObj.scoopSemis ?? (output.autoScoop ? -1.4 : 0));
+  const baseOvershoot = pickBase('overshoot', presetObj.overshoot ?? 0);
+  const baseTension = pickBase('tensionBoost', presetObj.tensionBoost ?? 0);
+  const baseBreathBias = pickBase('breathBias', presetObj.breathBias ?? 0);
+  const baseOpenBias = pickBase('openBias', presetObj.openBias ?? 0);
+
   if (output.hardTune) {
     output.portamento = 0;
     output.vibratoDepth = 0;
     output.autoScoop = false;
   } else {
-    output.portamento = clamp(output.portamento * (1 - energyDelta * 0.35 + airDelta * 0.25), 0, 0.6);
-    output.vibratoRate = clamp(output.vibratoRate + energyDelta * 0.9 - airDelta * 0.4, 0, 12);
-    output.vibratoDepth = clamp(output.vibratoDepth * (1 + airDelta * 0.55 + energyDelta * 0.22), 0, 1.2);
+    output.portamento = clamp(basePortamento * (1 - energyDelta * 0.35 + airDelta * 0.25), 0, 0.6);
+    output.vibratoRate = clamp(baseVibratoRate + energyDelta * 0.9 - airDelta * 0.4, 0, 12);
+    output.vibratoDepth = clamp(baseVibratoDepth * (1 + airDelta * 0.55 + energyDelta * 0.22), 0, 1.2);
   }
   output.vibratoDelay = clamp(output.vibratoDelay, 0, 1.5);
-  output.attack = clamp(output.attack * (1 - energyDelta * 0.45 + airDelta * 0.35), 0.003, 0.3);
-  output.release = clamp(output.release * (1 + airDelta * 0.4), 0.012, 1);
+  output.attack = clamp(baseAttack * (1 - energyDelta * 0.45 + airDelta * 0.35), 0.003, 0.3);
+  output.release = clamp(baseRelease * (1 + airDelta * 0.4), 0.012, 1);
 
   // 透传预设的高级调教特征（起音滑音/过冲/尾音下坠/张力/气声偏置/开阔度偏置）
-  const baseScoop = Number.isFinite(Number(source.scoopSemis)) ? Number(source.scoopSemis) : (presetObj.scoopSemis ?? (output.autoScoop ? -1.4 : 0));
   output.scoopSemis = output.hardTune ? 0 : Number((baseScoop * (1 + energyDelta * 0.45)).toFixed(3));
   output.scoopSec = output.hardTune ? 0 : (Number.isFinite(Number(source.scoopSec)) ? Number(source.scoopSec) : (presetObj.scoopSec ?? (output.autoScoop ? 0.044 : 0)));
-  output.overshoot = output.hardTune ? 0 : Number(clamp((Number.isFinite(Number(source.overshoot)) ? Number(source.overshoot) : (presetObj.overshoot ?? 0)) + Math.max(0, energyDelta) * 0.16, 0, 0.6).toFixed(3));
+  output.overshoot = output.hardTune ? 0 : Number(clamp(baseOvershoot + Math.max(0, energyDelta) * 0.16, 0, 0.6).toFixed(3));
   output.fallSemis = output.hardTune ? 0 : (Number.isFinite(Number(source.fallSemis)) ? Number(source.fallSemis) : (presetObj.fallSemis ?? (output.autoScoop ? -0.35 : 0)));
-  const baseTension = Number.isFinite(Number(source.tensionBoost)) ? Number(source.tensionBoost) : (presetObj.tensionBoost ?? 0);
   output.tensionBoost = Number(clamp(baseTension + energyDelta * 3.0 - airDelta * 1.2, -4, 6).toFixed(2));
-  const baseBreathBias = Number.isFinite(Number(source.breathBias)) ? Number(source.breathBias) : (presetObj.breathBias ?? 0);
   output.breathBias = Number(clamp(baseBreathBias + airDelta * 0.36 - Math.max(0, energyDelta) * 0.08, -0.15, 0.55).toFixed(3));
-  const baseOpenBias = Number.isFinite(Number(source.openBias)) ? Number(source.openBias) : (presetObj.openBias ?? 0);
   output.openBias = Number(clamp(baseOpenBias + energyDelta * 0.22 - airDelta * 0.14, -0.3, 0.3).toFixed(3));
+
+  output._moodSnapshot = {
+    preset: output.preset ?? null,
+    base: {
+      portamento: basePortamento,
+      vibratoRate: baseVibratoRate,
+      vibratoDepth: baseVibratoDepth,
+      attack: baseAttack,
+      release: baseRelease,
+      scoopSemis: baseScoop,
+      overshoot: baseOvershoot,
+      tensionBoost: baseTension,
+      breathBias: baseBreathBias,
+      openBias: baseOpenBias
+    },
+    modulated: {
+      portamento: output.portamento,
+      vibratoRate: output.vibratoRate,
+      vibratoDepth: output.vibratoDepth,
+      attack: output.attack,
+      release: output.release,
+      scoopSemis: output.scoopSemis,
+      overshoot: output.overshoot,
+      tensionBoost: output.tensionBoost,
+      breathBias: output.breathBias,
+      openBias: output.openBias
+    }
+  };
   return output;
 }
 
@@ -559,6 +608,7 @@ export function planPitchCurve(notes, style) {
 
 /** 某个时刻（秒）相对音符起点的半音偏移。 */
 export function pitchOffsetAt(voice, timeSeconds) {
+  if (!voice || !Number.isFinite(timeSeconds) || !Number.isFinite(voice.start) || !Number.isFinite(voice.end)) return 0;
   const local = timeSeconds - voice.start;
   const duration = Math.max(0.01, voice.end - voice.start);
   const progress = clamp(local / duration, 0, 1);
@@ -567,8 +617,8 @@ export function pitchOffsetAt(voice, timeSeconds) {
     // 未来电音机械锁音：除明确手绘曲线外强制归零，手绘曲线按半音阶梯量化
     let hard = 0;
     if (voice.pitCurve?.length) hard += Math.round(curveAt(voice.pitCurve, progress, 0));
-    else if (voice.pit) hard += Math.round(voice.pit);
-    return hard;
+    else if (Number.isFinite(voice.pit) && voice.pit) hard += Math.round(voice.pit);
+    return Number.isFinite(hard) ? clamp(hard, -24, 24) : 0;
   }
 
   let offset = 0;
@@ -623,11 +673,26 @@ export function pitchOffsetAt(voice, timeSeconds) {
     offset += voice.fallSemis * (t * t);
   }
 
-  for (const point of voice.bend) {
-    if (point.offset > local + 1e-6) break;
-    offset += Number(point.value) || 0;
+  if (Array.isArray(voice.bend) && voice.bend.length) {
+    // 分段线性插值弯音轨迹（而非累加所有历史弯音点导致漂移）
+    let prev = null;
+    let next = null;
+    for (const point of voice.bend) {
+      if (!point || !Number.isFinite(point.offset)) continue;
+      if (point.offset <= local + 1e-6) prev = point;
+      else { next = point; break; }
+    }
+    if (prev && next) {
+      const span = Math.max(1e-6, next.offset - prev.offset);
+      const frac = clamp((local - prev.offset) / span, 0, 1);
+      const pv = Number.isFinite(Number(prev.value)) ? Number(prev.value) : 0;
+      const nv = Number.isFinite(Number(next.value)) ? Number(next.value) : 0;
+      offset += pv + (nv - pv) * frac;
+    } else if (prev) {
+      offset += Number.isFinite(Number(prev.value)) ? Number(prev.value) : 0;
+    }
   }
-  return offset;
+  return Number.isFinite(offset) ? clamp(offset, -24, 24) : 0;
 }
 
 /**

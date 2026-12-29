@@ -243,14 +243,37 @@ export function buildVocaloidVpr({
     .filter((n) => Number.isFinite(n?.start) && Number.isFinite(n?.pitch))
     .sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 
-  const vprNotes = sorted.map((n) => {
+  const JA_PHONEME = {
+    あ: 'a', い: 'i', う: 'M', え: 'e', お: 'o',
+    か: 'k a', き: 'k\' i', く: 'k M', け: 'k e', こ: 'k o',
+    さ: 's a', し: 'S i', す: 's M', せ: 's e', そ: 's o',
+    た: 't a', ち: 'tS i', つ: 'ts M', て: 't e', と: 't o',
+    な: 'n a', に: 'J i', ぬ: 'n M', ね: 'n e', の: 'n o',
+    は: 'h a', ひ: 'C i', ふ: 'p\\ M', へ: 'h e', ほ: 'h o',
+    ま: 'm a', み: 'm\' i', む: 'm M', め: 'm e', も: 'm o',
+    や: 'j a', ゆ: 'j M', よ: 'j o',
+    ら: '4 a', り: '4\' i', る: '4 M', れ: '4 e', ろ: '4 o',
+    わ: 'w a', を: 'o', ん: 'N\\',
+    が: 'g a', ぎ: 'g\' i', ぐ: 'g M', げ: 'g e', ご: 'g o',
+    ざ: 'dz a', じ: 'dZ i', ず: 'dz M', ぜ: 'dz e', ぞ: 'dz o',
+    だ: 'd a', で: 'd e', ど: 'd o',
+    ば: 'b a', び: 'b\' i', ぶ: 'b M', べ: 'b e', ぼ: 'b o',
+    ぱ: 'p a', ぴ: 'p\' i', ぷ: 'p M', ぺ: 'p e', ぽ: 'p o'
+  };
+
+  const vprNotes = sorted.map((n, idx) => {
     const pos = Math.max(0, Math.round(n.start * TICKS_PER_BEAT));
-    const duration = Math.max(60, Math.round((n.duration || 0.5) * TICKS_PER_BEAT));
-    const py = langID === 4 ? lyricToPinyin(n.lyric || '啊') : String(n.lyric || 'a').trim() || 'a';
-    const phoneme = langID === 4 ? pinyinToVocaloidMandarin(py) : 'a';
+    const nextPos = idx + 1 < sorted.length ? Math.max(0, Math.round(sorted[idx + 1].start * TICKS_PER_BEAT)) : Infinity;
+    const rawDuration = Math.max(60, Math.round((n.duration || 0.5) * TICKS_PER_BEAT));
+    const duration = nextPos > pos ? Math.min(rawDuration, Math.max(30, nextPos - pos)) : rawDuration;
+    const rawLyr = String(n.lyric || (langID === 4 ? '啊' : langID === 0 ? 'あ' : 'la')).trim();
+    const py = langID === 4 ? lyricToPinyin(rawLyr || '啊') : (rawLyr || 'a');
+    const phoneme = langID === 4
+      ? pinyinToVocaloidMandarin(py)
+      : (langID === 0 ? (JA_PHONEME[py] || '') : '');
     return {
       lyric: py,
-      phoneme,
+      ...(phoneme ? { phoneme } : {}),
       langID,
       isProtected: false,
       isAiVibratoEnabled: true,

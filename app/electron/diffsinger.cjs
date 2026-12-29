@@ -21,32 +21,29 @@ function findWorkspaceRoot() {
 }
 
 const ROOT = findWorkspaceRoot();
-const HOME = os.homedir();
-const WORKSPACE_FALLBACK = path.join(HOME, 'Documents', 'ChatGPT', 'music');
+const ENV_HOME = process.env.HARMONIA_DIFFSINGER_HOME ? path.resolve(process.env.HARMONIA_DIFFSINGER_HOME) : '';
 // 虚拟环境在 macOS/Linux 是 bin/python，在 Windows 是 Scripts\python.exe。
-const PYTHON_CANDIDATES = process.platform === 'win32'
+const PYTHON_CANDIDATES = (process.platform === 'win32'
   ? [
+      ENV_HOME && path.join(ENV_HOME, 'ds-env', 'Scripts', 'python.exe'),
       path.join(ROOT, 'installers', 'ds-env', 'Scripts', 'python.exe'),
-      path.join(ROOT, 'installers', 'ds-env', 'bin', 'python'),
-      path.join(WORKSPACE_FALLBACK, 'installers', 'ds-env', 'Scripts', 'python.exe')
+      path.join(ROOT, 'installers', 'ds-env', 'bin', 'python')
     ]
   : [
+      ENV_HOME && path.join(ENV_HOME, 'ds-env', 'bin', 'python'),
       path.join(ROOT, 'installers', 'ds-env', 'bin', 'python'),
-      path.join(WORKSPACE_FALLBACK, 'installers', 'ds-env', 'bin', 'python'),
       path.join(ROOT, 'installers', 'ds-env', 'Scripts', 'python.exe')
-    ];
+    ]).filter(Boolean);
 const DEFAULT_VENV = PYTHON_CANDIDATES.find((p) => fs.existsSync(p)) || PYTHON_CANDIDATES[0];
 const VOICEBANK_CANDIDATES = [
-  path.join(ROOT, 'installers', 'Chiaki', 'Chiaki'),
-  path.join(WORKSPACE_FALLBACK, 'installers', 'Chiaki', 'Chiaki')
-];
+  ENV_HOME && path.join(ENV_HOME, 'Chiaki', 'Chiaki'),
+  path.join(ROOT, 'installers', 'Chiaki', 'Chiaki')
+].filter(Boolean);
 const DEFAULT_VOICEBANK = VOICEBANK_CANDIDATES.find((p) => fs.existsSync(path.join(p, 'files', 'acoustic.onnx'))) || VOICEBANK_CANDIDATES[0];
 const bundledHelper = process.resourcesPath && path.join(process.resourcesPath, 'diffsinger', 'diffsinger_render.py');
 const HELPER = bundledHelper && fs.existsSync(bundledHelper)
   ? bundledHelper
-  : (fs.existsSync(path.join(ROOT, 'tools', 'diffsinger_render.py'))
-      ? path.join(ROOT, 'tools', 'diffsinger_render.py')
-      : path.join(WORKSPACE_FALLBACK, 'tools', 'diffsinger_render.py'));
+  : path.join(ROOT, 'tools', 'diffsinger_render.py');
 
 function settingsFile(userData, name = 'diffsinger.json') {
   return path.join(userData, name);
@@ -219,11 +216,14 @@ let daemonReqSeq = 0;
 
 function stopDaemon() {
   if (!daemonState) return;
-  try { daemonState.proc.kill(); } catch {}
-  for (const [, pending] of daemonState.pending) {
+  const old = daemonState;
+  daemonState = null;
+  try { old.proc.kill(); } catch {}
+  for (const [, pending] of old.pending) {
+    clearTimeout(pending.timer);
     pending.reject(new Error('DiffSinger 渲染服务已停止'));
   }
-  daemonState = null;
+  old.pending.clear();
 }
 
 function getDaemon(python, helper) {
@@ -296,50 +296,43 @@ function isValidWavBuffer(bytes) {
   return Boolean(bytes && bytes.length > 44 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46);
 }
 
-function render({ userData, spec, timeoutMs = 180000 }) {
-  return new Promise(async (resolve, reject) => {
-    const info = await probe(userData);
-    if (!info.available) {
-      reject(new Error('DiffSinger 不可用：' + info.problems.join('；')));
-      return;
-    }
-    const key = cacheKey(info.voicebank, spec);
-    const hit = cache.get(key);
-    if (hit && isValidWavBuffer(hit)) {
-      cache.delete(key); cache.set(key, hit);
-      resolve({ bytes: hit, cached: true, source: 'memory', key, log: '', stats: cacheStats() });
-      return;
-    }
-    const disk = readDiskCache(userData, key);
-    if (disk && isValidWavBuffer(disk)) {
-      remember(key, disk);
-      resolve({ bytes: disk, cached: true, source: 'disk', key, log: '', stats: cacheStats() });
-      return;
-    }
-    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'kithara-ds-'));
-    const outFile = path.join(dir, 'out.wav');
+async function render({ userData, spec, timeoutMs = 180000 }) {
+  const info = await probe(userData);
+  if (!info.available) {
+    throw new Error('DiffSinger 不可用：' + info.problems.join('；'));
+  }
+  const key = cacheKey(info.voicebank, spec);
+  const hit = cache.get(key);
+  if (hit && isValidWavBuffer(hit)) {
+    cache.delete(key); cache.set(key, hit);
+    return { bytes: hit, cached: true, source: 'memory', key, log: '', stats: cacheStats() };
+  }
+  const disk = readDiskCache(userData, key);
+  if (disk && isValidWavBuffer(disk)) {
+    remember(key, disk);
+    return { bytes: disk, cached: true, source: 'disk', key, log: '', stats: cacheStats() };
+  }
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'kithara-ds-'));
+  const outFile = path.join(dir, 'out.wav');
+  try {
+    let result;
     try {
-      let result;
-      try {
-        result = await requestDaemonOnce(info.python, info.helper, info.voicebank, spec, outFile, timeoutMs);
-      } catch (firstErr) {
-        // 守护进程偶发退出/超时/管道断开时自动冷重启并重试一次（绝不因单次异常卡死）
-        const retriable = /退出|超时|通道|pipe|EPIPE/i.test(firstErr?.message || '');
-        if (!retriable) throw firstErr;
-        stopDaemon();
-        result = await requestDaemonOnce(info.python, info.helper, info.voicebank, spec, outFile, timeoutMs);
-      }
-      const bytes = await fsp.readFile(outFile);
-      if (!isValidWavBuffer(bytes)) throw new Error('DiffSinger 返回的音频数据不完整');
-      remember(key, bytes);
-      writeDiskCache(userData, key, bytes);
-      resolve({ bytes, cached: false, source: 'render', key, dir, log: JSON.stringify(result), stats: cacheStats() });
-    } catch (err) {
-      reject(err);
-    } finally {
-      fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+      result = await requestDaemonOnce(info.python, info.helper, info.voicebank, spec, outFile, timeoutMs);
+    } catch (firstErr) {
+      // 守护进程偶发退出/超时/管道断开时自动冷重启并重试一次（绝不因单次异常卡死）
+      const retriable = /退出|超时|通道|pipe|EPIPE/i.test(firstErr?.message || '');
+      if (!retriable) throw firstErr;
+      stopDaemon();
+      result = await requestDaemonOnce(info.python, info.helper, info.voicebank, spec, outFile, timeoutMs);
     }
-  });
+    const bytes = await fsp.readFile(outFile);
+    if (!isValidWavBuffer(bytes)) throw new Error('DiffSinger 返回的音频数据不完整');
+    remember(key, bytes);
+    writeDiskCache(userData, key, bytes);
+    return { bytes, cached: false, source: 'render', key, dir, log: JSON.stringify(result), stats: cacheStats() };
+  } finally {
+    fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 function setCacheDir(dir) { cacheDirOverride = dir || null; }

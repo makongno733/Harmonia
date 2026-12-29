@@ -161,21 +161,32 @@ function createSampleLibrary(userDataDir) {
     return { available, missing };
   };
 
-  // 重新定位：用户重新选择同名文件，按相对路径 + 大小写回登记
+  // 重新定位：将用户重新选定的采样保存到应用私有 relocated-samples 目录，绝不改写用户只读采样文件夹；
+  // 保持原文件 id 不变（并兼容 legacyId 匹配），确保已有工程对采样 id 的引用不断链。
   const relocate = async ({ id, bytes }) => {
     const current = await load();
     for (const folder of current.folders) {
       if (!folder.files) continue;
-      const index = folder.files.findIndex((file) => file.id === id);
+      const index = folder.files.findIndex((file) => file.id === id || file.legacyId === id);
       if (index < 0) continue;
       const previous = folder.files[index];
       const relative = previous.relative;
-      // 直接放到原目录下同名位置
-      const target = path.join(folder.path, ...relative.split('/'));
-      await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.writeFile(target, Buffer.from(bytes));
-      const size = Buffer.from(bytes).length;
-      folder.files[index] = { ...previous, path: target, bytes: size, id: fileId(relative, size) };
+      const buf = Buffer.from(bytes);
+      const safeExt = AUDIO_EXT.has((previous.ext || '').toLowerCase()) ? previous.ext.toLowerCase() : '.wav';
+      const targetDir = path.join(userDataDir, 'relocated-samples', folder.id);
+      await fs.mkdir(targetDir, { recursive: true });
+      const target = path.join(targetDir, `${previous.id}${safeExt}`);
+      await fs.writeFile(target, buf);
+      const size = buf.length;
+      folder.files[index] = {
+        ...previous,
+        path: target,
+        bytes: size,
+        id: previous.id,
+        legacyId: previous.legacyId || previous.id,
+        contentId: fileId(folder.id, relative, size),
+        relocated: true
+      };
       await save();
       return { id: folder.files[index].id, name: previous.name, relative };
     }

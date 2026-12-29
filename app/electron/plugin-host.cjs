@@ -28,6 +28,8 @@ function findAuHostBinary() {
   return null;
 }
 
+const activeAuChildren = new Set();
+
 function runAuHost(args, timeoutMs = 60000) {
   return new Promise((resolve, reject) => {
     const bin = findAuHostBinary();
@@ -36,7 +38,8 @@ function runAuHost(args, timeoutMs = 60000) {
         ? '未找到本机 Audio Unit 宿主组件（harmonia-au-host）。'
         : '当前系统暂不支持 macOS Audio Unit 原生宿主。'));
     }
-    execFile(bin, args, { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const child = execFile(bin, args, { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+      activeAuChildren.delete(child);
       const raw = String(stdout || '').trim();
       const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       for (let i = lines.length - 1; i >= 0; i--) {
@@ -51,7 +54,15 @@ function runAuHost(args, timeoutMs = 60000) {
       if (err) return reject(new Error(String(stderr || err.message || '插件执行失败').trim().slice(0, 260)));
       resolve({ ok: true, raw });
     });
+    activeAuChildren.add(child);
   });
+}
+
+function disposeAuChildren() {
+  for (const child of activeAuChildren) {
+    try { child.kill('SIGTERM'); } catch {}
+  }
+  activeAuChildren.clear();
 }
 
 async function scanVst3Dirs(extraDirs = []) {
@@ -250,14 +261,22 @@ function createPluginHost(userDataDir) {
     const outPath = path.join(vocaloidExportDir, safeName.endsWith('.vpr') ? safeName : safeName + '.vpr');
     await fsp.writeFile(outPath, Buffer.from(vprBytes));
     let launched = false;
+    let launchError = '';
     const editorApp = ['/Applications/VOCALOID6 Editor.app', '/Applications/VOCALOID5 Editor.app'].find((p) => fs.existsSync(p));
     if (openInEditor && process.platform === 'darwin' && editorApp) {
       await new Promise((resolve) => {
-        execFile('/usr/bin/open', ['-a', editorApp, outPath], { timeout: 10000 }, () => resolve());
+        execFile('/usr/bin/open', ['-a', editorApp, outPath], { timeout: 10000 }, (err, _stdout, stderr) => {
+          if (err) {
+            launchError = String(stderr || err.message || '启动 VOCALOID 编辑器失败').trim();
+            launched = false;
+          } else {
+            launched = true;
+          }
+          resolve();
+        });
       });
-      launched = true;
     }
-    return { path: outPath, exportDir: vocaloidExportDir, launched, editorApp: editorApp || '' };
+    return { path: outPath, exportDir: vocaloidExportDir, launched, launchError, editorApp: editorApp || '' };
   }
 
   async function findLatestVocaloidWav({ sinceMs = 0 } = {}) {
@@ -288,7 +307,8 @@ function createPluginHost(userDataDir) {
     renderFx,
     renderInstrument,
     launchVocaloidVpr,
-    findLatestVocaloidWav
+    findLatestVocaloidWav,
+    dispose: disposeAuChildren
   };
 }
 

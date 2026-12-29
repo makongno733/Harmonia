@@ -45,6 +45,15 @@ export function applyLatencyCompensation(durationSeconds, latencyMs = 0) {
   return Number(Math.min(dur * 0.45, ms / 1000).toFixed(4));
 }
 
+/** 完整双向延迟补偿：正值裁剪音频开头（sourceOffset），负值将片段起点向后推移（startShiftBeats）。 */
+export function applyLatencyShift(durationSeconds, latencyMs = 0, bpm = 120) {
+  const ms = Math.max(-200, Math.min(200, Number(latencyMs) || 0));
+  if (ms >= 0) return { sourceOffset: applyLatencyCompensation(durationSeconds, ms), startShiftBeats: 0 };
+  const shiftSec = Math.abs(ms) / 1000;
+  const beats = Number((shiftSec * Math.max(30, Math.min(300, Number(bpm) || 120)) / 60).toFixed(4));
+  return { sourceOffset: 0, startShiftBeats: beats };
+}
+
 /** Cakewalk Take Comping：向音频片段追加一条新 Take 并自动设为当前生效 Take。 */
 export function recordTakeToClip(clip, { assetId, name, duration, sourceOffset = 0 }) {
   if (!clip || !assetId) return null;

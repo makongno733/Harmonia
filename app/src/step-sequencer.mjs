@@ -36,7 +36,8 @@ export function mountStepSequencer({
 }) {
   if (!container || !track || !pattern) return () => {};
   const totalBars = Math.max(1, Math.ceil((pattern.length || 16) / 4));
-  let activeBar = 0;
+  const ui = (state && typeof state === 'object') ? (state.rackUi ||= { activeBar: 0 }) : { activeBar: 0 };
+  let activeBar = Math.max(0, Math.min(totalBars - 1, Number(ui.activeBar) || 0));
 
   const isDrum = track.instrument === 'drums' || (track.voice?.instrumentId || '').includes('kit');
   const root = (project.root || 0) % 12;
@@ -81,7 +82,7 @@ export function mountStepSequencer({
       const pieceId = pieceForPitch(pitch);
       if (!track.drums.pieces[pieceId]) track.drums.pieces[pieceId] = { gain: 1, pan: 0, low: 0, mid: 0, high: 0 };
       track.drums.pieces[pieceId].gain = +clamped.toFixed(3);
-      audio.updateTrack?.(track);
+      audio.updateTrackLive?.(track);
     } else {
       if (!track.rackRowGains) track.rackRowGains = {};
       track.rackRowGains[pitch] = +clamped.toFixed(3);
@@ -176,7 +177,7 @@ export function mountStepSequencer({
 
     // 小节切换
     container.querySelectorAll('[data-rack-bar]').forEach((b) => {
-      b.onclick = () => { activeBar = Number(b.dataset.rackBar); paintRack(); };
+      b.onclick = () => { activeBar = Number(b.dataset.rackBar); ui.activeBar = activeBar; paintRack(); };
     });
 
     // 乐器试听
@@ -373,5 +374,5 @@ export function mountStepSequencer({
   };
 
   paintRack();
-  return () => {};
+  return () => { ui.activeBar = activeBar; };
 }

@@ -19,6 +19,14 @@ async function exists(target) {
   try { await fs.access(target); return true; } catch { return false; }
 }
 
+if (!(await exists(path.join(root, 'assets', 'soundfonts', 'museline-core.sf2')))) {
+  throw new Error('缺少内置音色库 app/assets/soundfonts/museline-core.sf2，请先运行 `npm run soundfont` 生成或放入音色库后再打包。');
+}
+const mcpBundle = path.join(root, 'build', 'harmonia-mcp-server.cjs');
+if (!(await exists(mcpBundle))) {
+  throw new Error('缺少外置 MCP Server 产物 build/harmonia-mcp-server.cjs，请先运行 `npm run build`。');
+}
+
 // 1) Windows x64 Electron 运行时。只下载一次并核对官方 SHA256。
 const cacheDir = path.join(os.tmpdir(), 'kithara-electron-' + electronVersion);
 await fs.mkdir(cacheDir, { recursive: true });
@@ -59,11 +67,18 @@ const helperRoot = path.join(os.tmpdir(), 'harmonia-win-extra-' + process.pid);
 const helperDir = path.join(helperRoot, 'diffsinger');
 await fs.rm(helperRoot, { recursive: true, force: true });
 await fs.mkdir(helperDir, { recursive: true });
-for (const [directory, files] of [
-  ['../tools', ['diffsinger_render.py', 'g2p.py']],
-  ['../installers/g2p', ['cmudict.dict', 'CMUdict-LICENSE.txt']]
+for (const [directory, files, optional] of [
+  ['../tools', ['diffsinger_render.py', 'g2p.py'], false],
+  ['../installers/g2p', ['cmudict.dict', 'CMUdict-LICENSE.txt'], true]
 ]) {
-  for (const file of files) await fs.copyFile(path.join(directory, file), path.join(helperDir, file));
+  for (const file of files) {
+    const src = path.join(directory, file);
+    if (!(await exists(src))) {
+      if (optional) { console.warn('warning: optional g2p asset missing, skipping:', src); continue; }
+      throw new Error('缺少必需的 DiffSinger 渲染脚本：' + src);
+    }
+    await fs.copyFile(src, path.join(helperDir, file));
+  }
 }
 
 // 3) 免安装目录。
@@ -78,8 +93,8 @@ const rawPaths = await packager({
     InternalName: 'Harmonia',
     OriginalFilename: 'Harmonia.exe'
   },
-  extraResource: [helperDir],
-  ignore: [/^\/tests($|\/)/, /^\/test($|\/)/, /^\/test-output($|\/)/, /^\/scripts($|\/)/, /^\/assets\/Museline\.iconset($|\/)/, /^\/src\/(style|theme)\.css$/, /^\/node_modules\/\.cache/, /^\/electron\/(harmonia-speech|speech-macos\.swift|harmonia-au-host|au-host-macos\.m)$/]
+  extraResource: [helperDir, mcpBundle],
+  ignore: [/^\/tests($|\/)/, /^\/test($|\/)/, /^\/test-output($|\/)/, /^\/scripts($|\/)/, /^\/assets\/Museline\.iconset($|\/)/, /^\/assets\/demos($|\/)/, /^\/src\/(style|theme)\.css$/, /^\/build\/harmonia-mcp-server\.cjs$/, /^\/build\/renderer\.js\.map$/, /^\/node_modules\/\.cache/, /^\/electron\/(harmonia-speech|speech-macos\.swift|harmonia-au-host|au-host-macos\.m)$/]
 });
 await fs.rm(helperRoot, { recursive: true, force: true });
 const portableName = `Harmonia-${pkg.version}-win-x64`;
@@ -119,7 +134,20 @@ console.log('便携 ZIP：', portableZip);
 // 5) NSIS 安装程序（按用户安装到 %LOCALAPPDATA%\Programs\HARMONIA，无需管理员权限）。
 const setup = path.join(outDir, 'Harmonia-Setup-x64.exe');
 await fs.rm(setup, { force: true });
-const makensis = process.env.MAKENSIS || (process.platform === 'darwin' ? '/opt/homebrew/bin/makensis' : 'makensis');
+let makensis = process.env.MAKENSIS || '';
+if (!makensis) {
+  const candidates = process.platform === 'darwin'
+    ? ['makensis', '/opt/homebrew/bin/makensis', '/usr/local/bin/makensis']
+    : ['makensis'];
+  for (const bin of candidates) {
+    try {
+      await exec(bin, ['-VERSION']);
+      makensis = bin;
+      break;
+    } catch {}
+  }
+  if (!makensis) makensis = 'makensis';
+}
 const nsi = path.join(root, 'scripts', 'windows', 'installer.nsi');
 let stdout;
 try {
@@ -145,3 +173,15 @@ for (const file of artifacts) {
   console.log(`${path.basename(file)} · ${(size / 1024 / 1024).toFixed(1)} MiB · SHA256 ${digest}`);
 }
 await fs.writeFile(path.join(outDir, `SHA256SUMS-Windows-${pkg.version}.txt`), lines.join('\n') + '\n');
+// 同步刷新全平台统一 SHA256SUMS-v<version>.txt（包含同目录下所有 .dmg / .zip / .exe 发行产物）
+const allReleaseFiles = (await fs.readdir(outDir))
+  .filter((name) => /\.(dmg|zip|exe)$/i.test(name))
+  .sort();
+const unifiedLines = [];
+for (const name of allReleaseFiles) {
+  const digest = crypto.createHash('sha256').update(await fs.readFile(path.join(outDir, name))).digest('hex');
+  unifiedLines.push(`${digest}  ${name}`);
+}
+if (unifiedLines.length) {
+  await fs.writeFile(path.join(outDir, `SHA256SUMS-v${pkg.version}.txt`), unifiedLines.join('\n') + '\n');
+}

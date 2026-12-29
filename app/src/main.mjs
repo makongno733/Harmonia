@@ -56,7 +56,7 @@ import { openMelodyneStudio, mountMelodyneStudio } from './melodyne.mjs';
 import { mountStepSequencer } from './step-sequencer.mjs';
 import { parseUstx, ustxToVocalTrack, exportTrackToUstx } from './ustx.mjs';
 import { PROJECT_TEMPLATES, buildTemplateProject, initWebMidi, openCommandPalette } from './pro-studio.mjs';
-import { loadRecordingConfig, saveRecordingConfig, applyLatencyCompensation, recordTakeToClip, switchClipTake, deleteClipTake, runCountIn } from './recording-pro.mjs';
+import { loadRecordingConfig, saveRecordingConfig, applyLatencyCompensation, applyLatencyShift, recordTakeToClip, switchClipTake, deleteClipTake, runCountIn } from './recording-pro.mjs';
 import { normalizeLoopRange, MIN_LOOP_BEATS } from './loop.mjs';
 import { ZEN_SLOTS, ZEN_ACTIONS, DEFAULT_ZEN_KEYMAP, loadZenKeymap, saveZenKeymap, zenSlotFor, slotLabel, actionLabel, actionIcon } from './zen.mjs';
 import { installContextHelp } from './context-help.mjs';
@@ -91,7 +91,7 @@ const baseName=file=>String(file||'').split(/[\\/]/).filter(Boolean).pop()||'';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths={play:'M6 3 19 11 6 19Z',pause:'M7 4v14M15 4v14',stop:'M5 5h12v12H5z',undo:'M8 5 3 10l5 5M3 10h9a6 6 0 0 1 6 6',redo:'m14 5 5 5-5 5m5-5h-9a6 6 0 0 0-6 6',loop:'m4 7 3-3h9l3 3v4M19 15l-3 3H7l-3-3v-4M4 7h4M19 15h-4',pencil:'m4 15-1 5 5-1L19 8l-4-4ZM13 6l4 4',plus:'M11 4v14M4 11h14',close:'m5 5 12 12M17 5 5 17',spark:'m11 2 2.5 6.5L20 11l-6.5 2.5L11 20l-2.5-6.5L2 11l6.5-2.5ZM19 2v4M17 4h4',save:'M4 3h12l3 3v14H3V3ZM7 3v6h8V3M7 20v-7h9v7',export:'M11 14V3m-4 4 4-4 4 4M4 13v7h14v-7',keys:'M3 4h16v15H3ZM7 4v9M11 4v9M15 4v9M7 13v6M11 13v6M15 13v6',pad:'M3 9c3-9 5 9 8 0s5 9 8 0M3 15c3-9 5 9 8 0s5 9 8 0',bass:'M11 3v13a3 3 0 1 1-2-3M11 4l7-2v4l-7 2',drums:'M4 9c0-3 14-3 14 0s-14 3-14 0ZM4 9v8c0 3 14 3 14 0V9M7 2l8 4M16 1 8 6M7 11v7M15 11v7',lock:'M6 10V7a5 5 0 0 1 10 0v3M4 10h14v10H4ZM11 14v3',unlock:'M16 7a5 5 0 0 0-10 0v3M4 10h14v10H4ZM11 14v3',settings:'M9 3h4l1 3 3 1 2 4-2 3-1 3-4 2-3-2-3-1-2-4 2-3ZM11 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6',help:'M8 7a3 3 0 1 1 5 2c-2 1-2 2-2 3M11 16h.01M21 11a10 10 0 1 1-20 0 10 10 0 0 1 20 0',trash:'M4 6h14M8 6V3h6v3M6 6l1 14h9l1-14M9 10v6M13 10v6',copy:'M8 3h11v13H8ZM5 7H3v13h11v-2',music:'M8 4v12a3 3 0 1 1-2-3M8 5l10-3v12a3 3 0 1 1-2-3',headphones:'M3 13v-2a8 8 0 0 1 16 0v2M3 12h4v7H3ZM15 12h4v7h-4',ghost:'M5 19V9a6 6 0 0 1 12 0v10l-3-2-3 2-3-2ZM8 9h.01M14 9h.01',arrow:'m8 5 6 6-6 6',mixer:'M5 3v6h3V3H5ZM5 12v7M11 3v3h3V3h-3ZM11 9v10M17 3v8h3V3h-3ZM17 14v5',clock:'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM11 6v5l3 2',layers:'M11 3 3 7l8 4 8-4ZM3 11l8 4 8-4M3 15l8 4 8-4',tools:'M6 3v6M3 6h6M15 5l-9 9M4 20l3-3M14 3l5 5-3 3-5-5Z',penHold:'M4 15l-1 5 5-1L19 8l-4-4ZM14 4l4 4M5 19l2-2',folder:'M3 6h6l2 2h8v11H3Z'};
 const icon=makeIcon(paths);
-const APP_VERSION='2.2.0';
+const APP_VERSION='2.2.1';
 const logo=HARMONIA_LOGO_SVG;
 const wordmark=`<span class="brand-wordmark gothic-wordmark">Harmonia</span>`;
 const keyLaneWidth=()=>currentTrack()?.instrument==='drums'?116:54;
@@ -407,7 +407,7 @@ function peakEnvelope(data,startSample,spanSamples,height){
 function waveformPath(clip,width=100,height=22){
   const entry=audio.audioLibrary.buffers.get(clip.assetId);
   if(!entry?.buffer)return '';
-  const key=`${clip.assetId}:${(clip.sourceOffset||0).toFixed(3)}:${clip.length.toFixed(3)}`;
+  const key=`${clip.assetId}:${project.bpm}:${(clip.sourceOffset||0).toFixed(3)}:${clip.length.toFixed(3)}`;
   const cached=waveformCache.get(key);
   if(cached)return cached;
   const data=entry.buffer.getChannelData(0);
@@ -427,6 +427,7 @@ function waveformPath(clip,width=100,height=22){
     points.push(`${x.toFixed(2)},${(height-h).toFixed(2)}`);
   }
   const path=`M0,${height} L${points.join(' L')} L100,${height} Z`;
+  if(waveformCache.size>=64){const firstKey=waveformCache.keys().next().value;if(firstKey!==undefined)waveformCache.delete(firstKey);}
   waveformCache.set(key,path);
   return path;
 }
@@ -933,7 +934,7 @@ function bindMixer(){
       audio.updateTrackLive(track);
       markChanged(before,'切换静音');
       document.querySelectorAll(`[data-mute="${track.id}"]`).forEach(b=>b.classList.toggle('active',track.mute));
-      document.querySelector(`.track-row[data-track="${track.id}"]`)?.classList.toggle('muted',track.mute);
+      document.querySelector(`.track-row[data-track="${track.id}"]`)?.classList.toggle('is-muted',track.mute);
       return;
     }
     if(solo){
@@ -966,50 +967,59 @@ function bindMixer(){
   // ★ 混音台 Insert FX 效果槽拖拽排序 + 通道槽左右拖拽排序 ★
   let dragIns=null;
   let dragStripId=null;
-  mixer.querySelectorAll('.ins-slot[data-ins-open]').forEach(slotEl=>{
-    slotEl.ondragstart=e=>{
-      e.stopPropagation();
-      dragIns={trackId:slotEl.dataset.insTrack,key:slotEl.dataset.insOpen};
-      slotEl.classList.add('is-dragging');
-      e.dataTransfer.effectAllowed='move';
-      e.dataTransfer.setData('text/plain',`ins:${dragIns.key}`);
-    };
-    slotEl.ondragend=()=>{
-      slotEl.classList.remove('is-dragging');
-      mixer.querySelectorAll('.ins-slot.drop-before,.ins-slot.drop-after').forEach(el=>el.classList.remove('drop-before','drop-after'));
-      dragIns=null;
-    };
-    slotEl.ondragover=e=>{
-      if(!dragIns||dragIns.trackId!==slotEl.dataset.insTrack||dragIns.key===slotEl.dataset.insOpen)return;
-      e.preventDefault();e.stopPropagation();
-      const r=slotEl.getBoundingClientRect();
-      const after=e.clientY>r.top+r.height/2;
-      slotEl.classList.toggle('drop-before',!after);
-      slotEl.classList.toggle('drop-after',after);
-    };
-    slotEl.ondragleave=()=>slotEl.classList.remove('drop-before','drop-after');
-    slotEl.ondrop=e=>{
-      if(!dragIns||dragIns.trackId!==slotEl.dataset.insTrack||dragIns.key===slotEl.dataset.insOpen)return;
-      e.preventDefault();e.stopPropagation();
-      const after=slotEl.classList.contains('drop-after');
-      slotEl.classList.remove('drop-before','drop-after');
-      const tr=project.tracks.find(item=>item.id===dragIns.trackId);
-      if(!tr)return;
-      const base=['proq','comp','amp','chorus','delay','goodizer'];
-      const cur=Array.isArray(tr.fxOrder)&&tr.fxOrder.length?[...tr.fxOrder,...base.filter(k=>!tr.fxOrder.includes(k))]:[...base];
-      const fi=cur.indexOf(dragIns.key);if(fi<0)return;
-      cur.splice(fi,1);
-      let ti=cur.indexOf(slotEl.dataset.insOpen);if(ti<0)return;
-      if(after)ti+=1;
-      cur.splice(ti,0,dragIns.key);
-      const before=clone(project);
-      tr.fxOrder=cur;
-      markChanged(before,`调整 ${tr.name} 效果器插槽顺序`);
-      const rackEl=slotEl.closest('.insert-rack');
-      if(rackEl){const wrap=document.createElement('div');wrap.innerHTML=insertRackHtml(tr);rackEl.replaceWith(wrap.firstElementChild);bindMixer();}
-    };
-  });
-  mixer.querySelectorAll('.strip[data-strip]').forEach(stEl=>{
+  const bindInsertRackDrag=(scope)=>{
+    scope.querySelectorAll('.ins-slot[data-ins-open]').forEach(slotEl=>{
+      slotEl.ondragstart=e=>{
+        e.stopPropagation();
+        dragIns={trackId:slotEl.dataset.insTrack,key:slotEl.dataset.insOpen};
+        slotEl.classList.add('is-dragging');
+        e.dataTransfer.effectAllowed='move';
+        e.dataTransfer.setData('text/plain',`ins:${dragIns.key}`);
+      };
+      slotEl.ondragend=()=>{
+        slotEl.classList.remove('is-dragging');
+        panel.querySelectorAll('.ins-slot.drop-before,.ins-slot.drop-after').forEach(el=>el.classList.remove('drop-before','drop-after'));
+        dragIns=null;
+      };
+      slotEl.ondragover=e=>{
+        if(!dragIns||dragIns.trackId!==slotEl.dataset.insTrack||dragIns.key===slotEl.dataset.insOpen)return;
+        e.preventDefault();e.stopPropagation();
+        const r=slotEl.getBoundingClientRect();
+        const after=e.clientY>r.top+r.height/2;
+        slotEl.classList.toggle('drop-before',!after);
+        slotEl.classList.toggle('drop-after',after);
+      };
+      slotEl.ondragleave=()=>slotEl.classList.remove('drop-before','drop-after');
+      slotEl.ondrop=e=>{
+        if(!dragIns||dragIns.trackId!==slotEl.dataset.insTrack||dragIns.key===slotEl.dataset.insOpen)return;
+        e.preventDefault();e.stopPropagation();
+        const after=slotEl.classList.contains('drop-after');
+        slotEl.classList.remove('drop-before','drop-after');
+        const tr=project.tracks.find(item=>item.id===dragIns.trackId);
+        if(!tr)return;
+        const base=['proq','comp','amp','chorus','delay','goodizer'];
+        const cur=Array.isArray(tr.fxOrder)&&tr.fxOrder.length?[...tr.fxOrder,...base.filter(k=>!tr.fxOrder.includes(k))]:[...base];
+        const fi=cur.indexOf(dragIns.key);if(fi<0)return;
+        cur.splice(fi,1);
+        let ti=cur.indexOf(slotEl.dataset.insOpen);if(ti<0)return;
+        if(after)ti+=1;
+        cur.splice(ti,0,dragIns.key);
+        const before=clone(project);
+        tr.fxOrder=cur;
+        markChanged(before,`调整 ${tr.name} 效果器插槽顺序`);
+        const rackEl=slotEl.closest('.insert-rack');
+        if(rackEl){
+          const wrap=document.createElement('div');
+          wrap.innerHTML=insertRackHtml(tr);
+          const nextRack=wrap.firstElementChild;
+          rackEl.replaceWith(nextRack);
+          bindInsertRackDrag(nextRack);
+        }
+      };
+    });
+  };
+  bindInsertRackDrag(panel);
+  panel.querySelectorAll('.strip[data-strip]').forEach(stEl=>{
     const tid=stEl.dataset.strip;
     stEl.ondragstart=e=>{
       if(e.target.closest('input,button,select,.ins-slot,[data-pan-dial]')){e.preventDefault();return;}
@@ -1020,7 +1030,7 @@ function bindMixer(){
     };
     stEl.ondragend=()=>{
       stEl.classList.remove('is-dragging');
-      mixer.querySelectorAll('.strip.drop-left,.strip.drop-right').forEach(el=>el.classList.remove('drop-left','drop-right'));
+      panel.querySelectorAll('.strip.drop-left,.strip.drop-right').forEach(el=>el.classList.remove('drop-left','drop-right'));
       dragStripId=null;
     };
     stEl.ondragover=e=>{
@@ -1736,7 +1746,7 @@ function samplerParamControls(track){
     const cells=Array.from({length:16},(_,i)=>{
       const pad=pads[i];
       if(!pad)return `<button class="pad empty" disabled></button>`;
-      return `<button class="pad ${pad.sampleId===state.selectedPad?'active':''}" data-pad-note="${pad.note}" title="${esc(pad.name)} · 触发音 ${pad.note}">${pad.note}<small>${esc((pad.name||'').slice(0,8))}</small></button>`;
+      return `<button class="pad ${pad.note===state.selectedPad?'active':''}" data-pad-note="${pad.note}" title="${esc(pad.name)} · 触发音 ${pad.note}">${pad.note}<small>${esc((pad.name||'').slice(0,8))}</small></button>`;
     }).join('');
     const pad=pads.find(item=>item.note===state.selectedPad);
     return `<div class="field"><label>鼓垫<span>4×4</span></label></div><div class="pad-grid">${cells}</div>
@@ -1898,7 +1908,7 @@ async function showSampleBrowser(){
   </div>`,'');
   const paintFolders=()=>{
     const box=$('sample-folders');
-    box.innerHTML=state.sampleBrowser.folders.length?state.sampleBrowser.folders.map(folder=>`<button class="sample-folder ${folder.id===state.sampleBrowser.folderId?'active':''}" data-folder="${folder.id}">${esc(folder.name)}<small>${folder.count||0}</small></button>`).join(''):'<div class="vocal-hint">还没有采样文件夹，点右侧“添加文件夹”。</div>';
+    box.innerHTML=state.sampleBrowser.folders.length?state.sampleBrowser.folders.map(folder=>`<button class="sample-folder ${folder.id===state.sampleBrowser.folderId?'active':''}" data-folder="${esc(folder.id)}">${esc(folder.name)}<small>${folder.count||0}</small></button>`).join(''):'<div class="vocal-hint">还没有采样文件夹，点右侧“添加文件夹”。</div>';
     box.querySelectorAll('[data-folder]').forEach(button=>button.onclick=async()=>{state.sampleBrowser.folderId=button.dataset.folder;state.sampleBrowser.query='';$('sample-search').value='';paintFolders();await loadSamples();});
   };
   const loadSamples=async()=>{
@@ -1906,12 +1916,12 @@ async function showSampleBrowser(){
     if(!result.ok){$('sample-list').innerHTML=`<div class="vocal-hint">${esc(result.error)}</div>`;return;}
     state.sampleBrowser.files=result.files||[];
     const isDrum=currentSampler()?.mode==='drum';
-    $('sample-list').innerHTML=state.sampleBrowser.files.length?state.sampleBrowser.files.map(file=>`<div class="sample-row" data-sample="${file.id}">
+    $('sample-list').innerHTML=state.sampleBrowser.files.length?state.sampleBrowser.files.map(file=>`<div class="sample-row" data-sample="${esc(file.id)}">
       <div class="sample-name"><b>${esc(file.name)}</b><small>${esc(file.relative)}</small></div>
       <span class="sample-size">${(file.bytes/1048576).toFixed(1)}MB</span>
-      <button class="small-btn" data-audition-sample="${file.id}">${icon('headphones')}</button>
-      <button class="small-btn" data-use-sample="${file.id}">用作本轨</button>
-      ${isDrum?`<button class="small-btn" data-add-pad="${file.id}">加入鼓垫</button>`:''}
+      <button class="small-btn" data-audition-sample="${esc(file.id)}">${icon('headphones')}</button>
+      <button class="small-btn" data-use-sample="${esc(file.id)}">用作本轨</button>
+      ${isDrum?`<button class="small-btn" data-add-pad="${esc(file.id)}">加入鼓垫</button>`:''}
     </div>`).join(''):'<div class="vocal-hint">这个文件夹里没有可用的音频文件。</div>';
     $('sample-status').textContent=result.truncated?'文件夹较大，只索引了前 5000 个文件。':'只索引你选择的文件夹，不会移动或改写原文件。';
     bindRows();
@@ -2404,16 +2414,22 @@ function openEqEditor(trackId){
   };
   canvas.addEventListener('pointerup',finish);
   canvas.addEventListener('pointercancel',finish);
+  let wheelBefore=null, wheelCommitTimer=0;
   canvas.addEventListener('wheel',event=>{
     const hit=hitBand(event);
     const idx=eqDrag?eqDrag.index:(hit.index>=0?hit.index:activeIndex);
     if(idx<0||!bands[idx])return;
     event.preventDefault();
+    if(!wheelBefore)wheelBefore=clone(project);
     const factor=Math.exp(-clamp(event.deltaY,-60,60)*0.004);
     bands[idx].q=clamp(bands[idx].q*factor,0.1,18);
     syncLiveAudio();
     syncBandRowInputs(idx);
     schedulePaint();
+    clearTimeout(wheelCommitTimer);
+    wheelCommitTimer=setTimeout(()=>{
+      if(wheelBefore){const snap=wheelBefore;wheelBefore=null;markChanged(snap,'调整 EQ Q 值');audio.setProject(project);}
+    },260);
   },{passive:false});
   canvas.addEventListener('dblclick',event=>{
     const hit=hitBand(event);
@@ -3388,18 +3404,21 @@ function bindSingerPanel(){
   }
   // 逐音符歌词
   document.querySelectorAll('[data-lyric-note]').forEach(input=>{
+    let lyricBefore=null;
+    input.onfocus=()=>{lyricBefore=clone(project);state.notes=new Set([input.dataset.lyricNote]);syncSelection();};
     input.oninput=()=>{
+      if(!lyricBefore)lyricBefore=clone(project);
       const note=currentPattern().notes.find(item=>item.id===input.dataset.lyricNote);
       if(note)note.lyric=input.value;
     };
     input.onchange=()=>{
       const note=currentPattern().notes.find(item=>item.id===input.dataset.lyricNote);
       if(!note)return;
-      const before=clone(project);
+      const before=lyricBefore||clone(project);
+      lyricBefore=null;
       note.lyric=input.value.trim();
       markChanged(before,'填写歌词');
     };
-    input.onfocus=()=>{state.notes=new Set([input.dataset.lyricNote]);syncSelection();};
   });
   // 整段填词（智能中/日/英免空格自动分词）
   if($('singer-lyrics-apply')){
@@ -3829,15 +3848,16 @@ function bindSingerPanel(){
 async function auditionVocalClip(){
   const track=currentTrack(),clip=currentClip();
   if(track?.kind!=='vocal'||!clip)throw new Error('当前片段不是歌声片段。');
-  if(!state.voicebank&&track.vocal?.engine!=='diffsinger'&&track.vocal?.engine!=='builtin'){
+  const engine=track.vocal?.engine;
+  if(!state.voicebank&&!['diffsinger','builtin','vocaloid'].includes(engine)){
     await ensureVoicebankForProject().catch(()=>{});
-  }
-  if(!state.voicebank&&track.vocal?.engine!=='diffsinger'&&track.vocal?.engine!=='builtin'){
-    // 若用户本机尚未安装外部 UTAU 声库，自动无缝启用内置歌姬澄空 Sora 即时试听，绝不报错卡死
-    track.vocal={...(track.vocal||{}),engine:'builtin',singerId:track.vocal?.singerId||'harmonia-sora'};
   }
   const snapshot=clone(project);
   const target=snapshot.tracks.find(item=>item.id===track.id);
+  if(!state.voicebank&&!['diffsinger','builtin','vocaloid'].includes(target.vocal?.engine)){
+    // 仅在试听快照中兜底内置歌姬，不擅自改写原轨道引擎配置
+    target.vocal={...(target.vocal||{}),engine:'builtin',singerId:target.vocal?.singerId||'harmonia-sora'};
+  }
   target.clips=[{...target.clips.find(item=>item.id===clip.id)}];
   const pattern=target.patterns.find(item=>item.id===clip.patternId);
   if(!pattern?.notes.length)throw new Error('这一段还没有音符。');
@@ -3993,9 +4013,10 @@ function relayoutPiano(view){
   const width=state.beatWidth,length=editorLength(),pattern=currentPattern();
   const grid=$('note-grid');
   if(!grid)return;
+  const keyW=currentTrack()?.instrument==='drums'?126:98;
   grid.style.width=Math.max(length*width,686)+'px';
   const content=grid.closest('.piano-content');
-  if(content)content.style.width=Math.max(length*width+54,740)+'px';
+  if(content)content.style.width=Math.max(length*width+keyW,740)+'px';
   const lane=$('velocity-inner');
   if(lane)lane.style.width=Math.max(pattern.length*width,686)+'px';
   document.querySelectorAll('#piano-ruler-inner .piano-bar').forEach((bar,index)=>{
@@ -4176,7 +4197,7 @@ function bindUI(){
 
   $('pattern-name').onchange=e=>mutate('重命名 Pattern',()=>{currentPattern().name=e.target.value.trim()||'Pattern';});
   $('tempo').onchange=e=>mutate('修改速度',()=>{project.bpm=clamp(Number(e.target.value)||96,30,300);});
-  $('bars').onchange=e=>mutate('修改工程长度',()=>{const requested=clamp(Math.round(Number(e.target.value)||8),1,128);const last=Math.max(4,...project.tracks.flatMap(t=>t.clips.map(c=>c.start+c.length)));if(requested*4<last)throw new Error('还有片段在这个范围之后，请先移动或缩短片段。');project.bars=requested;});
+  $('bars').onchange=e=>mutate('修改工程长度',()=>{const requested=clamp(Math.round(Number(e.target.value)||8),1,256);const last=Math.max(4,...project.tracks.flatMap(t=>t.clips.map(c=>c.start+c.length)));if(requested*4<last)throw new Error('还有片段在这个范围之后，请先移动或缩短片段。');project.bars=requested;});
   if($('open-instruments'))$('open-instruments').onclick=showInstruments;
   if($('harmony-toggle'))$('harmony-toggle').onclick=()=>{state.harmonyOpen=!state.harmonyOpen;state.scaleOpen=false;state.toolsOpen=false;render();};
   if($('harmony-preset'))$('harmony-preset').onchange=e=>{const preset=HARMONY_PRESETS.find(item=>item.id===e.target.value);state.harmonyPreset=e.target.value;if(preset&&preset.semis!==null)state.harmonySemitones=preset.semis;render();};
@@ -4217,8 +4238,14 @@ function bindUI(){
   document.querySelectorAll('[data-pad-note]').forEach(button=>button.onclick=async()=>{state.selectedPad=Number(button.dataset.padNote);render();await auditionPad(state.selectedPad);});
   if($('pad-note'))$('pad-note').onchange=e=>mutate('修改鼓垫触发音',()=>{const pad=currentSampler().pads.find(item=>item.note===state.selectedPad);if(!pad)return;const next=clamp(Math.round(Number(e.target.value)||36),0,127);pad.note=next;state.selectedPad=next;});
   if($('pad-tune'))$('pad-tune').onchange=e=>mutate('调整鼓垫调音',()=>{const pad=currentSampler().pads.find(item=>item.note===state.selectedPad);if(pad)pad.tune=clamp(Number(e.target.value)||0,-24,24);});
-  if($('pad-volume'))$('pad-volume').oninput=e=>{const pad=currentSampler().pads.find(item=>item.note===state.selectedPad);if(!pad)return;pad.volume=Number(e.target.value)/100;audio.setProject(project);};
-  if($('pad-volume'))$('pad-volume').onchange=()=>{const before=clone(project);markChanged(before,'调整鼓垫音量');};
+  if($('pad-volume')){
+    let padVolBefore=null;
+    const padVolEl=$('pad-volume');
+    padVolEl.onpointerdown=()=>{if(!padVolBefore)padVolBefore=clone(project);};
+    padVolEl.onfocus=()=>{if(!padVolBefore)padVolBefore=clone(project);};
+    padVolEl.oninput=e=>{if(!padVolBefore)padVolBefore=clone(project);const pad=currentSampler().pads.find(item=>item.note===state.selectedPad);if(!pad)return;pad.volume=Number(e.target.value)/100;audio.setProject(project);};
+    padVolEl.onchange=()=>{const before=padVolBefore||clone(project);padVolBefore=null;markChanged(before,'调整鼓垫音量');};
+  }
   if($('pad-choke'))$('pad-choke').onchange=e=>mutate('设置鼓垫互斥组',()=>{const pad=currentSampler().pads.find(item=>item.note===state.selectedPad);if(pad)pad.choke=e.target.value||null;});
   if($('pad-audition'))$('pad-audition').onclick=()=>auditionPad(state.selectedPad);
   if($('audition-instrument'))$('audition-instrument').onclick=()=>{const voice=currentTrack().voice;if(voice?.instrumentId)auditionInstrument(voice.instrumentId);};
@@ -4262,7 +4289,7 @@ function bindUI(){
         });
       }else if(tab==='sampler'){
         lowerDockCleanup=mountSamplerStudio({
-          container:host,track:tr,project,audio,sampleBuffers,ensureSampleBuffer,
+          container:host,track:tr,project,state,audio,sampleBuffers,ensureSampleBuffer,
           openSampleBrowser:showSampleBrowser,mutate,clone,markChanged,chooseClip,toast
         });
       }
@@ -4507,7 +4534,7 @@ $('track-rows').addEventListener('blur',e=>{
       bar.setAttribute('aria-valuenow',String(volPct));
       const lv=bar.closest('.track-row')?.querySelector('.track-slot-lv');
       if(lv)lv.textContent=`LV.${String(volPct).padStart(2,'0')}`;
-      syncTrackGainUI(t);
+      syncTrackMirrors(t);
     };
     bar.onpointerdown=e=>{
       if(e.button!==0)return;
@@ -4526,10 +4553,12 @@ $('track-rows').addEventListener('blur',e=>{
       const onUp=()=>{
         window.removeEventListener('pointermove',onMove);
         window.removeEventListener('pointerup',onUp);
+        window.removeEventListener('pointercancel',onUp);
         markChanged(before,`调节 ${t.name} 音量`);
       };
       window.addEventListener('pointermove',onMove);
       window.addEventListener('pointerup',onUp);
+      window.addEventListener('pointercancel',onUp);
     };
     bar.ondblclick=e=>{
       e.preventDefault();e.stopPropagation();
@@ -4541,8 +4570,8 @@ $('track-rows').addEventListener('blur',e=>{
   });
 }
 // ★ 顶部 BPM 槽支持上下垂直拖动调速（FL Studio / Ableton 级手感）★
-if($('bpm')){
-  const bpmEl=$('bpm');
+if($('tempo')){
+  const bpmEl=$('tempo');
   bpmEl.title='点击输入速度 · 按住上下拖动连续调速 · 滚轮微调';
   bpmEl.onpointerdown=e=>{
     if(e.button!==0)return;
@@ -4553,7 +4582,7 @@ if($('bpm')){
       if(!dragged&&Math.abs(dy)<4)return;
       if(!dragged){dragged=true;before=clone(project);bpmEl.blur();}
       const step=ev.shiftKey?0.5:1;
-      const next=Math.round(clamp(startBpm+dy*0.4*step,40,240));
+      const next=Math.round(clamp(startBpm+dy*0.4*step,30,300));
       if(next!==project.bpm){
         project.bpm=next;bpmEl.value=String(next);
         audio.setProject(project);
@@ -4839,7 +4868,7 @@ function pianoPointerDown(event){if(event.button!==0&&event.button!==2)return;st
       else{delta=clamp(delta,Math.max(...original.map(n=>-n.start)),Math.min(...original.map(n=>pattern.length-n.start-n.duration)));pitchDelta=clamp(pitchDelta,0-Math.min(...original.map(n=>n.pitch)),127-Math.max(...original.map(n=>n.pitch)));moving.forEach((n,i)=>{n.start=original[i].start+delta;n.pitch=original[i].pitch+pitchDelta;});}paintNotes(moving);});return;
   }
   if(event.shiftKey){const initial=(event.metaKey||event.ctrlKey)?new Set(state.notes):new Set();const lasso=$('lasso');lasso.classList.remove('hidden');beginGesture(event,before,'选择音符',e=>{const point=pianoPoint(e,rect),x=Math.min(start.x,point.x),y=Math.min(start.y,point.y),width=Math.abs(point.x-start.x),height=Math.abs(point.y-start.y);Object.assign(lasso.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'});state.notes=new Set(initial);for(const n of pattern.notes){const nx=n.start*state.beatWidth,ny=(127-n.pitch)*18;if(nx+n.duration*state.beatWidth>=x&&nx<=x+width&&ny+18>=y&&ny<=y+height)state.notes.add(n.id);}syncSelection();});return;}
-  const local=patternBeat(start.beat);
+  const local=start.beat;
   if(local<-1e-9||local>pattern.length){toast('总览模式下请在当前片段范围内落笔（点击片段可切换编辑对象）。');return;}
   const defaultDur=state.lastNoteDuration||state.grid||.25;
   const beat=clamp(snap(local,state.grid),0,pattern.length-(state.grid||.0625));const note=editablePianoNote({start:beat,pitch:start.pitch,duration:Math.min(defaultDur,pattern.length-beat),velocity:.72});pattern.notes.push(note);state.notes=new Set([note.id]);refreshNotes();audio.preview(note,currentTrack()).catch(errorMessage);
@@ -5012,11 +5041,11 @@ async function probeAudioDuration(assetId){
     return decoded.duration;
   }catch{return 4;}
 }
-function addAudioClipToTrack(asset,seconds,sourceOffset=0){
+function addAudioClipToTrack(asset,seconds,sourceOffset=0,startShiftBeats=0){
   mutate('添加音频片段',()=>{
     let track=currentTrack();
     if(track.kind!=='audio'){track=createAudioTrack('音频轨',Math.min(16,project.bars*4));project.tracks.push(track);}
-    const start=clipInsertStart(track);
+    const start=Math.min(project.bars*4-.25,clipInsertStart(track)+Math.max(0,startShiftBeats||0));
     const length=Math.max(.25,Math.min(project.bars*4-start,seconds*project.bpm/60));
     const clip=audioClip({assetId:asset.assetId,start,length,sourceOffset,fadeIn:.05,fadeOut:.15,name:asset.name});
     clip.takes=[{id:'take-1',name:'Take 1',assetId:asset.assetId,fileName:asset.name,duration:seconds,sourceOffset}];
@@ -5136,8 +5165,10 @@ async function refreshAudioStatus(){
     if(result.missing.length)toast(`有 ${result.missing.length} 个音频素材缺失，可在检查器里重新定位。`);
   }catch{}
 }
-let monitorCtx=null, monitorStream=null, monitorRaf=0, recCountInAbort=false;
+let monitorCtx=null, monitorStream=null, monitorRaf=0, monitorPending=false, monitorSeq=0, recCountInAbort=false;
 function stopInputMonitor(){
+  monitorSeq+=1;
+  monitorPending=false;
   if(monitorRaf)cancelAnimationFrame(monitorRaf);monitorRaf=0;
   try{monitorStream?.getTracks().forEach(t=>t.stop());}catch{}
   monitorStream=null;
@@ -5146,16 +5177,20 @@ function stopInputMonitor(){
   state.inputMonitorActive=false;state.inputLevel=0;
 }
 async function toggleInputMonitor(){
-  if(state.inputMonitorActive){stopInputMonitor();render();return;}
+  if(state.inputMonitorActive||monitorPending){stopInputMonitor();render();return;}
+  monitorPending=true;
+  const seq=++monitorSeq;
+  let localStream=null, localCtx=null;
   try{
-    const stream=await openRecordingStream();
-    const ctx=new AudioContext();
-    const src=ctx.createMediaStreamSource(stream);
-    const analyser=ctx.createAnalyser();analyser.fftSize=512;
-    const monGain=ctx.createGain();monGain.gain.value=0.35;
+    localStream=await openRecordingStream();
+    if(seq!==monitorSeq){try{localStream.getTracks().forEach(t=>t.stop());}catch{}return;}
+    localCtx=new AudioContext();
+    const src=localCtx.createMediaStreamSource(localStream);
+    const analyser=localCtx.createAnalyser();analyser.fftSize=512;
+    const monGain=localCtx.createGain();monGain.gain.value=0.35;
     src.connect(analyser);
-    src.connect(monGain).connect(ctx.destination);
-    monitorCtx=ctx;monitorStream=stream;state.inputMonitorActive=true;
+    src.connect(monGain).connect(localCtx.destination);
+    monitorCtx=localCtx;monitorStream=localStream;monitorPending=false;state.inputMonitorActive=true;
     const data=new Float32Array(analyser.fftSize);
     const loop=()=>{
       if(!state.inputMonitorActive||!monitorCtx)return;
@@ -5170,7 +5205,11 @@ async function toggleInputMonitor(){
     monitorRaf=requestAnimationFrame(loop);
     render();
     toast('已开启 Cakewalk 输入监听（佩戴耳机可避免啸叫）');
-  }catch(err){stopInputMonitor();reportRecordingError(err);render();}
+  }catch(err){
+    try{localStream?.getTracks().forEach(t=>t.stop());}catch{}
+    try{localCtx?.close();}catch{}
+    stopInputMonitor();reportRecordingError(err);render();
+  }
 }
 function bindRecPopover(){
   const pop=$('rec-popover');if(!pop)return;
@@ -5247,7 +5286,8 @@ async function toggleRecordAudio(){
       const punchBeats=Math.max(1,state.loopRange.end-state.loopRange.start);
       const punchMs=(punchBeats*60/Math.max(30,project.bpm))*1000;
       audio.seek(state.loopRange.start);
-      if(!audio.running)audio.play(project).catch(()=>{});
+      if(!audio.running)await audio.play(project).catch(()=>{});
+      if(audioRecorder!==recorder)return;
       punchTimer=setTimeout(()=>{if(audioRecorder===recorder&&recorder.state==='recording')recorder.stop();},punchMs);
     }
     recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
@@ -5263,16 +5303,17 @@ async function toggleRecordAudio(){
         const takeName='录音-'+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'.wav';
         const stored=await bridge.storeAudio({name:takeName,bytes:wav});
         if(!stored.ok)throw new Error(stored.error);
-        const offsetSec=applyLatencyCompensation(decoded.duration,cfg.latencyMs);
+        const {sourceOffset:offsetSec,startShiftBeats}=applyLatencyShift(decoded.duration,cfg.latencyMs,project.bpm);
         const track=currentTrack();
         const existingClip=track?.kind==='audio'?track.clips.find(c=>c.id===state.clipId):null;
         if(existingClip&&(usePunch||existingClip.takes?.length)){
           mutate('录制新 Take',()=>{
             recordTakeToClip(existingClip,{assetId:stored.asset.assetId,name:takeName,duration:decoded.duration,sourceOffset:offsetSec});
+            if(startShiftBeats>0)existingClip.start=Math.min(project.bars*4-existingClip.length,existingClip.start+startShiftBeats);
           });
           toast(`已保存至 ${existingClip.takes.at(-1)?.name||'新 Take'}（可在检查器自由切换 Take）`);
         }else{
-          addAudioClipToTrack(stored.asset,decoded.duration,offsetSec);
+          addAudioClipToTrack(stored.asset,decoded.duration,offsetSec,startShiftBeats);
         }
         if(cfg.autoDenoise){
           await spectralDenoiseCurrentClip({silent:true});
@@ -5377,9 +5418,10 @@ function agentContext(){
       try{
         await ensureSoundFont();
         const snap=clone(project);
-        const startBeat=Math.max(0,startBar)*4;
-        const winBars=Math.min(8,Math.max(2,bars));
-        const endBeat=startBeat+winBars*4;
+        const startBeat=Math.max(0,Number(startBar)||0)*4;
+        const winBars=Math.min(8,Math.max(2,Number(bars)||8));
+        const endBeat=Math.min(snap.bars*4,startBeat+winBars*4);
+        if(endBeat<=startBeat)return null;
         snap.bars=Math.min(snap.bars,Math.ceil(endBeat/4));
         const buf=await renderProjectBuffer(snap,{
           bank:audio.bank,
@@ -5392,10 +5434,17 @@ function agentContext(){
           samplerAssets:audio.samplerBuffers
         });
         if(!buf||buf.length<64)return null;
+        const sr=buf.sampleRate||22050;
+        const spb=60/(snap.bpm||120);
+        const startIdx=Math.min(buf.length,Math.max(0,Math.floor(startBeat*spb*sr)));
+        const endIdx=Math.min(buf.length,Math.max(startIdx,Math.ceil(endBeat*spb*sr)));
+        if(endIdx-startIdx<64)return null;
+        const ch0=buf.getChannelData(0);
+        const ch1=buf.numberOfChannels>1?buf.getChannelData(1):ch0;
         return {
-          left:buf.getChannelData(0),
-          right:buf.numberOfChannels>1?buf.getChannelData(1):buf.getChannelData(0),
-          sampleRate:buf.sampleRate
+          left:ch0.subarray(startIdx,endIdx),
+          right:ch1.subarray(startIdx,endIdx),
+          sampleRate:sr
         };
       }catch{return null;}
     },
@@ -5404,8 +5453,8 @@ function agentContext(){
     undo,
     redo,
     saveOrExport:async fmt=>{
-      if(fmt==='midi')return doExportMidi();
-      if(fmt==='wav')return doExportWav();
+      if(fmt==='midi')return doExport('mid');
+      if(fmt==='wav')return doExport('wav');
       return saveProject();
     }
   };
@@ -5770,7 +5819,20 @@ async function runAgentTurn(userText){
         if(state.aiAbortFlag)throw new Error('已停止生成');
         const fnName=call.function?.name||'';
         let fnArgs={};
-        try{fnArgs=typeof call.function?.arguments==='string'?JSON.parse(call.function.arguments||'{}'):(call.function?.arguments||{});}catch{}
+        let parseErr=null;
+        try{
+          fnArgs=typeof call.function?.arguments==='string'?JSON.parse(call.function.arguments||'{}'):(call.function?.arguments||{});
+          if(!fnArgs||typeof fnArgs!=='object'||Array.isArray(fnArgs))throw new Error('工具参数必须是 JSON 对象');
+        }catch(err){
+          parseErr=String(err?.message||err);
+        }
+        if(parseErr){
+          const bad={ok:false,error:`工具 ${fnName} 参数 JSON 解析失败（${parseErr}），请重新生成合法 JSON 对象后再调用。`};
+          toolLog.push({ok:false,summary:`参数解析失败：${fnName}`});
+          if(usedTextToolProtocol)textToolResults.push(`${fnName}: ${JSON.stringify(bad)}`);
+          else apiMessages.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(bad)});
+          continue;
+        }
         const sig=fnName+':'+JSON.stringify(fnArgs);
         if(seenCalls.has(sig)){
           const dup={ok:false,error:'检测到重复调用，已阻止循环，请执行其他未完成步骤或总结收尾。'};
@@ -5874,7 +5936,11 @@ function bindAI(){
   document.querySelectorAll('[data-ai-mode]').forEach(btn=>btn.onclick=()=>{state.aiMode=btn.dataset.aiMode;render();});
   document.querySelectorAll('[data-prompt]').forEach(button=>button.onclick=()=>{state.aiPrompt=button.dataset.prompt;$('ai-prompt').value=state.aiPrompt;$('ai-prompt').focus();});
   if($('generate-ai'))$('generate-ai').onclick=()=>runAgentTurn(state.aiPrompt);
-  if($('ai-stop'))$('ai-stop').onclick=()=>{state.aiAbortFlag=true;bridge?.abortChat?.();};
+  if($('ai-stop'))$('ai-stop').onclick=()=>{
+    state.aiAbortFlag=true;
+    if(state.aiPendingConfirm){try{state.aiPendingConfirm.resolve(false);}catch{}state.aiPendingConfirm=null;}
+    bridge?.abortChat?.();
+  };
   if($('ai-undo'))$('ai-undo').onclick=()=>undo();
   if($('ai-restore-snap'))$('ai-restore-snap').onclick=()=>{
     if(!state.aiSnapshot)return;
@@ -5963,7 +6029,11 @@ function reportMissingAssets(snapshot,missing,file){
 function openModal(title,body,footer='',expandable=false){
   const dialog=$('modal');
   if(dialog.open)dialog.close();
-  dialog.classList.remove('panel-dialog-expanded','kontakt-browser-dialog','fl-export-dialog','tpl-dialog','is-rendering','is-done','is-closing');
+  dialog.classList.remove(
+    'panel-dialog-expanded','kontakt-browser-dialog','fl-export-dialog','tpl-dialog',
+    'pedalboard-dialog','melodyne-dialog','plugin-hub-dialog','cmd-palette-dialog',
+    'is-rendering','is-done','is-closing'
+  );
   dialog.innerHTML=keyHints(`<div class="modal-head"><button class="icon-btn" id="modal-close" aria-label="关闭对话框">${icon('close')}</button><h2>${esc(title)}</h2>${expandable?panelExpandButton('modal-expand','面板'):''}</div><div class="modal-body">${body}</div>${footer?`<div class="modal-footer">${footer}</div>`:''}`);
   $('modal-close').onclick=()=>dialog.close();
   const expand=()=>{
@@ -6033,6 +6103,22 @@ async function runVocalWorkshop(track, pattern, bpm, workflow, mode, isCurrent){
   let rendered;
   if (params.engine === 'diffsinger') {
     rendered = await renderWorkshopDiff(ctx, notes, params, bpm, isCurrent, track.vocal?.style?.preset);
+  } else if (params.engine === 'builtin' || params.engine === 'vocaloid') {
+    const { renderBuiltinSingerPhrase } = await import('./vocal/builtin-singers.mjs');
+    const spb = 60 / Math.max(30, bpm || 120);
+    const secNotes = notes.map((n) => ({ ...n, start: n.start * spb, duration: Math.max(0.05, n.duration * spb) }));
+    const singerId = track.vocal?.singerId || 'harmonia-sora';
+    const res = renderBuiltinSingerPhrase({
+      notes: secNotes,
+      singerId,
+      sampleRate: 44100,
+      lengthSeconds: pattern.length * spb + 0.45,
+      language: params.language,
+      style: { ...(track.vocal?.style || {}), portamento: params.style.portamento, vibratoDepth: params.style.vibrato, vibratoRate: params.style.vibratoRate }
+    });
+    const buf = ctx.createBuffer(1, res.samples.length, 44100);
+    buf.getChannelData(0).set(res.samples);
+    rendered = { buffer: buf, label: `内置歌姬 · ${res.rendered} 个音符` };
   } else {
     const result = await renderVocalClip({
       voicebank: state.voicebank, notes, patternLength: pattern.length, clipStart: 0,
@@ -6101,10 +6187,15 @@ function applyWorkshopToClip(track,sourcePattern,workflow){
   const notes=workshopNotes(sourcePattern,render.text||'');
   mutate('应用歌声设置到片段',()=>{
     track.vocal={...(track.vocal||{}),workflow:clone(workflow),language:render.language,engine:render.engine,
-      style:{portamento:render.style.portamento,vibratoDepth:render.style.vibrato,vibratoRate:render.style.vibratoRate}};
+      style:{...(track.vocal?.style||{}),portamento:render.style.portamento,vibratoDepth:render.style.vibrato,vibratoRate:render.style.vibratoRate}};
     const live=currentPattern();
     if(live&&live.id===sourcePattern.id){
-      live.notes.forEach((note,index)=>{if(notes[index])note.lyric=notes[index].lyric;});
+      const byId=new Map(notes.filter(n=>n.id).map(n=>[n.id,n.lyric]));
+      const sortedLive=[...live.notes].sort((a,b)=>a.start-b.start);
+      sortedLive.forEach((note,index)=>{
+        if(note.id&&byId.has(note.id))note.lyric=byId.get(note.id);
+        else if(notes[index])note.lyric=notes[index].lyric;
+      });
     }
   });
   return `已应用到片段：${notes.length} 个音符 · 语言 ${render.language} · 引擎 ${render.engine}`;
@@ -6115,7 +6206,7 @@ function openVocalWorkshop(track){
   let workflow = ensureWorkflow(track.vocal?.workflow);
   if (!track.vocal?.workflow) workflow.nodes.find(node => node.type === 'language').params.language = track.vocal?.language || 'ja';
   const initial = { text: '选声库，在歌词节点按音符逐项填写，或留空沿用音符歌词。滑音按秒，颤音深度按半音，速率按 Hz。' };
-  const dialog = openModal('歌声工坊 · ' + esc(track.name), workshopMarkup({ workflow, icon, status: initial }));
+  const dialog = openModal('歌声工坊 · ' + track.name, workshopMarkup({ workflow, icon, status: initial }));
   let status = initial;
   const setStatus = value => {
     status = value;
@@ -6175,7 +6266,7 @@ function drumMixerMarkup(track){
 function openDrumMixer(trackId){
   const track=project.tracks.find(item=>item.id===trackId);
   if(!track)return;
-  const dialog=openModal('鼓件混音 · '+esc(track.name),drumMixerMarkup(track));
+  const dialog=openModal('鼓件混音 · '+track.name,drumMixerMarkup(track));
   bindDrumMixer(dialog,track);
   return dialog;
 }
@@ -6204,6 +6295,7 @@ function bindDrumMixer(dialog,track){
     input.addEventListener('input',()=>write(input));
     input.addEventListener('change',()=>{if(before){const snapshot=before;before=null;markChanged(snapshot,'调整鼓件');}});
     input.addEventListener('dblclick',()=>{
+      const snapshot=clone(project);
       const key=input.dataset.drum;
       const id=input.dataset.pieceId;
       const drums=normalizeDrums(track.drums);
@@ -6213,7 +6305,7 @@ function bindDrumMixer(dialog,track){
       label(input,key,drums.pieces[id][key]);
       audio.setProject(project);
       syncRangeFill(input);
-      markChanged(clone(project),'复位鼓件');
+      markChanged(snapshot,'复位鼓件');
     });
   });
   const reset=dialog.querySelector('#drum-reset');
@@ -6286,9 +6378,10 @@ function openPluginHubModal({tab='all'}={}){
   });
 }
 
+const pedalBypassSnapshots=new Map();
 function openPedals(){
   const track=currentTrack();
-  const dialog=openAudioModal('音色链工作台 · '+esc(track.name),pedalboardMarkup(track,icon,project.reverb||{}));
+  const dialog=openAudioModal('音色链工作台 · '+track.name,pedalboardMarkup(track,icon,project.reverb||{}));
   dialog.classList.add('pedalboard-dialog');
   bindPedals(dialog,track);
   return dialog;
@@ -6368,12 +6461,19 @@ function bindPedals(dialog,track){
     }
     track.pedalPreset=null;
   };
-  const setPath=(path,value)=>{
-    mutate('调整踏板',()=>{applyPathValues(path,value);});
-  };
   dialog.querySelectorAll('[data-pedal-path]').forEach(input=>{
-    input.addEventListener('input',()=>{applyPathValues(input.dataset.pedalPath,input.value);audio.updateTrackLive(track);});
-    input.addEventListener('change',()=>setPath(input.dataset.pedalPath,input.value));
+    let knobBefore=null;
+    const snap=()=>{if(!knobBefore)knobBefore=clone(project);};
+    input.addEventListener('pointerdown',snap);
+    input.addEventListener('focus',snap);
+    input.addEventListener('input',()=>{snap();applyPathValues(input.dataset.pedalPath,input.value);audio.updateTrackLive(track);});
+    input.addEventListener('change',()=>{
+      const before=knobBefore||clone(project);
+      knobBefore=null;
+      applyPathValues(input.dataset.pedalPath,input.value);
+      audio.updateTrackLive(track);
+      markChanged(before,'调整踏板');
+    });
   });
   const syncPedalSwitchVisual=(id,isOn)=>{
     const pedalKey=id==='eq3'?'eq':id;
@@ -6398,13 +6498,13 @@ function bindPedals(dialog,track){
       if(sp)sp.textContent=anyOn?'A/B · 效果开启':'A/B · 全链直通';
     }
   };
-  let savedBypassSnapshot=null;
   const abBtn=dialog.querySelector('#pedal-bypass-all');
   if(abBtn){
     abBtn.onclick=()=>{
       const anyOn=Boolean(dialog.querySelector('.pedal.on,.postfx-dock.on'));
+      const savedBypassSnapshot=pedalBypassSnapshots.get(track.id)||null;
       if(anyOn){
-        savedBypassSnapshot={pedals:clone(normalizePedals(track.pedals)),mix:clone(track.mix||{}),postFx:clone(normalizePostFx(track.postFx))};
+        pedalBypassSnapshots.set(track.id,{pedals:clone(normalizePedals(track.pedals)),mix:clone(track.mix||{}),postFx:clone(normalizePostFx(track.postFx))});
         mutate('A/B 全链旁通对比',()=>{
           const p=normalizePedals(track.pedals);
           for(const k of ['gate','amp','chorus','phaser','tremolo','delay','eq3','reverb','goodizer'])if(p[k])p[k]={...p[k],on:false};
@@ -6416,6 +6516,7 @@ function bindPedals(dialog,track){
         toast('A/B 对比：已切换至全链干声直通');
       }else if(savedBypassSnapshot){
         const snap=savedBypassSnapshot;
+        pedalBypassSnapshots.delete(track.id);
         mutate('A/B 恢复效果链',()=>{
           track.mix=clone(snap.mix);
           if(snap.postFx)track.postFx=clone(snap.postFx);
@@ -6496,6 +6597,7 @@ function bindPedals(dialog,track){
     const readBands=()=>normalizeBands(track.mix?.eq||[]);
     const paintFF=()=>{
       raf=0;
+      if(!ffCanvas.isConnected||!dialog.open)return;
       const bands=readBands();
       const dpr=Math.min(2,window.devicePixelRatio||1);
       const w=Math.max(260,Math.round(ffCanvas.clientWidth||460));
@@ -6618,11 +6720,11 @@ function bindPedals(dialog,track){
           g.fillText(tip,bx+6,by+11);
         }
       });
-      if(audio.running&&dialog.open){
+      if(audio.running&&dialog.open&&ffCanvas.isConnected){
         raf=requestAnimationFrame(paintFF);
       }
     };
-    const schedulePaint=()=>{if(!raf)raf=requestAnimationFrame(paintFF);};
+    const schedulePaint=()=>{if(!raf&&ffCanvas.isConnected&&dialog.open)raf=requestAnimationFrame(paintFF);};
     repaintFabFilter=schedulePaint;
     const hitBand=(mx,my,w,h)=>{
       const bands=readBands();
@@ -6712,9 +6814,9 @@ function bindPedals(dialog,track){
       markChanged(before,'调整 Pro-Q 带宽 Q');
       schedulePaint();
     },{passive:false});
-    const specTimer=setInterval(()=>{if(!dialog.open){clearInterval(specTimer);return;}if(audio.running)schedulePaint();},60);
-    dialog.addEventListener('close',()=>clearInterval(specTimer),{once:true});
-    requestAnimationFrame(paintFF);
+    const specTimer=setInterval(()=>{if(!dialog.open||!ffCanvas.isConnected){clearInterval(specTimer);if(raf){cancelAnimationFrame(raf);raf=0;}return;}if(audio.running)schedulePaint();},60);
+    dialog.addEventListener('close',()=>{clearInterval(specTimer);if(raf){cancelAnimationFrame(raf);raf=0;}},{once:true});
+    raf=requestAnimationFrame(paintFF);
   }
   dialog.querySelectorAll('[data-pedal-cab]').forEach(select=>{
     select.onchange=()=>{mutate('切换箱体',()=>{const pedals=normalizePedals(track.pedals);pedals.amp={...pedals.amp,cab:select.value};applyPedalsToTrack(track,pedals);});};
@@ -6893,9 +6995,12 @@ function openTemplateGallery(){
   dialog.querySelectorAll('[data-tpl]').forEach(btn=>btn.onclick=async()=>{
     const id=btn.dataset.tpl;
     dialog.close();
-    if(!(await confirmReplace()))return;
-    const next=await buildTemplateProject(id);
-    await replaceProject(next,`已载入模板：${PROJECT_TEMPLATES.find(x=>x.id===id)?.name||id}`);
+    try{
+      if(!(await confirmReplace()))return;
+      const next=await buildTemplateProject(id);
+      try{await bridge?.resetPath();}catch{}
+      await replaceProject(next,`已载入模板：${PROJECT_TEMPLATES.find(x=>x.id===id)?.name||id}`);
+    }catch(error){errorMessage(error);}
   });
 }
 function doExportUstx(){
@@ -6935,7 +7040,7 @@ function doImportUstx(){
 }
 function triggerCommandPalette(){
   const actions=[
-    {category:'视图',label:'切换底部工作区：钢琴窗 (Piano Roll)',shortcut:'1',keywords:'piano roll midi',run:()=>{state.lowerTab='piano';render();}},
+    {category:'视图',label:'切换底部工作区：钢琴窗 (Piano Roll)',shortcut:'1',keywords:'piano roll midi',run:()=>{if(lowerDockCleanup){try{lowerDockCleanup();}catch{}lowerDockCleanup=null;}state.lowerTab='piano';render();}},
     {category:'视图',label:'切换底部工作区：歌姬舞台 (多歌姬画廊 / 14 款调音 / 情绪 XY 盘)',shortcut:'2',keywords:'vocal studio singer teto sora lumi tuning',run:()=>{state.lowerTab='vocal';render();}},
     {category:'视图',label:'切换底部工作区：音高精修工作台 (Pitch Studio)',shortcut:'3',keywords:'melodyne vocal pitch',run:()=>{state.lowerTab='melodyne';render();}},
     {category:'视图',label:'切换底部工作区：16 步步进音序器',shortcut:'4',keywords:'fl step sequencer drum rack',run:()=>{state.lowerTab='rack';render();}},
@@ -7133,6 +7238,12 @@ async function saveProject(saveAs=false){
 }
 async function replaceProject(next,message,focusTrackId=null){
   ensureTrackColors(next);
+  clearTimeout(autosaveTimer);clearTimeout(fileAutoSaveTimer);
+  if(state.aiPendingConfirm){try{state.aiPendingConfirm.resolve(false);}catch{}state.aiPendingConfirm=null;}
+  state.armed.clear();
+  state.aiSnapshot=null;
+  state.aiBlueprint=null;
+  waveformCache.clear();
   state.audioMissing={};audio.audioLibrary.clear();
   setTimeout(()=>{refreshAudioStatus().catch(()=>{});},50);audio.stop();project=validateProject(normalizeProject(next));history.clear();state.loopRange=null;state.loopDraft=null;audio.setLoopRange(null);state.notes.clear();state.revision++;state.proposal=null;state.aiError='';state.dirty=false;state.savedText=message;const focus=project.tracks.find(track=>track.id===focusTrackId)||project.tracks[0];chooseClip(focus.id,focus.clips[0]?.id);bridge?.dirty(false);audio.setProject(project);if(focusTrackId&&focus.clips[0])audio.seek(focus.clips[0].start);ensureVoicebankForProject();render();}
 async function doNew(demo=false){
@@ -7205,7 +7316,7 @@ async function openDeviceSettings(){
       <div><span>当前引擎采样率</span><b id="device-active-rate"></b></div>
       <div><span>基础延迟</span><b id="device-latency"></b></div>
       <div><span>输入设备</span><b>${state.audioInputs.length?state.audioInputs.length+' 个':'未授权或未连接'}</b></div>
-      <div><span>MIDI 输入</span><b>此运行时不支持 Web MIDI</b></div>
+      <div><span>MIDI 输入</span><b>${state.midiInputs?.length?esc(state.midiInputs.join('、')):(typeof navigator!=='undefined'&&typeof navigator.requestMIDIAccess==='function'?'已就绪 · 未连接外接键盘':'当前环境不支持 Web MIDI')}</b></div>
     </div>
     <fieldset class="rate-picker" id="playback-rate" ${state.recording||state.recordingAudio?'disabled':''}><legend>实时引擎采样率</legend><div>${rateOptions('engine-rate',rates,audio.requestedSampleRate)}</div></fieldset>
     <div id="device-rate-message" class="vocal-hint" role="status"></div>
@@ -7700,7 +7811,7 @@ async function runExport(options, { foreground = false, onProgress = null } = {}
     if(!foreground && bridge?.exportBackground){
       // 后台导出：先确保歌声库就绪，并附带内存中的采样器波形，避免后台进程丢歌声/丢采样轨
       report('正在准备导出资源…',0.04,1);
-      if(snapshot.tracks.some(track=>track.kind==='vocal'&&track.vocal?.engine!=='diffsinger'&&track.vocal?.engine!=='builtin')&&!state.voicebank){
+      if(snapshot.tracks.some(track=>track.kind==='vocal'&&!['diffsinger','builtin','vocaloid'].includes(track.vocal?.engine))&&!state.voicebank){
         await ensureVoicebankForProject().catch(()=>{});
       }
       const inlineSamples={};
@@ -7716,7 +7827,7 @@ async function runExport(options, { foreground = false, onProgress = null } = {}
       const off=bridge.onExportProgress?.((payload)=>{report(`后台导出：${payload.stage||'渲染中'}`,payload.done||0,payload.total||1);});
       let result;
       try{
-        const voicebank=state.voicebank?{name:state.voicebank.name,entries:state.voicebank.entries,files:state.voicebank.files,otoText:state.voicebank.otoText,bankPitch:state.voicebank.bankPitch}:null;
+        const voicebank=state.voicebank?{name:state.voicebank.name,entries:state.voicebank.entries,files:state.voicebank.files,otoText:state.voicebank.otoText,prefixMapText:state.voicebank.prefixMapText||'',bankPitch:state.voicebank.bankPitch}:null;
         result=await bridge.exportBackground({project:snapshot,options,voicebank,inlineSamples});
       }finally{off?.();}
       if(!result.ok)throw new Error(result.error);
@@ -7742,6 +7853,8 @@ async function runExport(options, { foreground = false, onProgress = null } = {}
       const secondsPerBar=240/snapshot.bpm;
       const tailSec=options.tailMode==='cut'?0:0.8;
       buffer=sliceBuffer(buffer,options.startBar*secondsPerBar,options.endBar*secondsPerBar+tailSec);
+    }else if(options.tailMode==='cut'){
+      buffer=sliceBuffer(buffer,0,snapshot.bars*240/snapshot.bpm);
     }
     if(options.normalize)normalizeBuffer(buffer,-1);
     if(options.truePeak)limitTruePeak(buffer,-1);
@@ -7775,7 +7888,7 @@ async function doExportStems({ onProgress = null } = {}){
     if(snapshot.tracks.some(track=>track.kind==='vocal')){
       if(!state.voicebank)await ensureVoicebankForProject().catch(()=>{});
       report('正在合成歌声…',0.2,project.tracks.length+1);
-      vocalSegments = await buildVocalSegmentsForExport(snapshot);
+      vocalSegments = await buildVocalSegmentsForExport(snapshot, { skipMuted: false });
     }
     if(snapshot.tracks.some(track=>track.kind==='audio'))await audio.prepareAudio(snapshot);
     if(snapshot.tracks.some(track=>track.kind==='sampler'))await audio.prepareSampler(snapshot);
@@ -7849,6 +7962,7 @@ async function handleDroppedFile(file){
       // 桌面版优先走主进程打开，这样保留工程路径，保存时原位写回而不是另存为新文件。
       if(droppedPath&&bridge?.openPath)return doOpenPath(droppedPath);
       const project=validateProject(JSON.parse(await file.text()));
+      try{await bridge?.resetPath();}catch{}
       await replaceProject(project,'已拖入工程 · '+name);
       return true;
     }
@@ -7874,8 +7988,8 @@ async function doImportMidi(){if(!await confirmReplace())return;try{const result
     const report=autoAssignInstruments(data);
     await bridge?.resetPath();await replaceProject(data,'已导入 MIDI · '+result.name+' · '+instrumentSummary(report));state.dirty=true;bridge?.dirty(true);render();scheduleRecovery();}catch(error){errorMessage(error);}}
 function download(blob,name){const url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-async function buildVocalSegmentsForExport(snapshot){
-  const info=await audio.prepareVocals(snapshot);
+async function buildVocalSegmentsForExport(snapshot, { skipMuted = true } = {}){
+  const info=await audio.prepareVocals(snapshot, { skipMuted });
   if(!audio.vocalSegments.length&&info.details?.length&&snapshot.tracks.every(track=>track.kind==='vocal'&&track.vocal?.engine==='diffsinger')){
     throw new Error(info.details[0].reason);
   }
@@ -8452,7 +8566,7 @@ window.addEventListener('blur',()=>{state.metaGuard={down:false,used:false};fini
 // 按住 ⌘／Ctrl 点击、框选或滚轮缩放后抬手，不应误落笔。
 document.addEventListener('pointerdown',()=>{if(state.metaGuard.down)state.metaGuard.used=true;},true);
 document.addEventListener('wheel',()=>{if(state.metaGuard.down)state.metaGuard.used=true;},{capture:true,passive:true});
-document.addEventListener('click',event=>{if(state.laneOpen&&!event.target.closest('.lane-menu')&&!event.target.closest('#lane-chip')){state.laneOpen=false;render();}if(state.scaleOpen&&!event.target.closest('.scale-menu')&&!event.target.closest('#scale-toggle')){state.scaleOpen=false;render();}if(state.recPopoverOpen&&!event.target.closest('.rec-cluster')){state.recPopoverOpen=false;render();}if(!event.target.closest('.export-wrap'))$('export-pop')?.classList.add('hidden');if(!event.target.closest('.track-add-pop')&&!event.target.closest('#add-track'))document.querySelector('.track-add-pop')?.remove();});
+document.addEventListener('click',event=>{if(state.laneOpen&&!event.target.closest('.lane-menu')&&!event.target.closest('#lane-chip')){state.laneOpen=false;render();}if(state.scaleOpen&&!event.target.closest('.scale-menu')&&!event.target.closest('#scale-toggle')){state.scaleOpen=false;render();}if(state.recPopoverOpen&&!event.target.closest('.rec-cluster')){state.recPopoverOpen=false;render();}if(!event.target.closest('.export-wrap'))$('export-pop')?.classList.add('hidden');if(!event.target.closest('.track-add-pop')&&!event.target.closest('#track-add'))document.querySelector('.track-add-pop')?.remove();});
 let clipboard=null;
 for(const type of ['copy','cut'])document.addEventListener(type,event=>{if(/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)||!state.notes.size)return;clipboard=clone(currentPattern().notes.filter(n=>state.notes.has(n.id)));event.clipboardData?.setData('text/plain',JSON.stringify({muselineNotes:clipboard}));event.preventDefault();if(type==='cut')deleteSelected();else toast('已复制 '+clipboard.length+' 个音符');});
 document.addEventListener('paste',event=>{if(/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName))return;let notes=clipboard;try{const data=JSON.parse(event.clipboardData?.getData('text/plain')||'{}');if(Array.isArray(data.muselineNotes))notes=data.muselineNotes;}catch{}if(!notes?.length)return;event.preventDefault();mutate('粘贴音符',()=>{const p=currentPattern(),first=Math.min(...notes.map(n=>n.start)),where=snap((audio.position-(currentClip()?.start||0))%p.length,state.grid);const copied=notes.map(n=>({id:uid(),pitch:n.pitch,velocity:n.velocity,start:n.start-first+Math.max(0,where),duration:n.duration})).filter(n=>n.start>=0&&n.start<p.length).map(n=>({...n,duration:Math.min(n.duration,p.length-n.start)}));p.notes.push(...copied);state.notes=new Set(copied.map(n=>n.id));});});

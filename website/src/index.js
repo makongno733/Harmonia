@@ -1,8 +1,9 @@
 // HARMONIA · 和律 官方下载站 Cloudflare Worker
 // 提供高速静态官网托管、/download/* 官方直链分发与 /api/release 版本元数据接口。
 
-const RELEASE_VERSION = '2.1.0';
+const RELEASE_VERSION = '2.2.1';
 const GITHUB_REPO = 'makongno733/Harmonia';
+const CONTACT_EMAIL = 'makongno733@gmail.com';
 const RELEASE_BASE = `https://github.com/${GITHUB_REPO}/releases/download/v${RELEASE_VERSION}`;
 
 const DOWNLOAD_TARGETS = Object.freeze({
@@ -77,7 +78,10 @@ export default {
         {
           version: RELEASE_VERSION,
           tag: `v${RELEASE_VERSION}`,
+          license: 'MIT',
+          contact: CONTACT_EMAIL,
           repo: `https://github.com/${GITHUB_REPO}`,
+          contributing: `https://github.com/${GITHUB_REPO}/blob/main/CONTRIBUTING.md`,
           releasePage: `https://github.com/${GITHUB_REPO}/releases/tag/v${RELEASE_VERSION}`,
           downloads: {
             macos: { ...DOWNLOAD_TARGETS.macos, directPath: '/download/macos' },

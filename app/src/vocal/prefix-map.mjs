@@ -41,7 +41,7 @@ export function parsePrefixMap(text) {
     if (midi === null) continue;
     const prefix = String(parts[1] ?? '').trim();
     const suffix = String(parts[2] ?? '').trim();
-    if (!prefix && !suffix) continue;
+    // 保留空前后缀行（例如标准中音区 C4\t\t），防止中音区落入相邻 _Low/_High 子声库
     map.set(midi, { prefix, suffix });
   }
   return map;

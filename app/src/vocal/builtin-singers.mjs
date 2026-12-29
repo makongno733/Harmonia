@@ -414,6 +414,96 @@ export async function buildBuiltinVocalSegments({ project, decodeContext, cache 
   return { segments, misses: [], cancelled: false, rendered: renderedCount, cached: cachedCount };
 }
 
+/**
+ * 为 VOCALOID5/6 桥接轨道生成可播放/可导出的段落：
+ * 已同步真声 WAV 时直接读取 museline://audio/<syncedAssetId>；
+ * 尚未同步或素材读取失败时自动走内置歌姬高保真预览，保证实时播放与后台导出完全一致。
+ */
+export async function buildVocaloidSegments({
+  project,
+  decodeContext,
+  audioBuffers = null,
+  fetchAudio = null,
+  sampleRate = 44100,
+  onProgress = null,
+  shouldCancel = null,
+  skipMuted = false
+}) {
+  const segments = [];
+  const misses = [];
+  const anySolo = skipMuted && project.tracks.some((t) => t.solo);
+  const targets = project.tracks.filter((track) => {
+    if (track.kind !== 'vocal' || track.vocal?.engine !== 'vocaloid') return false;
+    if (skipMuted && (track.mute || (anySolo && !track.solo))) return false;
+    return true;
+  });
+  let renderedCount = 0;
+  for (let idx = 0; idx < targets.length; idx += 1) {
+    if (shouldCancel?.()) return { segments, misses, cancelled: true, rendered: renderedCount };
+    const track = targets[idx];
+    onProgress?.({ done: idx, total: targets.length, trackId: track.id });
+    const syncedId = track.vocal?.syncedAssetId;
+    let usedSynced = false;
+    if (syncedId) {
+      try {
+        let entry = audioBuffers?.get(syncedId) || null;
+        if (!entry?.buffer) {
+          let arrayBuf = null;
+          if (typeof fetchAudio === 'function') {
+            arrayBuf = await fetchAudio(syncedId);
+          } else if (typeof fetch === 'function') {
+            const resp = await fetch(`museline://audio/${encodeURIComponent(syncedId)}`);
+            if (resp.ok) arrayBuf = await resp.arrayBuffer();
+          }
+          if (arrayBuf) {
+            const decoded = await decodeContext.decodeAudioData(arrayBuf);
+            entry = { buffer: decoded, duration: decoded.duration };
+            audioBuffers?.set(syncedId, entry);
+          }
+        }
+        if (entry?.buffer) {
+          segments.push({ trackId: track.id, startBeat: track.vocal?.syncedStartBeat || 0, buffer: entry.buffer });
+          renderedCount += 1;
+          usedSynced = true;
+        }
+      } catch (err) {
+        misses.push({ trackId: track.id, reason: err?.message || '同步的 VOCALOID 音频读取失败' });
+      }
+    }
+    if (!usedSynced) {
+      const fallbackSinger = /萌|meng/i.test(track.vocal?.singerName || '') ? 'harmonia-sora' : 'harmonia-lumi';
+      for (const clip of track.clips || []) {
+        if (shouldCancel?.()) return { segments, misses, cancelled: true, rendered: renderedCount };
+        const pat = track.patterns?.find((p) => p.id === clip.patternId);
+        if (!pat?.notes?.length) continue;
+        const expanded = clipNotesToSeconds({
+          notes: pat.notes,
+          patternLength: pat.length,
+          clipStart: clip.start,
+          clipLength: clip.length,
+          bpm: project.bpm
+        }).sort((a, b) => a.start - b.start);
+        const lengthSeconds = Math.max(0.4, (clip.length * 60) / Math.max(30, project.bpm || 120) + 0.45);
+        const res = renderBuiltinSingerPhrase({
+          notes: expanded,
+          singerId: fallbackSinger,
+          sampleRate,
+          lengthSeconds,
+          style: track.vocal?.style,
+          language: track.vocal?.language || 'zh'
+        });
+        const buf = decodeContext.createBuffer(1, res.samples.length, sampleRate);
+        buf.getChannelData(0).set(res.samples);
+        buf.muselineVocal = true;
+        segments.push({ trackId: track.id, startBeat: clip.start, lengthBeats: clip.length, buffer: buf });
+        renderedCount += 1;
+      }
+    }
+  }
+  if (targets.length) onProgress?.({ done: targets.length, total: targets.length, finished: true });
+  return { segments, misses, cancelled: false, rendered: renderedCount };
+}
+
 /** 一键智能和声生成器：为当前主唱音符生成贴合调式的三度/五度/八度柔和和声 */
 export function buildHarmonyNotes(notes, { mode = 'third-up', root = 0, scale = 'major' } = {}) {
   const offset = mode === 'third-down' ? -3 : mode === 'fifth-up' ? 7 : mode === 'octave-up' ? 12 : mode === 'octave-down' ? -12 : 4;

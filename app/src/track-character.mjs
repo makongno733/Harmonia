@@ -77,13 +77,17 @@ export function trackSlotArtMarkup(track, label = '') {
   </div>`;
 }
 
+const escAttr = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 /**
  * RPG 角色能量槽（支持直接左右拖拽调节轨道音量、双击复位 100%，播放时同步叠加实时 VU 动态发光）。
  */
 export function characterEnergyMarkup(track) {
   const pct = track.mute ? 0 : Math.round(Math.max(0, Math.min(1, Number(track.gain ?? 0.72))) * 100);
   const volPct = track.mute ? 0 : Math.round(Math.max(0, Math.min(1.5, Number(track.gain ?? 0.72))) * 100);
-  return `<div class="char-energy" data-energy-gain="${track.id || ''}" role="slider" aria-label="${track.name || '轨道'} 音量能量槽" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${volPct}" title="左右拖动直接调节轨道音量（${volPct}% · 双击复位 100%${track.mute ? ' · 已静音' : ''}）"><i style="width:${pct}%"></i><em class="energy-live" data-track-meter="${track.id || ''}" style="width:0%"></em></div>`;
+  const safeId = escAttr(track.id || '');
+  const safeName = escAttr(track.name || '轨道');
+  return `<div class="char-energy" data-energy-gain="${safeId}" role="slider" aria-label="${safeName} 音量能量槽" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${volPct}" title="左右拖动直接调节轨道音量（${volPct}% · 双击复位 100%${track.mute ? ' · 已静音' : ''}）"><i style="width:${pct}%"></i><em class="energy-live" data-track-meter="${safeId}" style="width:0%"></em></div>`;
 }
 
 /**

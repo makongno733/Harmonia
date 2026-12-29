@@ -324,7 +324,7 @@ export function renderClearLead({ output, sample, note, bounds, sampleRate, writ
   while (synthPos < writeEnd + sourcePeriodOut && guard < 2_000_000) {
     guard++;
     const timeSec = synthPos * invSampleRate;
-    const semiOffset = pitchOffsetAt(note, timeSec);
+    const semiOffset = pitchOffsetAt(note.pitchVoice || note, timeSec);
     const targetMidi = clamp(note.pitch + semiOffset + pitchTrim, 24, 108);
     const targetHz = 440 * Math.pow(2, (targetMidi - 69) / 12);
     const targetPeriodOut = clamp(sampleRate / targetHz, 20, maxTargetPeriod);

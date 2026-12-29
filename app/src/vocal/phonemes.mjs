@@ -107,10 +107,12 @@ const PINYIN_INITIALS = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l
 
 export function stripTones(text) {
   return String(text || '')
+    .replace(/[ǖǘǚǜü]/g, 'v')
+    .replace(/[ǕǗǙǛÜ]/g, 'V')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[āáǎà]/g, 'a').replace(/[ēéěè]/g, 'e').replace(/[īíǐì]/g, 'i')
-    .replace(/[ōóǒò]/g, 'o').replace(/[ūúǔù]/g, 'u').replace(/[ǖǘǚǜü]/g, 'v')
+    .replace(/[ōóǒò]/g, 'o').replace(/[ūúǔù]/g, 'u')
     .normalize('NFC');
 }
 

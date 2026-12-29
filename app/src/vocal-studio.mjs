@@ -239,12 +239,14 @@ export function mountVocalStudio({
   openPedals
 }) {
   if (!container) return () => {};
+  const ui = (state && typeof state === 'object') ? (state.vocalUi ||= { activeCat: 'all', lastVprLaunchAt: 0 }) : { activeCat: 'all', lastVprLaunchAt: 0 };
   let disposed = false;
-  let activeCat = 'all';
+  let activeDragCleanup = null;
+  let activeCat = ui.activeCat || 'all';
   let discoveredBanks = Array.isArray(state.cachedVoicebankLibrary) ? state.cachedVoicebankLibrary : [];
   let pluginScan = state.cachedPluginScan || null;
   let auditioningSingerId = '';
-  let lastVprLaunchAt = 0;
+  let lastVprLaunchAt = ui.lastVprLaunchAt || 0;
 
   const getTrack = () => project.tracks.find((t) => t.id === state.trackId) || track;
   const getPattern = () => {
@@ -306,7 +308,9 @@ export function mountVocalStudio({
   };
 
   const createDemoVocalTrack = () => {
+    let ok = false;
     mutate('新建歌姬主唱轨', () => {
+      if (project.bars < 2) project.bars = 2;
       const demoNotes = [
         { id: uid(), start: 0, pitch: 69, duration: 0.75, velocity: 0.84, lyric: 'きら' },
         { id: uid(), start: 0.75, pitch: 71, duration: 0.75, velocity: 0.86, lyric: 'めく' },
@@ -329,15 +333,28 @@ export function mountVocalStudio({
       vTrack.mix = { ...(vTrack.mix || {}), eq: presetBands('vocal'), send: 0.22, compRatio: 3.0, compThreshold: -18 };
       project.tracks.push(vTrack);
       chooseClip(vTrack.id, vTrack.clips[0].id);
+      ok = true;
     });
-    toast('已新建歌姬主唱轨并写入示例旋律 · 点击即可试听');
+    if (ok) toast('已新建歌姬主唱轨并写入示例旋律 · 点击即可试听');
   };
 
   const convertCurrentTrackToVocal = () => {
     const t = getTrack();
     if (!t) return;
+    let ok = false;
     mutate('转为歌姬声部', () => {
       t.kind = 'vocal';
+      delete t.synth;
+      delete t.sampler;
+      delete t.voice;
+      const totalBeats = Math.max(4, project.bars * 4);
+      if (!Array.isArray(t.patterns) || !t.patterns.length) {
+        t.patterns = [{ id: uid(), name: 'A', length: totalBeats, notes: [] }];
+      }
+      const validPatIds = new Set(t.patterns.map((p) => p.id));
+      if (!Array.isArray(t.clips) || !t.clips.length || t.clips.some((c) => !validPatIds.has(c.patternId))) {
+        t.clips = [{ id: uid(), patternId: t.patterns[0].id, start: 0, length: Math.min(t.patterns[0].length || totalBeats, totalBeats) }];
+      }
       const useBuiltin = !state.voicebank;
       t.vocal = {
         ...(t.vocal || {}),
@@ -354,8 +371,9 @@ export function mountVocalStudio({
           if (!n.lyric) n.lyric = defaultLyrics[idx++ % defaultLyrics.length];
         }
       }
+      ok = true;
     });
-    toast('已将当前声部升级为歌姬主唱轨');
+    if (ok) toast('已将当前声部升级为歌姬主唱轨');
   };
 
   const auditionSingerQuick = async (singer) => {
@@ -392,25 +410,39 @@ export function mountVocalStudio({
         });
         buffer = ctx.createBuffer(1, res.samples.length, 44100);
         buffer.getChannelData(0).set(res.samples);
-      } else if (singer.engine === 'utau' && singer.path && loadVoicebankPath) {
-        if (state.voicebank?.path !== singer.path) {
-          await loadVoicebankPath(singer.path, false);
-        }
-        if (state.voicebank) {
-          const { renderVocalClip } = await import('./vocal/index.mjs');
-          const res = await renderVocalClip({
-            voicebank: state.voicebank,
-            notes: sampleNotes.map((n) => ({ ...n, start: n.start * 2, duration: n.duration * 2 })),
-            patternLength: 4,
-            clipStart: 0,
-            clipLength: 4,
-            bpm: 120,
-            lengthSeconds: 2.1,
-            decodeContext: ctx,
-            language: singer.language || 'ja',
-            style
-          });
-          buffer = res.buffer;
+      } else if (singer.engine === 'utau' && singer.path) {
+        // 试听其他 UTAU 歌姬时绝不篡改全局 state.voicebank，避免劫持工程里其他主唱轨
+        let auditionBank = state.voicebank?.path === singer.path ? state.voicebank : null;
+        const prevBankPath = state.voicebank?.path || '';
+        const switchedProtocol = !auditionBank && Boolean(bridge?.voicebankLoad);
+        try {
+          if (!auditionBank && bridge?.voicebankLoad) {
+            const loaded = await bridge.voicebankLoad(singer.path);
+            if (loaded?.ok) {
+              const { Voicebank } = await import('./vocal/index.mjs');
+              auditionBank = Voicebank.fromIndex(loaded);
+            }
+          }
+          if (auditionBank) {
+            const { renderVocalClip } = await import('./vocal/index.mjs');
+            const res = await renderVocalClip({
+              voicebank: auditionBank,
+              notes: sampleNotes.map((n) => ({ ...n, start: n.start * 2, duration: n.duration * 2 })),
+              patternLength: 4,
+              clipStart: 0,
+              clipLength: 4,
+              bpm: 120,
+              lengthSeconds: 2.1,
+              decodeContext: ctx,
+              language: singer.language || 'ja',
+              style
+            });
+            buffer = res.buffer;
+          }
+        } finally {
+          if (switchedProtocol && prevBankPath && prevBankPath !== singer.path) {
+            await bridge.voicebankLoad(prevBankPath).catch(() => {});
+          }
         }
       } else if (singer.engine === 'vocaloid') {
         const previewId = /萌|meng/i.test(singer.name || '') ? 'harmonia-sora' : 'harmonia-lumi';
@@ -529,8 +561,8 @@ export function mountVocalStudio({
       toast('先在钢琴窗画几个旋律音符，再点一键大师调校');
       return;
     }
-    const root = project.keyRoot ?? 0;
-    const scale = project.keyScale || 'major';
+    const root = project.root ?? 0;
+    const scale = project.scale || 'major';
     mutate('一键大师自动调校', () => {
       const style = normalizeVocalStyle(t.vocal?.style || presetStyleFor('synthv-ai'));
       t.vocal = { ...(t.vocal || {}), style: { ...style, autoScoop: true, autoVibrato: true, autoBreath: true, autoOpen: true } };
@@ -573,20 +605,29 @@ export function mountVocalStudio({
       toast('当前主唱轨还没有音符，无法生成和声');
       return;
     }
-    const root = project.keyRoot ?? 0;
-    const scale = project.keyScale || 'major';
+    const root = project.root ?? 0;
+    const scale = project.scale || 'major';
     const harmonyName = `${t.name} · 和声`;
     mutate('一键生成智能和声轨', () => {
+      const maxBeats = Math.max(4, project.bars * 4);
       const hNotes = buildHarmonyNotes(p.notes, { mode: 'third-up', root, scale });
       let hTrack = project.tracks.find((tr) => tr.kind === 'vocal' && tr.name === harmonyName);
       if (!hTrack) {
-        hTrack = createVocalTrack(harmonyName, p.length, hNotes);
+        const patLen = Math.min(p.length || maxBeats, maxBeats);
+        hTrack = createVocalTrack(harmonyName, patLen, hNotes);
+        // 与主唱轨的 clip 时间轴对齐（不再强制落回第 0 拍）
+        const activeClip = (t.clips || []).find((c) => c.patternId === p.id) || t.clips?.[0];
+        if (activeClip) {
+          hTrack.clips[0].start = clamp(activeClip.start || 0, 0, Math.max(0, maxBeats - 0.25));
+          hTrack.clips[0].length = Math.min(activeClip.length || patLen, maxBeats - hTrack.clips[0].start);
+        }
         hTrack.gain = 0.62;
         hTrack.pan = 0.28;
+        // 干净构建和声轨 vocal 配置，不复制主唱的 syncedAssetId / compID / voicebankPath
         hTrack.vocal = {
-          ...(t.vocal || {}),
-          engine: t.vocal?.engine === 'diffsinger' ? 'builtin' : (t.vocal?.engine || 'builtin'),
+          engine: 'builtin',
           singerId: t.vocal?.singerId === 'harmonia-lumi' ? 'harmonia-sora' : 'harmonia-lumi',
+          language: t.vocal?.language || 'ja',
           style: presetStyleFor('ethereal')
         };
         hTrack.mix = { ...(hTrack.mix || {}), eq: presetBands('air'), send: 0.34, stereoWidth: 1.35 };
@@ -608,25 +649,42 @@ export function mountVocalStudio({
       toast('VOCALOID 桥接需要在 Harmonia 桌面应用中运行。', 'warn');
       return;
     }
-    const notes = (p.notes || []).length ? p.notes : [
+    // 展开整条歌姬轨的全部 clips 与真实起拍偏移，确保多段工程同步回轨对齐不错拍
+    const maxBeats = Math.max(4, (project.bars || 16) * 4);
+    const expanded = [];
+    for (const clip of t.clips || []) {
+      const pat = t.patterns?.find((item) => item.id === clip.patternId);
+      if (!pat?.notes?.length) continue;
+      const pLen = Math.max(0.25, pat.length || 4);
+      const cLen = Math.max(0, clip.length || pLen);
+      for (let off = 0; off < cLen - 1e-6; off += pLen) {
+        for (const n of pat.notes) {
+          const start = (clip.start || 0) + off + (n.start || 0);
+          const duration = Math.min(n.duration || 0.5, cLen - off - (n.start || 0), maxBeats - start);
+          if (duration > 0 && start < maxBeats) expanded.push({ ...n, start, duration });
+        }
+      }
+    }
+    const notes = expanded.length ? expanded : ((p.notes || []).length ? p.notes : [
       { start: 0, duration: 0.75, pitch: 69, velocity: 0.85, lyric: '星' },
       { start: 0.75, duration: 0.75, pitch: 71, velocity: 0.85, lyric: '光' },
       { start: 1.5, duration: 1.0, pitch: 72, velocity: 0.88, lyric: '闪' },
       { start: 2.5, duration: 1.25, pitch: 76, velocity: 0.90, lyric: '耀' }
-    ];
+    ]);
     const compID = t.vocal?.compID || 'BL8CEAM5N4XN3LFK';
     const voiceName = t.vocal?.fileStem || 'Luo_Tianyi_Wan';
     const langID = t.vocal?.langID ?? 4;
     const built = buildVocaloidVpr({
       title: `${project.name || 'Harmonia'} - ${t.name}`,
       bpm: project.bpm || 120,
-      bars: Math.max(4, Math.ceil((p.length || 16) / 4)),
+      bars: Math.max(4, project.bars || Math.ceil((p.length || 16) / 4)),
       compID,
       voiceName,
       langID,
       notes
     });
     lastVprLaunchAt = Date.now() - 2000;
+    ui.lastVprLaunchAt = lastVprLaunchAt;
     const safeFile = `${(project.name || 'Harmonia').replace(/[\\/:*?"<>|]/g, '-')}_${voiceName}.vpr`;
     const res = await bridge.vocaloidLaunchVpr({ vprBytes: built.zipBytes, fileName: safeFile, openInEditor: true });
     if (!res?.ok) {
@@ -660,6 +718,7 @@ export function mountVocalStudio({
           engine: 'vocaloid',
           syncedAssetId: asset.assetId,
           syncedAssetName: asset.name,
+          syncedStartBeat: 0,
           syncedAt: Date.now()
         };
       });
@@ -898,20 +957,21 @@ export function mountVocalStudio({
       card.addEventListener('click', (e) => {
         if (e.target.closest('[data-audition-singer]')) return;
         const found = roster.find((s) => s.id === card.dataset.pickSinger);
-        if (found) selectSinger(found);
+        if (found) Promise.resolve(selectSinger(found)).catch((err) => toast?.(`切换歌姬失败：${err?.message || err}`));
       });
     });
     container.querySelectorAll('[data-audition-singer]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const found = roster.find((s) => s.id === btn.dataset.auditionSinger);
-        if (found) auditionSingerQuick(found);
+        if (found) Promise.resolve(auditionSingerQuick(found)).catch((err) => toast?.(`试听失败：${err?.message || err}`));
       });
     });
 
     container.querySelectorAll('[data-vs-cat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeCat = btn.dataset.vsCat || 'all';
+        ui.activeCat = activeCat;
         paint();
       });
     });
@@ -940,8 +1000,8 @@ export function mountVocalStudio({
       const applyXY = (x, y) => {
         const nx = Number(clamp(x, 0, 1).toFixed(2));
         const ny = Number(clamp(y, 0, 1).toFixed(2));
-        const curStyle = normalizeVocalStyle(t.vocal?.style);
-        t.vocal = { ...(t.vocal || {}), style: { ...curStyle, moodEnergy: nx, moodAir: ny } };
+        const nextStyle = normalizeVocalStyle({ ...(t.vocal?.style || presetStyleFor('synthv-ai')), moodEnergy: nx, moodAir: ny });
+        t.vocal = { ...(t.vocal || {}), style: nextStyle };
         if (puck) { puck.style.left = `${(nx * 100).toFixed(1)}%`; puck.style.top = `${((1 - ny) * 100).toFixed(1)}%`; }
         if (ch) ch.style.top = `${((1 - ny) * 100).toFixed(1)}%`;
         if (cv) cv.style.left = `${(nx * 100).toFixed(1)}%`;
@@ -967,10 +1027,14 @@ export function mountVocalStudio({
           xyPad.classList.remove('dragging');
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (activeDragCleanup === onUp) activeDragCleanup = null;
           markChanged(before, '调整声线情绪盘');
         };
+        activeDragCleanup = onUp;
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
       });
       xyPad.addEventListener('dblclick', () => {
         const before = clone(project);
@@ -1093,5 +1157,7 @@ export function mountVocalStudio({
 
   return () => {
     disposed = true;
+    try { activeDragCleanup?.(); } catch {}
+    activeDragCleanup = null;
   };
 }

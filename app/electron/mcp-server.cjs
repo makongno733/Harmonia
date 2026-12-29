@@ -11,14 +11,21 @@ const { pathToFileURL } = require('node:url');
 
 const loadSrc = (rel) => import(pathToFileURL(path.resolve(__dirname, '..', 'src', rel)).href);
 
+let SERVER_VERSION = '2.2.1';
+try {
+  const pkg = require('../package.json');
+  if (pkg?.version) SERVER_VERSION = String(pkg.version);
+} catch {}
+
+let modulesLoader = () => Promise.all([
+  loadSrc('model.mjs'),
+  loadSrc('agent-api.mjs'),
+  loadSrc('ai-skills.mjs')
+]).then(([model, agent, skills]) => ({ model, agent, skills }));
 let modulesPromise = null;
 function getModules() {
   if (!modulesPromise) {
-    modulesPromise = Promise.all([
-      loadSrc('model.mjs'),
-      loadSrc('agent-api.mjs'),
-      loadSrc('ai-skills.mjs')
-    ]).then(([model, agent, skills]) => ({ model, agent, skills }));
+    modulesPromise = modulesLoader();
   }
   return modulesPromise;
 }
@@ -74,7 +81,16 @@ async function execLiveTool(tool, args = {}) {
     body: JSON.stringify({ tool, args }),
     signal: AbortSignal.timeout(30000)
   });
-  return res.json();
+  const text = await res.text();
+  let parsed = null;
+  try { parsed = text ? JSON.parse(text) : null; } catch {}
+  if (!res.ok) {
+    throw new Error(parsed?.error || `Harmonia Live Bridge HTTP ${res.status}`);
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Harmonia Live Bridge 返回了非 JSON 响应。');
+  }
+  return parsed;
 }
 
 const MCP_TOOLS = [
@@ -150,7 +166,7 @@ const MCP_TOOLS = [
         style: { type: 'string', enum: ['jpop-ballad', 'royal-road', 'lofi', 'pop', 'cinematic', 'rock', 'canon', 'touhou', 'vocaloid', 'citypop', 'edm', 'trap', 'epic-sawano', 'ghibli', 'jazz'] },
         bpm: { type: 'number' },
         root: { type: 'integer', description: '0=C, 2=D, 4=E, ... 11=B' },
-        scale: { type: 'string', enum: ['major', 'minor', 'harmonic-minor', 'dorian', 'phrygian', 'lydian'] },
+        scale: { type: 'string', enum: ['major', 'minor', 'ionian', 'aeolian', 'harmonicMinor', 'melodicMinor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'pentatonicMajor', 'pentatonicMinor'] },
         durationSeconds: { type: 'integer' },
         instruments: { type: 'array', items: { type: 'string' } },
         motif: { type: 'string' }
@@ -222,6 +238,8 @@ async function handleToolCall(name, args = {}) {
       execLiveTool('audit_musical_quality', { goal: args.goal || '' })
     ]);
     if (!mix || !audit) throw new Error('Harmonia 桌面端未运行。');
+    if (mix.ok === false) throw new Error(mix.error || '频谱分析失败。');
+    if (audit.ok === false) throw new Error(audit.error || '乐评质检失败。');
     return { mix: mix.data, audit: audit.data };
   }
 
@@ -275,43 +293,67 @@ function send(msg) {
   process.stdout.write(JSON.stringify(msg) + '\n');
 }
 
-const rl = readline.createInterface({ input: process.stdin, terminal: false });
-rl.on('line', async (line) => {
-  const trimmed = line.trim();
-  if (!trimmed) return;
-  let req;
-  try { req = JSON.parse(trimmed); } catch { return; }
-  const { id, method, params } = req;
-  try {
-    if (method === 'initialize') {
-      return send({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          protocolVersion: '2024-11-05',
-          capabilities: { tools: {} },
-          serverInfo: { name: 'harmonia-mcp', version: '2.1.0' }
-        }
-      });
-    }
-    if (method === 'notifications/initialized') return;
-    if (method === 'tools/list') {
-      return send({ jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } });
-    }
-    if (method === 'tools/call') {
-      const data = await handleToolCall(params?.name, params?.arguments || {});
-      return send({
-        jsonrpc: '2.0',
-        id,
-        result: { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] }
-      });
-    }
-    if (id !== undefined) {
-      send({ jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } });
-    }
-  } catch (err) {
-    if (id !== undefined) {
-      send({ jsonrpc: '2.0', id, error: { code: -32000, message: String(err?.message || err) } });
-    }
+function startMcpServer(loadModulesOverride = null) {
+  if (typeof loadModulesOverride === 'function') {
+    modulesLoader = loadModulesOverride;
+    modulesPromise = null;
   }
-});
+  const rl = readline.createInterface({ input: process.stdin, terminal: false });
+  rl.on('line', async (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let req;
+    try {
+      req = JSON.parse(trimmed);
+    } catch {
+      send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+      return;
+    }
+    const { id, method, params } = req;
+    try {
+      if (method === 'initialize') {
+        return send({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            protocolVersion: '2024-11-05',
+            capabilities: { tools: {} },
+            serverInfo: { name: 'harmonia-mcp', version: SERVER_VERSION }
+          }
+        });
+      }
+      if (method === 'ping') {
+        return send({ jsonrpc: '2.0', id, result: {} });
+      }
+      if (method === 'notifications/initialized') return;
+      if (method === 'tools/list') {
+        return send({ jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } });
+      }
+      if (method === 'tools/call') {
+        const data = await handleToolCall(params?.name, params?.arguments || {});
+        const isError = Boolean(data && typeof data === 'object' && data.ok === false);
+        return send({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
+            ...(isError ? { isError: true } : {})
+          }
+        });
+      }
+      if (id !== undefined) {
+        send({ jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } });
+      }
+    } catch (err) {
+      if (id !== undefined) {
+        send({ jsonrpc: '2.0', id, error: { code: -32000, message: String(err?.message || err) } });
+      }
+    }
+  });
+}
+
+if (require.main === module) {
+  startMcpServer();
+}
+
+module.exports = { startMcpServer, handleToolCall, MCP_TOOLS };

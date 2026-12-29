@@ -6,6 +6,13 @@ import os from 'node:os';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 const pkg=JSON.parse(await fs.readFile('package.json','utf8'));
+async function exists(target){try{await fs.access(target);return true;}catch{return false;}}
+if(!(await exists('assets/soundfonts/museline-core.sf2'))){
+  throw new Error('缺少内置音色库 app/assets/soundfonts/museline-core.sf2，请先运行 `npm run soundfont` 生成或放入音色库后再打包。');
+}
+if(!(await exists('build/harmonia-mcp-server.cjs'))){
+  throw new Error('缺少外置 MCP Server 产物 build/harmonia-mcp-server.cjs，请先运行 `npm run build`。');
+}
 // Reuse the installed Electron runtime; packaging should not require another download.
 const electronVersion=(await fs.readFile('node_modules/electron/dist/version','utf8')).trim();
 const electronZipDir=path.join(os.tmpdir(),'kithara-electron-'+electronVersion);
@@ -15,7 +22,7 @@ try{await fs.access(runtimeZip);}catch{await promisify(execFile)('/usr/bin/ditto
 const paths=await packager({electronZipDir,electronVersion,dir:'.',out:'../dist/v'+pkg.version,name:'Harmonia',platform:'darwin',arch:'arm64',overwrite:true,asar:true,prune:true,
   appBundleId:'com.kongnoma.museline',appCategoryType:'public.app-category.music',appVersion:pkg.version,buildVersion:pkg.version,
   icon:'assets/brand/Harmonia',darwinDarkModeSupport:true,usageDescription:{Microphone:'录制你主动发起的哼唱或语音创作指令，将旋律与文字留在本机工程中。'},
-  ignore:[/^\/tests($|\/)/,/^\/test($|\/)/,/^\/test-output($|\/)/,/^\/scripts($|\/)/,/^\/assets\/Museline\.iconset($|\/)/,/^\/src\/(style|theme)\.css$/,/^\/node_modules\/\.cache/],
+  ignore:[/^\/tests($|\/)/,/^\/test($|\/)/,/^\/test-output($|\/)/,/^\/scripts($|\/)/,/^\/assets\/Museline\.iconset($|\/)/,/^\/assets\/demos($|\/)/,/^\/src\/(style|theme)\.css$/,/^\/build\/harmonia-mcp-server\.cjs$/,/^\/build\/renderer\.js\.map$/,/^\/node_modules\/\.cache/],
   extendInfo:{CFBundleName:pkg.productName,CFBundleDisplayName:'HARMONIA · 和律',NSHighResolutionCapable:true,LSMinimumSystemVersion:'14.0',NSSpeechRecognitionUsageDescription:'将你的本机语音指令离线转写为文字，驱动 Harmonia AI 音乐创作助手。',
     CFBundleDocumentTypes:[{CFBundleTypeName:'HARMONIA 工程',CFBundleTypeRole:'Editor',LSHandlerRank:'Owner',LSItemContentTypes:['com.kongnoma.museline.project'],CFBundleTypeExtensions:PROJECT_EXTENSIONS,CFBundleTypeIconFile:'Harmonia.icns'}],
     UTExportedTypeDeclarations:[{UTTypeIdentifier:'com.kongnoma.museline.project',UTTypeDescription:'HARMONIA 工程',UTTypeConformsTo:['public.json'],UTTypeTagSpecification:{'public.filename-extension':PROJECT_EXTENSIONS,'public.mime-type':['application/x-kithara-project']}}]}});
@@ -71,13 +78,23 @@ for (const out of paths) {
   } catch (e) {
     console.warn('warning: failed to bundle harmonia-au-host:', e?.message || e);
   }
+  const mcpDst = path.join(resources, 'harmonia-mcp-server.cjs');
+  await fs.copyFile('build/harmonia-mcp-server.cjs', mcpDst);
+  await fs.chmod(mcpDst, 0o755);
   const helperDir = path.join(resources, 'diffsinger');
   await fs.mkdir(helperDir, { recursive: true });
-  for (const [directory, files] of [
-    ['../tools', ['diffsinger_render.py', 'g2p.py']],
-    ['../installers/g2p', ['cmudict.dict', 'CMUdict-LICENSE.txt']]
+  for (const [directory, files, optional] of [
+    ['../tools', ['diffsinger_render.py', 'g2p.py'], false],
+    ['../installers/g2p', ['cmudict.dict', 'CMUdict-LICENSE.txt'], true]
   ]) {
-    for (const file of files) await fs.copyFile(path.join(directory, file), path.join(helperDir, file));
+    for (const file of files) {
+      const src = path.join(directory, file);
+      if (!(await exists(src))) {
+        if (optional) { console.warn('warning: optional g2p asset missing, skipping:', src); continue; }
+        throw new Error('缺少必需的 DiffSinger 渲染脚本：' + src);
+      }
+      await fs.copyFile(src, path.join(helperDir, file));
+    }
   }
   // 将内置示范曲重制版 MP3 与工程一并写入安装包 Resources/demos/ 目录
   try {

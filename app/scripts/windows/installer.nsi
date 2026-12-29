@@ -10,10 +10,10 @@ SetCompressor /SOLID lzma
 !include "LogicLib.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "1.1.26"
+  !define APP_VERSION "2.2.1"
 !endif
 !ifndef APP_VERSION4
-  !define APP_VERSION4 "1.1.26.0"
+  !define APP_VERSION4 "2.2.1.0"
 !endif
 !ifndef APP_DIR
   !error "APP_DIR is required"
@@ -81,6 +81,26 @@ LangString DESC_StartMenu ${LANG_ENGLISH} "Create Start Menu shortcuts and an un
 LangString DESC_Assoc ${LANG_SIMPCHINESE} "把 .teamo 与 .museline 工程关联到 HARMONIA（当前用户）。若系统已有默认程序，安装后可能仍需在「打开方式」里选择一次。"
 LangString DESC_Assoc ${LANG_ENGLISH} "Associate .teamo and .museline project files with HARMONIA for the current user."
 
+Function .onInit
+  nsExec::ExecToStack 'cmd /C tasklist /FI "IMAGENAME eq ${APP_EXE}" /NH | find /I "${APP_EXE}"'
+  Pop $0
+  Pop $1
+  ${If} $0 == 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "检测到 HARMONIA 正在运行，请先关闭 HARMONIA 后再运行安装程序。" /SD IDOK
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function un.onInit
+  nsExec::ExecToStack 'cmd /C tasklist /FI "IMAGENAME eq ${APP_EXE}" /NH | find /I "${APP_EXE}"'
+  Pop $0
+  Pop $1
+  ${If} $0 == 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "检测到 HARMONIA 正在运行，请先关闭 HARMONIA 后再执行卸载。" /SD IDOK
+    Abort
+  ${EndIf}
+FunctionEnd
+
 Section "HARMONIA 主程序（必需）" SecMain
   SectionIn RO
   SetShellVarContext current
@@ -106,16 +126,9 @@ Section "HARMONIA 主程序（必需）" SecMain
   WriteRegDWORD HKCU "${APP_UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${APP_UNINSTALL_KEY}" "NoRepair" 1
   WriteRegDWORD HKCU "${APP_UNINSTALL_KEY}" "EstimatedSize" $0
-  WriteRegStr HKCU "Software\RegisteredApplications" "HARMONIA" "${APP_KEY}\Capabilities"
-  WriteRegStr HKCU "${APP_KEY}\Capabilities" "ApplicationName" "${APP_NAME}"
-  WriteRegStr HKCU "${APP_KEY}\Capabilities" "ApplicationDescription" "本地优先的作曲、编曲、采样与混音工作站"
-  WriteRegStr HKCU "${APP_KEY}\Capabilities\FileAssociations" ".teamo" "${PROGID_TEAMO}"
-  WriteRegStr HKCU "${APP_KEY}\Capabilities\FileAssociations" ".museline" "${PROGID_MUSELINE}"
 
   WriteRegStr HKCU "Software\Classes\Applications\${APP_EXE}" "FriendlyAppName" "${APP_NAME}"
   WriteRegStr HKCU "Software\Classes\Applications\${APP_EXE}\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
-  WriteRegStr HKCU "Software\Classes\Applications\${APP_EXE}\SupportedTypes" ".teamo" ""
-  WriteRegStr HKCU "Software\Classes\Applications\${APP_EXE}\SupportedTypes" ".museline" ""
 SectionEnd
 
 Section "开始菜单快捷方式" SecStartMenu
@@ -132,6 +145,14 @@ Section "桌面快捷方式" SecDesktop
 SectionEnd
 
 Section "关联 .teamo 与 .museline 工程" SecAssoc
+  WriteRegStr HKCU "Software\RegisteredApplications" "HARMONIA" "${APP_KEY}\Capabilities"
+  WriteRegStr HKCU "${APP_KEY}\Capabilities" "ApplicationName" "${APP_NAME}"
+  WriteRegStr HKCU "${APP_KEY}\Capabilities" "ApplicationDescription" "本地优先的作曲、编曲、采样与混音工作站"
+  WriteRegStr HKCU "${APP_KEY}\Capabilities\FileAssociations" ".teamo" "${PROGID_TEAMO}"
+  WriteRegStr HKCU "${APP_KEY}\Capabilities\FileAssociations" ".museline" "${PROGID_MUSELINE}"
+  WriteRegStr HKCU "Software\Classes\Applications\${APP_EXE}\SupportedTypes" ".teamo" ""
+  WriteRegStr HKCU "Software\Classes\Applications\${APP_EXE}\SupportedTypes" ".museline" ""
+
   WriteRegStr HKCU "Software\Classes\${PROGID_TEAMO}" "" "HARMONIA 工程"
   WriteRegStr HKCU "Software\Classes\${PROGID_TEAMO}" "FriendlyTypeName" "HARMONIA 工程"
   WriteRegStr HKCU "Software\Classes\${PROGID_TEAMO}\DefaultIcon" "" "$INSTDIR\${APP_EXE},0"
@@ -145,6 +166,9 @@ Section "关联 .teamo 与 .museline 工程" SecAssoc
   WriteRegStr HKCU "Software\Classes\${PROGID_MUSELINE}\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
   WriteRegStr HKCU "Software\Classes\.museline" "" "${PROGID_MUSELINE}"
   WriteRegStr HKCU "Software\Classes\.museline" "Content Type" "application/x-kithara-project"
+
+  ; 通知 Windows Explorer 立即刷新文件关联图标缓存
+  System::Call 'shell32.dll::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
@@ -178,8 +202,29 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Classes\${PROGID_TEAMO}"
   DeleteRegKey HKCU "Software\Classes\${PROGID_MUSELINE}"
   DeleteRegKey HKCU "${APP_KEY}"
+  System::Call 'shell32.dll::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 
   ; 用户工程、声库、采样与设置保存在 %APPDATA%\Museline 或 %APPDATA%\KITHARA，卸载不删除。
   DetailPrint "保留用户数据：%APPDATA%\Museline 与 %APPDATA%\KITHARA"
-  RMDir /r "$INSTDIR"
+  ; 安全卸载：仅删除 HARMONIA 自身子目录与程序文件，绝不递归清空用户可能选择的共享目录。
+  ${If} ${FileExists} "$INSTDIR\${APP_EXE}"
+    RMDir /r "$INSTDIR\resources"
+    RMDir /r "$INSTDIR\locales"
+    RMDir /r "$INSTDIR\demos"
+    RMDir /r "$INSTDIR\swiftshader"
+    Delete "$INSTDIR\${APP_EXE}"
+    Delete "$INSTDIR\Uninstall.exe"
+    Delete "$INSTDIR\*.dll"
+    Delete "$INSTDIR\*.pak"
+    Delete "$INSTDIR\*.bin"
+    Delete "$INSTDIR\*.dat"
+    Delete "$INSTDIR\*.json"
+    Delete "$INSTDIR\*.md"
+    Delete "$INSTDIR\LICENSE*"
+    Delete "$INSTDIR\LICENSES.chromium.html"
+    Delete "$INSTDIR\version"
+    RMDir "$INSTDIR"
+  ${Else}
+    DetailPrint "未在 $INSTDIR 检测到 ${APP_EXE}，已跳过目录删除以保护文件。"
+  ${EndIf}
 SectionEnd

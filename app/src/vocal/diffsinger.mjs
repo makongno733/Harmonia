@@ -36,9 +36,15 @@ export async function buildDiffSingerSegments(project, render, context, { should
         if (!phrase) {
           phrase = { start: note.start, end: note.start, notes: [] };
           phrases.push(phrase);
-        } else if (note.start - phrase.end > 0.015) {
-          // OpenUtau 连贯分句：短气口（<= 0.45s）内插入 SP 休止音符，避免每个音符孤立推理产生断层
-          phrase.notes.push({ lyric: 'SP', rest: true, pitch: note.pitch, duration: note.start - phrase.end });
+        } else {
+          const gap = note.start - phrase.end;
+          if (gap > 0.015) {
+            // OpenUtau 连贯分句：短气口（<= 0.45s）内插入 SP 休止音符，避免每个音符孤立推理产生断层
+            phrase.notes.push({ lyric: 'SP', rest: true, pitch: note.pitch, duration: gap });
+          } else if (gap > 1e-4 && phrase.notes.length > 0) {
+            // <= 15ms 微小间隙并入前一音符时长，防止连续量化/人性化短间隙累积造成整句抢拍漂移
+            phrase.notes[phrase.notes.length - 1].duration += gap;
+          }
         }
         phrase.end = note.start + note.duration;
         phrase.notes.push(diffSingerNote(note, note.duration));

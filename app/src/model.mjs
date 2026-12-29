@@ -211,6 +211,25 @@ export function validateProject(data) {
     if(track.vocal!==undefined){
       if(!track.vocal||typeof track.vocal!=='object')throw new Error('歌声设置无效。');
       if(track.vocal.bankPitch!==undefined&&(!Number.isInteger(track.vocal.bankPitch)||track.vocal.bankPitch<12||track.vocal.bankPitch>96))throw new Error('声库录音音高无效。');
+      if(track.vocal.workflow!==undefined&&track.vocal.workflow!==null){
+        const wf=track.vocal.workflow;
+        if(typeof wf!=='object'||!Array.isArray(wf.nodes)||!Array.isArray(wf.edges)||wf.nodes.length>64||wf.edges.length>128)throw new Error('歌声工坊数据无效。');
+        const allowedTypes=new Set(['lyrics','language','voicebank','pitch','render','output']);
+        const allowedParamKeys=new Set(['text','language','engine','portamento','vibrato','vibratoRate']);
+        const safeIdRe=/^[a-zA-Z0-9_-]{1,80}$/;
+        for(const node of wf.nodes){
+          if(!node||typeof node!=='object'||typeof node.id!=='string'||!safeIdRe.test(node.id)||!allowedTypes.has(node.type))throw new Error('歌声工坊节点无效。');
+          if(node.x!==undefined&&!Number.isFinite(node.x))throw new Error('歌声工坊节点坐标无效。');
+          if(node.y!==undefined&&!Number.isFinite(node.y))throw new Error('歌声工坊节点坐标无效。');
+          if(node.params!==undefined){
+            if(!node.params||typeof node.params!=='object'||Array.isArray(node.params))throw new Error('歌声工坊节点参数无效。');
+            for(const k of Object.keys(node.params)){if(!allowedParamKeys.has(k))throw new Error('歌声工坊节点参数名无效。');}
+          }
+        }
+        for(const edge of wf.edges){
+          if(!edge||typeof edge!=='object'||!safeIdRe.test(String(edge.from||''))||!safeIdRe.test(String(edge.to||''))||!safeIdRe.test(String(edge.fromPort||''))||!safeIdRe.test(String(edge.toPort||'')))throw new Error('歌声工坊连线无效。');
+        }
+      }
     }
     if(track.postFx!==undefined&&(typeof track.postFx!=='object'||track.postFx===null))throw new Error('声音后期设置无效。');
     if(track.auPlugins!==undefined&&(!Array.isArray(track.auPlugins)||track.auPlugins.length>16))throw new Error('第三方插件槽位无效。');
@@ -331,32 +350,6 @@ export function eventsForProject(project, {includeMuted = false} = {}) {
     for(const clip of track.clips) {
       const pattern=track.patterns.find(p=>p.id===clip.patternId); if(!pattern)continue;
       for(let offset=0;offset<clip.length-.00001;offset+=pattern.length) {
-        if(pattern.cc!==undefined){
-        if(!pattern.cc||typeof pattern.cc!=='object')throw new Error('控制器数据无效。');
-        const lanes=Object.keys(pattern.cc);
-        if(lanes.length>16)throw new Error('控制器数量过多。');
-        for(const lane of lanes){
-          const number=Number(lane);
-          if(!Number.isInteger(number)||number<0||number>127)throw new Error('控制器编号无效。');
-          const points=pattern.cc[lane];
-          if(!Array.isArray(points)||points.length>512)throw new Error('控制器控制点过多。');
-          let previous=-1;
-          for(const point of points){
-            if(!Number.isFinite(point.beat)||point.beat<0||point.beat>pattern.length+.001||point.beat<previous)throw new Error('控制器控制点顺序或范围无效。');
-            if(!Number.isFinite(point.value)||point.value<0||point.value>127)throw new Error('控制器取值超出范围。');
-            previous=point.beat;
-          }
-        }
-      }
-      if(pattern.pitchBend!==undefined){
-        if(!Array.isArray(pattern.pitchBend)||pattern.pitchBend.length>512)throw new Error('弯音数据无效。');
-        let previous=-1;
-        for(const point of pattern.pitchBend){
-          if(!Number.isFinite(point.beat)||point.beat<0||point.beat>pattern.length+.001||point.beat<previous)throw new Error('弯音控制点顺序或范围无效。');
-          if(!Number.isFinite(point.value)||point.value<-1||point.value>1)throw new Error('弯音取值超出范围。');
-          previous=point.beat;
-        }
-      }
       for(const note of pattern.notes) {
           const start=clip.start+offset+note.start;
           const duration=Math.min(note.duration,clip.length-offset-note.start,project.bars*4-start);

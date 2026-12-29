@@ -21,13 +21,13 @@ function writeVarint(value) {
   return out;
 }
 
-function writeTrackText(bytes, names, lyricsByTrack) {
+function writeTrackText(bytes, names, lyricsByTrack, projectName = '') {
   const encoder = new TextEncoder();
   const out = [];
   const readU32 = (offset) => ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0;
   const headerEnd = 8 + readU32(4);
   // 文件里的轨道数可能比 tonejs 的 track 列表多（它会在前面补一条指挥轨），
-  // 多出来的轨道不该占用名称，否则所有轨道名会整体错位一格。
+  // 多出来的轨道不该占用名称，否则所有轨道名会整体错位一格；同时把指挥轨 0 的工程名也写成 UTF-8。
   const declaredTracks = (bytes[10] << 8) | bytes[11];
   const extra = Math.max(0, declaredTracks - names.length);
   for (let i = 0; i < headerEnd; i++) out.push(bytes[i]);
@@ -49,8 +49,8 @@ function writeTrackText(bytes, names, lyricsByTrack) {
     const body = [];
     let position = bodyStart;
     let running = 0, sourceTick = 0, writtenTick = 0, lyricIndex = 0;
-    const lyrics = lyricsByTrack[trackIndex-extra] || [];
-    const trackName = names[trackIndex-extra];
+    const lyrics = trackIndex >= extra ? (lyricsByTrack[trackIndex - extra] || []) : [];
+    const trackName = trackIndex < extra ? (trackIndex === 0 ? projectName : '') : names[trackIndex - extra];
     while (position < bodyEnd) {
       const delta = readVarint(bytes, position);
       position += delta.length;
@@ -134,20 +134,146 @@ if(bankForTrack(track)===128)output.channel=9;
   const lyricsByTrack=project.tracks.map(track=>track.kind==='vocal'
     ?events.filter(note=>note.trackId===track.id&&note.lyric?.trim()).map(note=>({ticks:Math.round(note.start*midi.header.ppq),text:note.lyric}))
     :[]);
-  return writeTrackText(midi.toArray(),exportNames,lyricsByTrack);}
-export function importMidi(bytes,name='导入的 MIDI'){const midi=new Midi(bytes);const project=newProject();project.name=(midi.name||name).replace(/\.midi?$/i,'');project.bpm=clamp(Math.round(midi.header.tempos[0]?.bpm||96),30,300);const ppq=midi.header.ppq;const end=Math.max(4,...midi.tracks.flatMap(t=>t.notes.map(n=>(n.ticks+n.durationTicks)/ppq)));if(end>1024)throw new Error('首版支持最多 256 小节的 MIDI，请先分段。');project.bars=Math.ceil(end/4);project.tracks=midi.tracks.filter(t=>t.notes.length).slice(0,64).map((track,i)=>{let instrument=track.instrument.percussion?'drums':track.instrument.family==='bass'?'bass':track.instrument.family==='synth pad'?'pad':'keys';const notes=track.notes.map(n=>({pitch:n.midi,start:n.ticks/ppq,duration:Math.max(.015625,n.durationTicks/ppq),velocity:Math.max(.01,n.velocity)}));const created=createTrack(track.name||'声部 '+(i+1),instrument,project.bars*4,notes);
-      const program=track.instrument?.number;
-      if(Number.isInteger(program))created.voice={...voiceFor(instrumentForLegacy(instrument)),bank:bankForTrack(created),program,name:track.name||created.voice.name};
-      // 控制器与弯音写回 Pattern（导入时按拍换算，超出 Pattern 长度的丢弃）
-      const pattern=created.patterns[0];
-      const cc={};
-      for(const [number,list] of Object.entries(track.controlChanges||{})){
-        const points=(list||[]).map(change=>({beat:change.ticks/ppq,value:Math.round(Math.max(0,Math.min(1,change.value))*127)}))
-          .filter(point=>point.beat<=pattern.length).sort((a,b)=>a.beat-b.beat);
-        if(points.length)cc[String(number)]=points;
+  return writeTrackText(midi.toArray(),exportNames,lyricsByTrack,project.name||'');}
+// 从原始 SMF 字节流中按 UTF-8 解析每条 MTrk 的轨名 (0xFF 0x03) 与歌词 (0xFF 0x05)，
+// 绕过 @tonejs/midi 按 Latin-1 解码导致中文轨名乱码与丢弃歌词的问题。
+function readSmfTextMeta(rawBytes) {
+  const bytes = rawBytes instanceof Uint8Array ? rawBytes : new Uint8Array(rawBytes);
+  const decoder = new TextDecoder('utf-8');
+  const readU32 = (off) => ((bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3]) >>> 0;
+  if (bytes.length < 14) return [];
+  const headerEnd = 8 + readU32(4);
+  const result = [];
+  let offset = headerEnd;
+  while (offset + 8 <= bytes.length) {
+    const id = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+    const length = readU32(offset + 4);
+    const bodyStart = offset + 8;
+    const bodyEnd = Math.min(bytes.length, bodyStart + length);
+    if (id !== 'MTrk') { offset = bodyEnd; continue; }
+    let pos = bodyStart, running = 0, tick = 0;
+    let name = '';
+    const lyrics = [];
+    while (pos < bodyEnd) {
+      const delta = readVarint(bytes, pos);
+      pos += delta.length;
+      tick += delta.value;
+      if (pos >= bodyEnd) break;
+      let status = bytes[pos];
+      if (status & 0x80) {
+        if (status < 0xf0) running = status;
+        pos += 1;
+      } else {
+        status = running;
       }
-      if(Object.keys(cc).length)pattern.cc=cc;
-      const bends=(track.pitchBends||[]).map(bend=>({beat:bend.ticks/ppq,value:Math.max(-1,Math.min(1,bend.value))}))
-        .filter(point=>point.beat<=pattern.length).sort((a,b)=>a.beat-b.beat);
-      if(bends.length)pattern.pitchBend=bends;
-      return created;});if(!project.tracks.length)throw new Error('这个 MIDI 文件里没有可导入的音符。');return project;}
+      if (status === 0xff) {
+        const type = bytes[pos++];
+        const meta = readVarint(bytes, pos);
+        pos += meta.length;
+        const end = Math.min(bodyEnd, pos + meta.value);
+        if (type === 0x03 && !name) {
+          name = decoder.decode(bytes.subarray(pos, end)).replace(/\u0000+$/, '').trim();
+        } else if (type === 0x05) {
+          const text = decoder.decode(bytes.subarray(pos, end)).replace(/\u0000+$/, '').trim();
+          if (text) lyrics.push({ ticks: tick, text });
+        }
+        pos = end;
+        continue;
+      }
+      if (status === 0xf0 || status === 0xf7) {
+        const sysex = readVarint(bytes, pos);
+        pos = Math.min(bodyEnd, pos + sysex.length + sysex.value);
+        continue;
+      }
+      const kind = status & 0xf0;
+      const dataBytes = kind === 0xc0 || kind === 0xd0 ? 1 : 2;
+      pos = Math.min(bodyEnd, pos + dataBytes);
+    }
+    result.push({ name, lyrics });
+    offset = bodyEnd;
+  }
+  return result;
+}
+
+function decimatePoints(points, maxPoints = 512) {
+  if (points.length <= maxPoints) return points;
+  const out = [];
+  const step = (points.length - 1) / (maxPoints - 1);
+  for (let i = 0; i < maxPoints; i += 1) {
+    out.push(points[Math.round(i * step)]);
+  }
+  return out;
+}
+
+export function importMidi(bytes,name='导入的 MIDI'){
+  const midi=new Midi(bytes);
+  const textMeta=readSmfTextMeta(bytes);
+  const project=newProject();
+  // @tonejs/midi 在解析带独立指挥轨的 SMF 时，midi.tracks 可能比原始 MTrk 少 1 条（extra > 0），
+  // 必须按 extra 偏移对齐每条音轨的 UTF-8 轨名与歌词，避免错位读到指挥轨名称。
+  const extra=Math.max(0,textMeta.length-midi.tracks.length);
+  const conductorName=extra>0
+    ?(textMeta[0]?.name||'')
+    :(midi.tracks.length&&!midi.tracks[0].notes?.length&&textMeta[0]?.name?textMeta[0].name:'');
+  const rawProjectName=(conductorName||midi.name||name).replace(/\.midi?$/i,'').trim()||'导入的 MIDI';
+  project.name=rawProjectName.slice(0,160);
+  project.bpm=clamp(Math.round(midi.header.tempos[0]?.bpm||96),30,300);
+  const ppq=Math.max(1,midi.header.ppq||480);
+  let end=4;
+  for(const t of midi.tracks){
+    for(const n of t.notes||[]){
+      const noteEnd=(n.ticks+Math.max(1,n.durationTicks))/ppq;
+      if(noteEnd>end)end=noteEnd;
+    }
+  }
+  if(end>1024)throw new Error('首版支持最多 256 小节的 MIDI，请先分段。');
+  project.bars=Math.max(1,Math.min(256,Math.ceil(end/4)));
+  const maxLen=project.bars*4;
+  const tracksWithIndex=midi.tracks.map((track,rawIdx)=>({track,rawIdx})).filter(({track})=>track.notes?.length).slice(0,64);
+  project.tracks=tracksWithIndex.map(({track,rawIdx},i)=>{
+    const meta=textMeta[rawIdx+extra]||{name:'',lyrics:[]};
+    const trackName=(meta.name||track.name||('声部 '+(i+1))).slice(0,160);
+    const instrument=track.instrument.percussion?'drums':track.instrument.family==='bass'?'bass':track.instrument.family==='synth pad'?'pad':'keys';
+    const lyricQueue=meta.lyrics?[...meta.lyrics]:[];
+    let lyrCursor=0;
+    const notes=track.notes.map(n=>{
+      const start=clamp(n.ticks/ppq,0,Math.max(0,maxLen-0.015625));
+      const maxDur=Math.max(0.015625,maxLen-start);
+      const duration=clamp(Math.max(0.015625,n.durationTicks/ppq),0.015625,maxDur);
+      const velocity=clamp(Number.isFinite(n.velocity)?n.velocity:0.75,0.01,1);
+      const item={pitch:Math.round(clamp(n.midi,0,127)),start,duration,velocity};
+      while(lyrCursor<lyricQueue.length&&lyricQueue[lyrCursor].ticks<n.ticks-ppq*0.15)lyrCursor+=1;
+      if(lyrCursor<lyricQueue.length&&Math.abs(lyricQueue[lyrCursor].ticks-n.ticks)<=ppq*0.15){
+        item.lyric=lyricQueue[lyrCursor++].text.slice(0,40);
+      }
+      return item;
+    });
+    const created=createTrack(trackName,instrument,maxLen,notes);
+    const program=track.instrument?.number;
+    if(Number.isInteger(program))created.voice={...voiceFor(instrumentForLegacy(instrument)),bank:bankForTrack(created),program:clamp(program,0,127),name:trackName||created.voice.name};
+    // 控制器与弯音写回 Pattern（严格限制 <= 16 路、每路 <= 512 点，保证任何真实 MIDI 均可通过 validateProject）
+    const pattern=created.patterns[0];
+    const ccEntries=Object.entries(track.controlChanges||{})
+      .map(([number,list])=>{
+        const num=Number(number);
+        if(!Number.isInteger(num)||num<0||num>127)return null;
+        const points=(list||[]).map(change=>({beat:clamp(change.ticks/ppq,0,pattern.length),value:Math.round(clamp(change.value,0,1)*127)}))
+          .filter(point=>point.beat>=0&&point.beat<=pattern.length).sort((a,b)=>a.beat-b.beat);
+        if(!points.length)return null;
+        return [String(num),decimatePoints(points,512)];
+      })
+      .filter(Boolean)
+      .sort((a,b)=>{
+        const prio=(k)=>({11:4,1:3,64:3,7:2,10:2}[Number(k)]||0);
+        return prio(b[0])-prio(a[0])||b[1].length-a[1].length;
+      })
+      .slice(0,16);
+    if(ccEntries.length)pattern.cc=Object.fromEntries(ccEntries);
+    const bends=decimatePoints((track.pitchBends||[]).map(bend=>({beat:clamp(bend.ticks/ppq,0,pattern.length),value:clamp(bend.value,-1,1)}))
+      .filter(point=>point.beat>=0&&point.beat<=pattern.length).sort((a,b)=>a.beat-b.beat),512);
+    if(bends.length)pattern.pitchBend=bends;
+    return created;
+  });
+  if(!project.tracks.length)throw new Error('这个 MIDI 文件里没有可导入的音符。');
+  return project;
+}

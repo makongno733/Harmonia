@@ -231,7 +231,7 @@ export function seededRandom(seed) {
 }
 
 /** DJ 式重排：把切片按顺序铺成一段 Pattern。 */
-export function arrangeSlices(slices, { baseNote = 60, bpm = 120, mode = 'original', seed = 1, density = 1, repeatChance = 0.15, stepsPerSlice = 1 } = {}) {
+export function arrangeSlices(slices, { baseNote = 60, bpm = null, mode = 'original', seed = 1, density = 1, repeatChance = 0.15, stepsPerSlice = 1 } = {}) {
   if (!slices.length) return [];
   const random = seededRandom(seed);
   const stepBeats = 1 / Math.max(0.25, stepsPerSlice);
@@ -254,9 +254,10 @@ export function arrangeSlices(slices, { baseNote = 60, bpm = 120, mode = 'origin
 
   if (mode === 'original') {
     const base = slices[0].start;
+    const beatsPerSec = Number.isFinite(Number(bpm)) && Number(bpm) > 0 ? Number(bpm) / 60 : 1;
     return slices.map((slice, index) => ({
-      start: +(slice.start - base).toFixed(6),
-      duration: Math.max(0.01, slice.end - slice.start),
+      start: +((slice.start - base) * beatsPerSec).toFixed(6),
+      duration: Math.max(0.01, +((slice.end - slice.start) * beatsPerSec).toFixed(6)),
       note: baseNote + index
     }));
   }

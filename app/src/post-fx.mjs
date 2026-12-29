@@ -234,6 +234,18 @@ export function createPostFxChain(ctx, initialPostFx) {
   const shaper = ctx.createWaveShaper();
   shaper.oversample = '2x';
   const driveTrim = ctx.createGain();
+  // 线路质感 / 复古碳粒颗粒支路（由 scene.texture 0..1 驱动，关闭时为 0 零底噪）
+  const textureBand = ctx.createBiquadFilter(); textureBand.type = 'bandpass'; textureBand.frequency.value = 2600; textureBand.Q.value = 1.4;
+  const textureShaper = ctx.createWaveShaper();
+  const textureCurve = new Float32Array(512);
+  for (let i = 0; i < 512; i++) {
+    const x = (i / 511) * 2 - 1;
+    // 温和偶次谐波与微量化台阶，营造电话/黑胶/磁带质感
+    textureCurve[i] = Math.tanh(x * 3.4 + 0.28 * x * x * Math.sign(x)) * 0.85;
+  }
+  textureShaper.curve = textureCurve;
+  const textureWet = ctx.createGain();
+  textureWet.gain.value = 0;
 
   // 4 抽头物理早期反射网（极短 12–44ms 营造狭小电话亭玻璃反射；大值 38–165ms 营造车站/教堂大厅反射）
   const spaceDirect = ctx.createGain();
@@ -263,6 +275,10 @@ export function createPostFxChain(ctx, initialPostFx) {
 
   driveTrim.connect(spaceDirect);
   spaceDirect.connect(sceneWet);
+  driveTrim.connect(textureBand);
+  textureBand.connect(textureShaper);
+  textureShaper.connect(textureWet);
+  textureWet.connect(sceneWet);
   for (const tap of taps) {
     driveTrim.connect(tap.d);
     tap.d.connect(tap.g);
@@ -280,6 +296,7 @@ export function createPostFxChain(ctx, initialPostFx) {
   const allNodes = [
     input, output, rumble1, rumble2, hum1, hum2, deEssNode, hissShelf, hissLpf,
     sceneDry, sceneWet, hp1, hp2, lp1, lp2, formant, drivePre, shaper, driveTrim,
+    textureBand, textureShaper, textureWet,
     spaceDirect, spaceWet, spaceTone, spaceFb,
     ...taps.flatMap((t) => [t.d, t.g])
   ];
@@ -355,6 +372,9 @@ export function createPostFxChain(ctx, initialPostFx) {
       spaceDirect.gain.value = 1 - sp * 0.22;
       spaceWet.gain.value = sp * (isHall ? 0.62 : 0.48);
       spaceFb.gain.value = isHall ? Math.min(0.52, (sp - 0.5) * 0.95) : sp * 0.24;
+      const tex = clamp(sc.texture, 0, 1);
+      textureBand.frequency.value = clamp(sc.midFreq * 1.35, 900, Math.min(6200, lp));
+      textureWet.gain.value = tex > 0.001 ? tex * 0.32 : 0;
     } else {
       sceneDry.gain.value = 1;
       sceneWet.gain.value = 0;
@@ -362,6 +382,7 @@ export function createPostFxChain(ctx, initialPostFx) {
       lp1.frequency.value = 20000; lp2.frequency.value = 20000;
       formant.gain.value = 0;
       drivePre.gain.value = 1; driveTrim.gain.value = 1;
+      textureWet.gain.value = 0;
       spaceDirect.gain.value = 1; spaceWet.gain.value = 0; spaceFb.gain.value = 0;
     }
   };

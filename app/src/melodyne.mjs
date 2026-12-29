@@ -157,13 +157,25 @@ export function mountMelodyneStudio({
   docked = false, onOpenFull = null, isActive = () => true
 }) {
   if (!container || !track || !pattern) return () => {};
-  let activeTool = 'main';
-  let scaleSnap = true;
-  let macroOpen = !docked;
-  let macroCenter = 85;
-  let macroDrift = 45;
-  let macroSnapScale = true;
-  let beatW = docked ? 76 : 86;
+  const ui = (state && typeof state === 'object')
+    ? (state.melodyneUi ||= { activeTool: 'main', scaleSnap: true, macroOpen: !docked, macroCenter: 85, macroDrift: 45, macroSnapScale: true, beatW: docked ? 76 : 86 })
+    : { activeTool: 'main', scaleSnap: true, macroOpen: !docked, macroCenter: 85, macroDrift: 45, macroSnapScale: true, beatW: docked ? 76 : 86 };
+  let activeTool = ui.activeTool || 'main';
+  let scaleSnap = ui.scaleSnap ?? true;
+  let macroOpen = docked ? Boolean(ui.macroOpen) : true;
+  let macroCenter = ui.macroCenter ?? 85;
+  let macroDrift = ui.macroDrift ?? 45;
+  let macroSnapScale = ui.macroSnapScale ?? true;
+  let beatW = ui.beatW ?? (docked ? 76 : 86);
+  const saveUi = () => {
+    ui.activeTool = activeTool;
+    ui.scaleSnap = scaleSnap;
+    ui.macroOpen = macroOpen;
+    ui.macroCenter = macroCenter;
+    ui.macroDrift = macroDrift;
+    ui.macroSnapScale = macroSnapScale;
+    ui.beatW = beatW;
+  };
   const rowH = docked ? 22 : 24;
   const keyW = 54;
   const rulerH = 18;
@@ -304,7 +316,9 @@ export function mountMelodyneStudio({
     const secNotes = sorted.map((n) => ({ ...n, start: n.start * secondsPerBeat, duration: n.duration * secondsPerBeat }));
     const style = normalizeVocalStyle(track.vocal?.style);
     const plans = planPitchCurve(secNotes, style);
-    const vocalSegs = audio?.vocalSegments?.get?.(track.id) || [];
+    const vocalSegs = Array.isArray(audio?.vocalSegments)
+      ? audio.vocalSegments.filter((seg) => seg && seg.trackId === track.id)
+      : (audio?.vocalSegments?.get?.(track.id) || []);
 
     // 1) 音符间平滑过渡丝线 + 切分分隔竖标
     for (let i = 1; i < sorted.length; i++) {
@@ -433,7 +447,7 @@ export function mountMelodyneStudio({
     });
 
     // 3) 实时播放头竖线（与主走带同步）
-    const playBeat = Number(audio?.position || 0);
+    const playBeat = Number(typeof audio?.currentPosition === 'function' ? audio.currentPosition() : (audio?.position || 0));
     if (playBeat >= 0 && playBeat <= totalBeats) {
       const px = Math.round(beatToX(playBeat)) + 0.5;
       g.strokeStyle = '#ffcb6b';
@@ -443,10 +457,14 @@ export function mountMelodyneStudio({
       g.beginPath(); g.moveTo(px - 5, 0); g.lineTo(px + 5, 0); g.lineTo(px, 8); g.closePath(); g.fill();
     }
     updateReadout();
-    if (audio?.running && isActive()) raf = requestAnimationFrame(paint);
+    if (audio?.running && isActive() && canvas.isConnected) raf = requestAnimationFrame(paint);
   };
 
   const schedulePaint = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  const syncPlayTimer = setInterval(() => {
+    if (!canvas.isConnected) { clearInterval(syncPlayTimer); return; }
+    if (audio?.running && isActive() && !raf) schedulePaint();
+  }, 160);
 
   const hitBlob = (mx, my) => {
     for (let i = pattern.notes.length - 1; i >= 0; i--) {
@@ -558,6 +576,7 @@ export function mountMelodyneStudio({
       const cutBeat = snap(xToBeat(mx), e.altKey ? 0 : (state.grid || 0.25));
       const res = splitMelodyneNote(pattern.notes, note.id, cutBeat);
       if (res.ok) {
+        saveUi();
         mutate('Melodyne 刀片切分歌声', () => { pattern.notes = res.notes; });
         selectedId = res.secondId;
         toast('已一刀切分为前后相连的两段歌声泡泡');
@@ -707,6 +726,8 @@ export function mountMelodyneStudio({
   });
 
   return () => {
+    saveUi();
+    clearInterval(syncPlayTimer);
     document.removeEventListener('keydown', onKey);
     if (raf) cancelAnimationFrame(raf);
   };

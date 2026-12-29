@@ -138,6 +138,8 @@ static BOOL writeStereoPCMToWav(NSString *outPath, double sampleRate, const floa
     for (NSUInteger i = 0; i < frames; i++) {
         float l = left[i];
         float r = right ? right[i] : l;
+        if (!isfinite(l)) l = 0.0f;
+        if (!isfinite(r)) r = 0.0f;
         if (l > 1.0f) l = 1.0f; else if (l < -1.0f) l = -1.0f;
         if (r > 1.0f) r = 1.0f; else if (r < -1.0f) r = -1.0f;
         pcm[i * 2] = (int16_t)lrintf(l * 32767.0f);
@@ -213,24 +215,43 @@ static int runRenderFx(NSString *typeStr, NSString *subStr, NSString *mfrStr, NS
         AVAudioPCMBuffer *renderBuf = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stereoFmt frameCapacity:block];
         NSUInteger pos = 0;
         float peak = 0;
+        BOOL renderFailed = NO;
+        NSString *renderErrMsg = nil;
         while (pos < totalFrames) {
             AVAudioFrameCount n = (AVAudioFrameCount)MIN((NSUInteger)block, totalFrames - pos);
+            e = nil;
             AVAudioEngineManualRenderingStatus status = [engine renderOffline:n toBuffer:renderBuf error:&e];
+            if (status == AVAudioEngineManualRenderingStatusError) {
+                renderFailed = YES;
+                renderErrMsg = e.localizedDescription ?: @"AU 效果离线渲染中断";
+                break;
+            }
             if (status == AVAudioEngineManualRenderingStatusSuccess) {
                 NSUInteger got = MIN(renderBuf.frameLength, totalFrames - pos);
+                if (got == 0) break;
                 memcpy(outL + pos, renderBuf.floatChannelData[0], got * sizeof(float));
                 memcpy(outR + pos, renderBuf.floatChannelData[1], got * sizeof(float));
                 for (NSUInteger i = 0; i < got; i++) {
-                    float a = fabsf(outL[pos + i]);
-                    float b = fabsf(outR[pos + i]);
+                    float a = isfinite(outL[pos + i]) ? fabsf(outL[pos + i]) : 0.0f;
+                    float b = isfinite(outR[pos + i]) ? fabsf(outR[pos + i]) : 0.0f;
                     if (a > peak) peak = a;
                     if (b > peak) peak = b;
                 }
+                pos += got;
+            } else {
+                pos += n;
             }
-            pos += n;
         }
         [engine stop];
 
+        if (renderFailed) {
+            free(outL);
+            free(outR);
+            printJSON(@{ @"ok": @NO, @"error": renderErrMsg ?: @"AU 效果离线渲染失败" });
+            exitCode = 1;
+            done = YES;
+            return;
+        }
         BOOL wrote = writeStereoPCMToWav(outPath, sr, outL, outR, totalFrames);
         free(outL);
         free(outR);
@@ -279,8 +300,12 @@ static int runRenderInst(NSString *typeStr, NSString *subStr, NSString *mfrStr, 
         double startSec = MAX(0.0, [n[@"startSec"] doubleValue]);
         double lengthSec = MAX(0.03, [n[@"durationSec"] doubleValue]);
         int pitch = MIN(127, MAX(0, [n[@"pitch"] intValue]));
-        int vel = MIN(127, MAX(1, (int)llround([n[@"velocity"] doubleValue] * 127.0)));
-        if ([n[@"velocity"] doubleValue] > 1.0) vel = MIN(127, MAX(1, [n[@"velocity"] intValue]));
+        id velObj = n[@"velocity"];
+        int vel = 100;
+        if (velObj && velObj != [NSNull null]) {
+            double rawVel = [velObj doubleValue];
+            vel = rawVel > 1.0 ? MIN(127, MAX(1, (int)llround(rawVel))) : MIN(127, MAX(1, (int)llround(rawVel * 127.0)));
+        }
         NSUInteger onFrame = (NSUInteger)llround(startSec * sr);
         NSUInteger offFrame = (NSUInteger)llround((startSec + lengthSec) * sr);
         [events addObject:@{ @"frame": @(onFrame), @"on": @YES, @"pitch": @(pitch), @"vel": @(vel) }];
@@ -352,6 +377,8 @@ static int runRenderInst(NSString *typeStr, NSString *subStr, NSString *mfrStr, 
         NSUInteger pos = 0;
         NSUInteger evIdx = 0;
         float peak = 0;
+        BOOL renderFailed = NO;
+        NSString *renderErrMsg = nil;
         while (pos < totalFrames) {
             AVAudioFrameCount n = (AVAudioFrameCount)MIN((NSUInteger)block, totalFrames - pos);
             while (evIdx < events.count) {
@@ -364,23 +391,40 @@ static int runRenderInst(NSString *typeStr, NSString *subStr, NSString *mfrStr, 
                 else [inst stopNote:p onChannel:0];
                 evIdx++;
             }
+            e = nil;
             AVAudioEngineManualRenderingStatus status = [engine renderOffline:n toBuffer:renderBuf error:&e];
+            if (status == AVAudioEngineManualRenderingStatusError) {
+                renderFailed = YES;
+                renderErrMsg = e.localizedDescription ?: @"AU 乐器离线渲染中断";
+                break;
+            }
             if (status == AVAudioEngineManualRenderingStatusSuccess) {
                 NSUInteger got = MIN(renderBuf.frameLength, totalFrames - pos);
+                if (got == 0) break;
                 memcpy(outL + pos, renderBuf.floatChannelData[0], got * sizeof(float));
                 memcpy(outR + pos, renderBuf.floatChannelData[1], got * sizeof(float));
                 for (NSUInteger i = 0; i < got; i++) {
-                    float a = fabsf(outL[pos + i]);
-                    float b = fabsf(outR[pos + i]);
+                    float a = isfinite(outL[pos + i]) ? fabsf(outL[pos + i]) : 0.0f;
+                    float b = isfinite(outR[pos + i]) ? fabsf(outR[pos + i]) : 0.0f;
                     if (a > peak) peak = a;
                     if (b > peak) peak = b;
                 }
+                pos += got;
+            } else {
+                pos += n;
             }
-            pos += n;
             curSample = (double)pos;
         }
         [engine stop];
 
+        if (renderFailed) {
+            free(outL);
+            free(outR);
+            printJSON(@{ @"ok": @NO, @"error": renderErrMsg ?: @"AU 乐器离线渲染失败" });
+            exitCode = 1;
+            done = YES;
+            return;
+        }
         BOOL wrote = writeStereoPCMToWav(outPath, sr, outL, outR, totalFrames);
         free(outL);
         free(outR);
@@ -506,6 +550,12 @@ static int runRenderInst(NSString *typeStr, NSString *subStr, NSString *mfrStr, 
             AVAudioFormat *fmt = [engine.outputNode outputFormatForBus:0];
             if (!fmt || fmt.channelCount == 0 || fmt.sampleRate <= 0) {
                 fmt = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:44100 channels:2];
+            }
+            // 效果器 AU 必须连接输入总线，避免部分插件在悬空输入下无法初始化 UI/表头
+            if (![unit isKindOfClass:[AVAudioUnitMIDIInstrument class]] && unit.numberOfInputs > 0) {
+                AVAudioPlayerNode *silentIn = [[AVAudioPlayerNode alloc] init];
+                [engine attachNode:silentIn];
+                [engine connect:silentIn to:unit format:fmt];
             }
             [engine connect:unit to:engine.mainMixerNode format:fmt];
             loadStateIfPresent(unit.AUAudioUnit, self.stateInPath);

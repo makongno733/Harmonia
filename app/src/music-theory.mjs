@@ -12,14 +12,24 @@ const NOTE_TO_SEMI = {
 
 export const SCALE_INTERVALS = Object.freeze({
   major: [0, 2, 4, 5, 7, 9, 11],
+  ionian: [0, 2, 4, 5, 7, 9, 11],
   minor: [0, 2, 3, 5, 7, 8, 10],
+  aeolian: [0, 2, 3, 5, 7, 8, 10],
+  harmonicMinor: [0, 2, 3, 5, 7, 8, 11],
   'harmonic-minor': [0, 2, 3, 5, 7, 8, 11],
+  melodicMinor: [0, 2, 3, 5, 7, 9, 11],
+  'melodic-minor': [0, 2, 3, 5, 7, 9, 11],
   dorian: [0, 2, 3, 5, 7, 9, 10],
   phrygian: [0, 1, 3, 5, 7, 8, 10],
   lydian: [0, 2, 4, 6, 7, 9, 11],
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  locrian: [0, 1, 3, 5, 6, 8, 10],
+  pentatonicMajor: [0, 2, 4, 7, 9],
   pentatonic: [0, 2, 4, 7, 9],
-  'minor-pentatonic': [0, 3, 5, 7, 10]
+  'major-pentatonic': [0, 2, 4, 7, 9],
+  pentatonicMinor: [0, 3, 5, 7, 10],
+  'minor-pentatonic': [0, 3, 5, 7, 10],
+  chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 });
 
 export const STYLE_PROGRESSIONS = Object.freeze({
@@ -175,7 +185,7 @@ export function serializeNotesCompact(notes = [], { startBar = 0, bars = 8, maxN
 /** 解析罗马数字和弦记号，返回相对于主音的半音集合（根音 + 和弦音）。 */
 export function parseRomanChord(symbol, root = 0, scale = 'major') {
   const raw = String(symbol || 'I').trim();
-  const isMinorKey = scale === 'minor' || scale === 'harmonic-minor' || scale === 'dorian' || scale === 'phrygian' || scale === 'minor-pentatonic';
+  const isMinorKey = ['minor', 'aeolian', 'harmonic-minor', 'harmonicMinor', 'melodic-minor', 'melodicMinor', 'dorian', 'phrygian', 'locrian', 'minor-pentatonic', 'pentatonicMinor'].includes(scale);
   const m = raw.match(/^(b|#)?(vii|vi|iv|v|iii|ii|i|VII|VI|IV|V|III|II|I)(.*)$/);
   if (!m) return { rootPc: (root % 12 + 12) % 12, intervals: isMinorKey ? [0, 3, 7] : [0, 4, 7] };
 
@@ -184,7 +194,9 @@ export function parseRomanChord(symbol, root = 0, scale = 'major') {
   const suffix = (m[3] || '').toLowerCase();
   const degMap = { i: 0, ii: 1, iii: 2, iv: 3, v: 4, vi: 5, vii: 6 };
   const degree = degMap[degStr.toLowerCase()] ?? 0;
-  const baseScale = isMinorKey ? SCALE_INTERVALS.minor : SCALE_INTERVALS.major;
+  // 降号和弦（bIII / bVI / bVII / bII / bV）一律以大调音阶度数为基准，避免小调下二次降半音；
+  // 升号（如小调 #VI / #VII 导音）或无变音记号按当前大小调基准计算。
+  const baseScale = acc < 0 ? SCALE_INTERVALS.major : (isMinorKey ? SCALE_INTERVALS.minor : SCALE_INTERVALS.major);
   const rootPc = (((root + baseScale[degree] + acc) % 12) + 12) % 12;
 
   const isLower = degStr === degStr.toLowerCase();

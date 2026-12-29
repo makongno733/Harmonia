@@ -1,5 +1,5 @@
 import { buildDiffSingerSegments } from './vocal/diffsinger.mjs';
-import { buildBuiltinVocalSegments } from './vocal/builtin-singers.mjs';
+import { buildBuiltinVocalSegments, buildVocaloidSegments } from './vocal/builtin-singers.mjs';
 // 后台导出页：在隐藏窗口（独立渲染进程）里完成渲染与编码。
 // 主进程按块接收字节写入文件；点“取消”时主进程直接销毁这个窗口，渲染随之中断。
 
@@ -50,8 +50,9 @@ api.onRun(async (payload) => {
     }
     api.progress({ stage: '离线渲染', done: 0.1, total: 1 });
     const project = payload.project;
-    // 与界面内导出相同的准备步骤：音频素材、采样、歌声段落都在这里各自加载
-    const decodeContext = new OfflineAudioContext(1, 1, AUDIO_SAMPLE_RATE);
+    // 与界面内导出相同的准备步骤：按目标导出采样率解码音频与采样，避免 96/192 kHz 导出被 44.1 kHz 截断高频
+    const targetDecodeRate = Math.max(8000, Math.min(192000, Number(payload.options?.sampleRate) || AUDIO_SAMPLE_RATE));
+    const decodeContext = new OfflineAudioContext(1, 1, targetDecodeRate);
     let audioSegments = [];
     let samplerAssets = new Map();
     let vocalSegments = [];
@@ -105,7 +106,16 @@ api.onRun(async (payload) => {
     });
     vocalSegments.push(...builtin.segments);
 
-    if (project.tracks.some((track) => track.kind === 'vocal' && track.vocal?.engine !== 'diffsinger' && track.vocal?.engine !== 'builtin') && payload.voicebank) {
+    const vocaloid = await buildVocaloidSegments({
+      project,
+      decodeContext: vocalContext,
+      sampleRate: VOCAL_SAMPLE_RATE,
+      onProgress: ({ done, total }) => api.progress({ stage: `VOCALOID 轨合成 ${done}/${total}`, done: 0.44, total: 1 })
+    });
+    vocalSegments.push(...vocaloid.segments);
+    for (const miss of vocaloid.misses) missingAssets.push({ kind: 'audio', id: 'vocaloid:' + miss.reason.slice(0, 80) });
+
+    if (project.tracks.some((track) => track.kind === 'vocal' && !['diffsinger', 'builtin', 'vocaloid'].includes(track.vocal?.engine)) && payload.voicebank) {
       api.progress({ stage: '渲染歌声', done: 0.4, total: 1 });
       const voicebank = Voicebank.fromIndex({ ...payload.voicebank, baseUrl: 'museline://voicebank/' });
       const result = await buildVocalSegments({

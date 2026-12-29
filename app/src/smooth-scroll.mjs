@@ -212,34 +212,38 @@ export class SmoothScrollManager {
     const maxX = Math.max(0, el.scrollWidth - el.clientWidth);
     const maxY = Math.max(0, el.scrollHeight - el.clientHeight);
     let st = this.states.get(el);
+    const curX = st ? (Math.abs(el.scrollLeft - st.curX) > 2 ? el.scrollLeft : st.curX) : el.scrollLeft;
+    const curY = st ? (Math.abs(el.scrollTop - st.curY) > 2 ? el.scrollTop : st.curY) : el.scrollTop;
+    const baseTargetX = st ? (Math.abs(el.scrollLeft - st.curX) > 2 ? el.scrollLeft : st.targetX) : el.scrollLeft;
+    const baseTargetY = st ? (Math.abs(el.scrollTop - st.curY) > 2 ? el.scrollTop : st.targetY) : el.scrollTop;
+
+    const nextTargetX = Math.max(0, Math.min(maxX, baseTargetX + dx));
+    const nextTargetY = Math.max(0, Math.min(maxY, baseTargetY + dy));
+
+    if (Math.abs(nextTargetX - curX) < 0.2 && Math.abs(nextTargetY - curY) < 0.2) {
+      // 不在无实际位移时写入 states，并顺手清理已脱离 DOM 的旧引用
+      if (this.states.size > 24) {
+        for (const key of this.states.keys()) {
+          if (!key.isConnected) this.cancel(key);
+        }
+      }
+      return;
+    }
+
     if (!st) {
       st = {
-        curX: el.scrollLeft,
-        curY: el.scrollTop,
-        targetX: el.scrollLeft,
-        targetY: el.scrollTop,
+        curX,
+        curY,
+        targetX: nextTargetX,
+        targetY: nextTargetY,
         lastTime: performance.now(),
         raf: 0,
         active: false
       };
       this.states.set(el, st);
     } else {
-      // If external code jumped scrollLeft/scrollTop since last frame, re-sync
-      if (Math.abs(el.scrollLeft - st.curX) > 2) {
-        st.curX = el.scrollLeft;
-        st.targetX = el.scrollLeft;
-      }
-      if (Math.abs(el.scrollTop - st.curY) > 2) {
-        st.curY = el.scrollTop;
-        st.targetY = el.scrollTop;
-      }
-    }
-
-    const nextTargetX = Math.max(0, Math.min(maxX, st.targetX + dx));
-    const nextTargetY = Math.max(0, Math.min(maxY, st.targetY + dy));
-
-    if (Math.abs(nextTargetX - st.curX) < 0.2 && Math.abs(nextTargetY - st.curY) < 0.2) {
-      return;
+      st.curX = curX;
+      st.curY = curY;
     }
 
     event.preventDefault();

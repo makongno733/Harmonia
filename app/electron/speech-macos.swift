@@ -61,7 +61,7 @@ guard recognizer.isAvailable else {
     finish(ok: false, code: "ERR_UNAVAILABLE", error: "Speech recognizer unavailable", exitCode: 5)
 }
 
-func recognize(onDevice: Bool) -> (text: String, error: String?) {
+func recognize(onDevice: Bool, timeoutSec: TimeInterval) -> (text: String, error: String?) {
     let request = SFSpeechURLRecognitionRequest(url: audioURL)
     request.shouldReportPartialResults = true
     if #available(macOS 10.15, *) {
@@ -84,21 +84,31 @@ func recognize(onDevice: Bool) -> (text: String, error: String?) {
             }
         }
     }
-    if !waitForFlag({ finished }, timeout: 22) {
+    if !waitForFlag({ finished }, timeout: timeoutSec) {
         task.cancel()
     }
     return (bestText.trimmingCharacters(in: .whitespacesAndNewlines), lastError)
 }
 
-// 2) 先尝试本机离线识别；若离线返回空则自动回退系统标准识别
-var res = recognize(onDevice: true)
-if res.text.isEmpty {
-    let fallback = recognize(onDevice: false)
-    if !fallback.text.isEmpty {
-        res = fallback
-    } else if res.error == nil {
-        res.error = fallback.error
+// 2) 若设备支持离线识别则优先离线（13s），失败再回退在线（13s），总耗时 <= 26s 低于主进程 35s 强杀阈值；
+//    不支持离线识别时直接执行单次在线识别（24s），避免重复发起两次相同请求。
+var res: (text: String, error: String?) = ("", nil)
+var canOnDevice = false
+if #available(macOS 10.15, *) {
+    canOnDevice = recognizer.supportsOnDeviceRecognition
+}
+if canOnDevice {
+    res = recognize(onDevice: true, timeoutSec: 13)
+    if res.text.isEmpty {
+        let fallback = recognize(onDevice: false, timeoutSec: 13)
+        if !fallback.text.isEmpty {
+            res = fallback
+        } else if res.error == nil {
+            res.error = fallback.error
+        }
     }
+} else {
+    res = recognize(onDevice: false, timeoutSec: 24)
 }
 
 if !res.text.isEmpty {

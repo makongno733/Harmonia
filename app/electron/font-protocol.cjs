@@ -27,15 +27,34 @@ function registerFontScheme() {
   }]);
 }
 
-function setVoicebankRoot(dir) { voicebankRoot = dir || null; }
+function setVoicebankRoot(dir) { voicebankRoot = dir ? path.resolve(dir) : null; }
 function getVoicebankRoot() { return voicebankRoot; }
+
+function decodePathSegment(pathname) {
+  try {
+    return decodeURIComponent(String(pathname || '').replace(/^\//, ''));
+  } catch {
+    return null;
+  }
+}
+
+function isInsideRoot(targetPath, rootPath) {
+  const resolvedRoot = path.resolve(rootPath);
+  const resolvedTarget = path.resolve(targetPath);
+  const prefix = resolvedRoot.endsWith(path.sep) ? resolvedRoot : resolvedRoot + path.sep;
+  if (process.platform === 'win32') {
+    return resolvedTarget.toLowerCase().startsWith(prefix.toLowerCase());
+  }
+  return resolvedTarget.startsWith(prefix);
+}
 
 // 在 app.whenReady() 之后调用。
 function installFontProtocol() {
   protocol.handle(SCHEME, (request) => {
     const url = new URL(request.url);
     if (url.hostname === 'font') {
-      const key = decodeURIComponent(url.pathname.replace(/^\//, ''));
+      const key = decodePathSegment(url.pathname);
+      if (key === null) return new Response('bad request', { status: 400 });
       if (key === 'core') return net.fetch(pathToFileURL(fontFile).toString());
       if (!userFontResolver || !/^[a-f0-9]{8,32}$/.test(key)) return new Response('not found', { status: 404 });
       return userFontResolver(key).then(
@@ -44,7 +63,8 @@ function installFontProtocol() {
       );
     }
     if (url.hostname === 'audio') {
-      const assetId = decodeURIComponent(url.pathname.replace(/^\//, ''));
+      const assetId = decodePathSegment(url.pathname);
+      if (assetId === null) return new Response('bad request', { status: 400 });
       if (!audioResolver || !/^[a-f0-9]{8,32}$/.test(assetId)) return new Response('not found', { status: 404 });
       return audioResolver(assetId).then(
         (buffer) => new Response(buffer, { status: 200, headers: { 'content-type': 'audio/wav' } }),
@@ -52,7 +72,8 @@ function installFontProtocol() {
       );
     }
     if (url.hostname === 'sample') {
-      const key = decodeURIComponent(url.pathname.replace(/^\//, ''));
+      const key = decodePathSegment(url.pathname);
+      if (key === null) return new Response('bad request', { status: 400 });
       if (!sampleResolver || !/^[a-f0-9]{8,32}$/.test(key)) return new Response('not found', { status: 404 });
       return sampleResolver(key).then(
         (buffer) => new Response(buffer, { status: 200, headers: { 'content-type': 'application/octet-stream' } }),
@@ -61,10 +82,11 @@ function installFontProtocol() {
     }
     if (url.hostname === 'voicebank') {
       if (!voicebankRoot) return new Response('no voicebank', { status: 404 });
-      const relative = decodeURIComponent(url.pathname.replace(/^\//, ''));
+      const relative = decodePathSegment(url.pathname);
+      if (relative === null) return new Response('bad request', { status: 400 });
       const absolute = path.resolve(voicebankRoot, relative);
-      // 只允许读取用户选定目录内部的文件
-      if (!absolute.startsWith(voicebankRoot + path.sep)) return new Response('forbidden', { status: 403 });
+      // 只允许读取用户选定目录内部的文件（跨平台规范化路径与 Windows 盘符大小写）
+      if (!isInsideRoot(absolute, voicebankRoot)) return new Response('forbidden', { status: 403 });
       return net.fetch(pathToFileURL(absolute).toString());
     }
     return new Response('not found', { status: 404 });

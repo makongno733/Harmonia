@@ -138,21 +138,25 @@ export async function openThirdPartyPluginHub({
     const t = currentTrack();
     const prevState = getTrackAuState(t, plugin.id);
     toast(`正在启动 ${plugin.name} 原生 Audio Unit 窗口…`);
-    const res = await bridge.pluginOpenUi({
-      type: plugin.type,
-      subtype: plugin.subtype,
-      mfrCode: plugin.mfrCode,
-      stateBase64: prevState,
-      title: `HARMONIA · ${plugin.name} (${plugin.manufacturer})`
-    });
-    if (!res?.ok) {
-      toast(`打开 ${plugin.name} 失败：${res?.error || '插件不可用'}`, 'warn');
-      return;
-    }
-    if (res.stateBase64) {
-      saveTrackAuState(t, plugin, res.stateBase64);
-      toast(`已保存 ${plugin.name} 预设状态至轨道「${t?.name || ''}」`);
-      paint();
+    try {
+      const res = await bridge.pluginOpenUi({
+        type: plugin.type,
+        subtype: plugin.subtype,
+        mfrCode: plugin.mfrCode,
+        stateBase64: prevState,
+        title: `HARMONIA · ${plugin.name} (${plugin.manufacturer})`
+      });
+      if (!res?.ok) {
+        toast(`打开 ${plugin.name} 失败：${res?.error || '插件不可用'}`, 'warn');
+        return;
+      }
+      if (res.stateBase64) {
+        saveTrackAuState(t, plugin, res.stateBase64);
+        toast(`已保存 ${plugin.name} 预设状态至轨道「${t?.name || ''}」`);
+        paint();
+      }
+    } catch (err) {
+      toast(`打开 ${plugin.name} 异常：${err?.message || err}`, 'warn');
     }
   };
 

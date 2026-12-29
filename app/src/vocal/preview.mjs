@@ -1,4 +1,5 @@
 import { VocalCache, renderVocalClip, VOCAL_SAMPLE_RATE } from './index.mjs';
+import { renderBuiltinSingerPhrase } from './builtin-singers.mjs';
 import { normalizeVocalStyle } from './pitch.mjs';
 
 const PREVIEW_SECONDS = .26;
@@ -41,10 +42,45 @@ export class VocalPreview {
   constructor() { this.cache = new VocalCache(48); }
 
   async get({ track, voicebank, pitch, context }) {
-    const language = track.vocal?.language || 'ja';
-    const style = normalizeVocalStyle({ ...track.vocal?.style, vibratoDepth: 0, portamento: 0 });
-    const bankPitch = track.vocal?.bankPitch ?? voicebank?.bankPitch;
-    const vowel = [defaultVocalLyric(track), 'a', 'あ', '啊'].find(lyric => voicebank?.aliasFor(lyric, language));
+    const engine = track?.vocal?.engine || 'utau';
+    const language = track?.vocal?.language || 'ja';
+    const style = normalizeVocalStyle({ ...track?.vocal?.style, vibratoDepth: 0, portamento: 0 });
+    const lyric = defaultVocalLyric(track);
+
+    // 内置虚拟歌姬轨：使用当前所选歌姬的真实声道共振峰渲染试听音，绝不误用 UTAU 声库
+    if (engine === 'builtin') {
+      const singerId = track?.vocal?.singerId || 'harmonia-sora';
+      const key = JSON.stringify(['builtin', singerId, pitch, language, style, lyric]);
+      const cached = this.cache.get(key);
+      if (cached) return cached;
+      try {
+        const res = renderBuiltinSingerPhrase({
+          notes: [{ start: 0, duration: DURATION, pitch, lyric, velocity: 0.86 }],
+          singerId,
+          sampleRate: VOCAL_SAMPLE_RATE,
+          lengthSeconds: PREVIEW_SECONDS,
+          style,
+          language
+        });
+        if (res?.samples?.length) {
+          const buf = context.createBuffer(1, res.samples.length, VOCAL_SAMPLE_RATE);
+          buf.getChannelData(0).set(res.samples);
+          return this.cache.set(key, buf);
+        }
+      } catch {}
+      return this.cache.set(key, vowelBuffer(pitch, context));
+    }
+
+    // DiffSinger / VOCALOID 轨不串用无关的 UTAU 声库，直接给干净实时元音参考
+    if (engine === 'diffsinger' || engine === 'vocaloid') {
+      const key = JSON.stringify([engine, pitch, language]);
+      const cached = this.cache.get(key);
+      if (cached) return cached;
+      return this.cache.set(key, vowelBuffer(pitch, context));
+    }
+
+    const bankPitch = track?.vocal?.bankPitch ?? voicebank?.bankPitch;
+    const vowel = [lyric, 'a', 'あ', '啊'].find(item => voicebank?.aliasFor(item, language));
     const identity = vowel ? voicebank.fingerprint : 'local-vowel';
     const key = JSON.stringify([identity, pitch, bankPitch, language, style, vowel]);
     const cached = this.cache.get(key);

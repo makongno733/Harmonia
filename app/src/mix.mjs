@@ -105,6 +105,9 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
   const mix = normalizeMix(track.mix);
   const input = ctx.createGain();
   input.gain.value = 1;
+  input.channelCount = 2;
+  input.channelCountMode = 'explicit';
+  input.channelInterpretation = 'speakers';
 
   const eqNodes = [];
   for (let i = 0; i < EQ_SLOTS; i++) {
@@ -309,6 +312,9 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
   const phaseNode = ctx.createGain();
   phaseNode.gain.value = mix.phaseInvert ? -1 : 1;
   const widthIn = ctx.createGain();
+  widthIn.channelCount = 2;
+  widthIn.channelCountMode = 'explicit';
+  widthIn.channelInterpretation = 'speakers';
   const widthOut = ctx.createGain();
   let widthNodes = [];
   let wMidL = null, wMidR = null, wSideL = null, wSideR = null, wCrossL = null, wCrossR = null;
@@ -372,10 +378,38 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
   wet.connect(compMix);
   eqOut.connect(dry);
   dry.connect(compMix);
-  compMix.connect(ampPre); ampPre.connect(shaper); shaper.connect(ampBass); ampBass.connect(ampMid); ampMid.connect(ampTreble);
+  compMix.connect(ampPre);
+  ampPre.connect(shaper); shaper.connect(ampBass); ampBass.connect(ampMid); ampMid.connect(ampTreble);
   ampTreble.connect(cabLow); cabLow.connect(cabHigh); cabHigh.connect(ampOut);
-  ampOut.connect(chorusIn); chorusOut.connect(phaserIn); phaserOut.connect(tremoloIn);
-  tremoloOut.connect(delayIn); delayOut.connect(sgIn); sgOut.connect(postFxChain.input); postFxChain.output.connect(phaseNode); phaseNode.connect(widthIn); widthOut.connect(fader);
+  const pedalStages = {
+    amp: { in: ampPre, out: ampOut },
+    chorus: { in: chorusIn, out: chorusOut },
+    phaser: { in: phaserIn, out: phaserOut },
+    tremolo: { in: tremoloIn, out: tremoloOut },
+    delay: { in: delayIn, out: delayOut }
+  };
+  const defaultStageKeys = ['amp', 'chorus', 'phaser', 'tremolo', 'delay'];
+  let activeStageOrder = '';
+  const wirePedalStages = (orderList) => {
+    const custom = Array.isArray(orderList) ? orderList.filter((k) => pedalStages[k]) : [];
+    const seq = [...new Set([...custom, ...defaultStageKeys])];
+    const sig = seq.join(',');
+    if (sig === activeStageOrder) return;
+    if (activeStageOrder) {
+      try { compMix.disconnect(); } catch {}
+      for (const k of defaultStageKeys) { try { pedalStages[k].out.disconnect(); } catch {} }
+    }
+    let head = compMix;
+    for (const k of seq) {
+      head.connect(pedalStages[k].in);
+      head = pedalStages[k].out;
+    }
+    head.connect(sgIn);
+    activeStageOrder = sig;
+  };
+  try { compMix.disconnect(); } catch {}
+  wirePedalStages(pedals.order);
+  sgOut.connect(postFxChain.input); postFxChain.output.connect(phaseNode); phaseNode.connect(widthIn); widthOut.connect(fader);
   fader.connect(panner);
   panner.connect(analyser);
   analyser.connect(master);
@@ -404,6 +438,13 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
     analyserL,
     analyserR,
     mix,
+    reduction: {
+      get value() {
+        return compressor.mode === 'worklet'
+          ? -Math.abs(reduction.value)
+          : (Number.isFinite(comp.reduction) ? comp.reduction : 0);
+      }
+    },
     eqNodes, comp, fader, panner, send, shaper, ampBass, ampMid, ampTreble, cabLow, cabHigh, ampOut, phaseNode,
     compressorMode: compressor.mode,
     /** 鼓件输入：鼓组轨道按部件取总线，其它轨道回落到轨道输入。 */
@@ -423,7 +464,11 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
         // 自定义类型名 → Web Audio 的 BiquadFilterNode 类型
         node.type = { bell: 'peaking', lowcut: 'highpass', highcut: 'lowpass', notch: 'notch', lowshelf: 'lowshelf', highshelf: 'highshelf' }[band.type] || 'peaking';
         node.frequency.value = Math.max(20, Math.min(20000, band.freq));
-        node.Q.value = band.type === 'bell' || band.type === 'notch' ? Math.max(0.1, Math.min(18, band.q)) : 0.7;
+        const linearQ = Math.max(0.1, Math.min(18, Number.isFinite(band.q) ? band.q : 0.7071));
+        // Web Audio 规范中 highpass/lowpass 的 Q 单位为 dB（20*log10(Q)），peaking/notch 为线性 Q
+        node.Q.value = (band.type === 'lowcut' || band.type === 'highcut')
+          ? 20 * Math.log10(linearQ)
+          : (band.type === 'bell' || band.type === 'notch' ? linearQ : 0.7071);
         node.gain.value = ['lowcut', 'highcut', 'notch'].includes(band.type) ? 0 : Math.max(-24, Math.min(24, band.gain));
       }
       compressor.setMix(next);
@@ -432,6 +477,7 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
       wet.gain.value = wetAmount;
       dry.gain.value = 1 - wetAmount;
       const nextPedals = normalizePedals(nextTrack.pedals);
+      wirePedalStages(nextPedals.order);
       compressor.setGate?.(effectiveGateForTrack(nextPedals.gate, nextTrack.postFx));
       applyAmp(nextPedals.amp);
       applyDrums(nextTrack.drums);
@@ -450,6 +496,10 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
       return audible;
     },
     dispose() {
+      if (comp.port) {
+        try { comp.port.postMessage({ dispose: true }); } catch {}
+        try { comp.port.onmessage = null; } catch {}
+      }
       for (const osc of [chorusLfo, phaserLfo, tremoloLfo]) { try { osc.stop(); } catch {} }
       try { postFxChain.dispose(); } catch {}
       for (const bus of drumBuses.values()) { for (const node of [bus.gain, bus.pan, bus.low, bus.mid, bus.high]) { try { node.disconnect(); } catch {} } }
@@ -469,7 +519,7 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
 export function buildMixGraph(ctx, project, { includeMuted = false, limiter: withLimiter = true } = {}) {
   const masterGain = ctx.createGain();
   const masterLevel = Number.isFinite(project.masterGain) ? project.masterGain : DEFAULT_MASTER_GAIN;
-  masterGain.gain.value = Math.max(0.0001, Math.min(1.5, masterLevel));
+  masterGain.gain.value = Math.max(0.0001, Math.min(2.0, masterLevel));
 
   // 母带级音质润色：30Hz 次低频净化 + 10kHz 柔和空气感高架（保持透明不染色）
   const masterHpf = ctx.createBiquadFilter();

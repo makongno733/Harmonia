@@ -122,8 +122,23 @@ export function spawnSynthVoice(ctx, design, event, when, duration, destination,
       const osc = make(ctx.createOscillator()); osc.type = spec.wave;
       osc.frequency.value = spec.type === 'lfo' ? spec.rate : 440 * 2 ** ((event.pitch - 69 + spec.transpose) / 12);
       if (spec.type === 'oscillator') {
-        osc.detune.value = spec.detune;
-        for (const point of expression.bend || []) osc.detune.linearRampToValueAtTime(spec.detune + point.value * 200, when + point.seconds);
+        const baseDetune = spec.detune + (Number(event.pitchBend) || 0) * 200;
+        osc.detune.value = baseDetune;
+        const bendList = Array.isArray(expression.bend)
+          ? expression.bend
+          : (Array.isArray(expression.bend?.points) ? expression.bend.points : []);
+        const bendRange = Number.isFinite(expression.bend?.range) ? expression.bend.range : 2;
+        if (bendList.length) {
+          const first = bendList[0];
+          const firstSec = Math.max(0, first.seconds ?? first.offset ?? 0);
+          osc.detune.setValueAtTime(firstSec <= 0.001 ? spec.detune + first.value * bendRange * 100 : baseDetune, when);
+          for (const point of bendList) {
+            const sec = Math.max(0, point.seconds ?? point.offset ?? 0);
+            const targetDetune = spec.detune + point.value * bendRange * 100;
+            if (sec <= 0.001) osc.detune.setValueAtTime(targetDetune, when);
+            else osc.detune.linearRampToValueAtTime(targetDetune, when + sec);
+          }
+        }
       }
       const gain = make(ctx.createGain()); gain.gain.value = spec.type === 'lfo' ? spec.depth : spec.level; osc.connect(gain);
       sources.push(osc); node = gain; nodes.set(spec.id, { node, osc, spec }); continue;
@@ -144,7 +159,18 @@ export function spawnSynthVoice(ctx, design, event, when, duration, destination,
   output.gain.setValueAtTime(0, when); output.gain.linearRampToValueAtTime(level, when + .003);
   output.gain.setValueAtTime(level, when + duration); output.gain.linearRampToValueAtTime(0, end);
   const controller = make(ctx.createGain()); controller.gain.value = 1;
-  for (const point of expression.expression || []) controller.gain.linearRampToValueAtTime(point.value, when + point.seconds);
+  const exprPoints = Array.isArray(expression.expression) ? expression.expression : [];
+  if (exprPoints.length) {
+    const first = exprPoints[0];
+    const firstSec = Math.max(0, first.seconds ?? 0);
+    controller.gain.setValueAtTime(firstSec <= 0.001 ? Math.max(0.0001, first.value ?? 1) : 1, when);
+    for (const point of exprPoints) {
+      const sec = Math.max(0, point.seconds ?? 0);
+      const val = Math.max(0.0001, point.value ?? 1);
+      if (sec <= 0.001) controller.gain.setValueAtTime(val, when);
+      else controller.gain.linearRampToValueAtTime(val, when + sec);
+    }
+  }
   output.connect(controller); controller.connect(destination);
   for (const cable of design.cables) {
     const a = nodes.get(cable.from), b = nodes.get(cable.to), gain = make(ctx.createGain()); gain.gain.value = cable.gain; a.node.connect(gain);

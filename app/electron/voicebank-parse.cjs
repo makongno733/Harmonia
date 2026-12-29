@@ -18,7 +18,7 @@ function parseOto(text) {
     const file = line.slice(0, equals).trim();
     const fields = line.slice(equals + 1).split(',');
     if (fields.length < 5) continue;
-    const alias = fields[0].trim();
+    const alias = fields[0].trim() || file.replace(/^.*[\\/]/, '').replace(/\.wav$/i, '').trim();
     if (!file || !alias) continue;
     const cutoffRaw = String(fields[3] ?? '0').trim();
     const isPercent = cutoffRaw.endsWith('%');

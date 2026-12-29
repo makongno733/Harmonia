@@ -16,8 +16,16 @@ export const SCALES = Object.freeze({
   chromatic: { name: '半音阶', short: 'chr', en: 'Chromatic', intervals: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
 });
 
-// 旧值 → 新值（保存时保留原值也可读，这里只用于显示与换算）
-export const LEGACY_SCALE = Object.freeze({ major: 'ionian', minor: 'aeolian' });
+// 旧值与短横线别名 → 规范 ID（保存时保留原值也可读，这里统一用于显示、换算与兼容 Agent）
+export const LEGACY_SCALE = Object.freeze({
+  major: 'ionian',
+  minor: 'aeolian',
+  'harmonic-minor': 'harmonicMinor',
+  'melodic-minor': 'melodicMinor',
+  pentatonic: 'pentatonicMajor',
+  'major-pentatonic': 'pentatonicMajor',
+  'minor-pentatonic': 'pentatonicMinor'
+});
 
 export function scaleId(value) {
   return LEGACY_SCALE[value] || (SCALES[value] ? value : 'ionian');

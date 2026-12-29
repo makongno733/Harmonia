@@ -186,7 +186,7 @@ export function renderPhrase({ notes, entries, getSample, sampleRate, bankPitch 
 
       const segLen = writeEnd - writeStart;
       const segment = new Float32Array(segLen);
-      const voiced = { ...voice, start: note.start, end: note.start + note.duration, open: note.open, breath: note.breath };
+      const voiced = { ...voice, start: note.start, end: note.start + note.duration, pitchVoice: voice, open: note.open, breath: note.breath };
       // 原始声库模式下允许用户通过 bankPitch 手动微调移调（默认值 57 时走全自动 YIN 0 误差变调）
       const pitchTrim = settings.preset === 'clear-lead' ? 0 : (DEFAULT_BANK_PITCH - (Number.isFinite(bankPitch) ? bankPitch : DEFAULT_BANK_PITCH));
       const okPsola = renderClearLead({
@@ -306,5 +306,5 @@ export function clipNotesToSeconds({ notes, patternLength, clipStart, clipLength
       });
     }
   }
-  return output;
+  return output.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 }

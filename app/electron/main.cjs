@@ -28,6 +28,7 @@ const diffsinger=require('./diffsinger.cjs');
 const {decodeOtoBytes,parseOto}=require('./voicebank-parse.cjs');
 const {listVoicebanks}=require('./voicebank-library.cjs');
 const {createPluginHost}=require('./plugin-host.cjs');
+const {sanitizeChatMessages}=require('./chat-sanitize.cjs');
 registerFontScheme();
 let window,projectPath=null,dirty=false,allowClose=false,closingDialog=false,quitting=false;
 let audioLibrary=null;
@@ -58,7 +59,17 @@ const userFile=name=>path.join(app.getPath('userData'),name);
 // Windows 文件名不能包含 \ / : * ? " < > | 以及控制字符；末尾的点和空格也会被资源管理器吞掉。
 const safeFileStem=(name,fallback='作品',max=120)=>String(name||fallback).replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/[. ]+$/,'').trim().slice(0,max)||fallback;
 const send=command=>window?.webContents.send('command',command);
-async function atomicWrite(file,data){await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file+'.tmp',data);await fs.rename(file+'.tmp',file);}
+async function atomicWrite(file,data,options){
+  await fs.mkdir(path.dirname(file),{recursive:true});
+  const tmp=`${file}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+  try{
+    await fs.writeFile(tmp,data,options);
+    await fs.rename(tmp,file);
+  }catch(err){
+    await fs.unlink(tmp).catch(()=>{});
+    throw err;
+  }
+}
 async function readSettings(){try{return JSON.parse(await fs.readFile(userFile('ai-settings.json'),'utf8'));}catch{return {endpoint:'http://127.0.0.1:1234/v1',model:'',encryptedKey:null};}}
 function endpointURL(input){const raw=String(input||'').trim();if(!raw)throw new Error('请填写 API Base URL（例如 http://127.0.0.1:11434/v1）。');const u=new URL(raw);if(u.username||u.password||u.search||u.hash)throw new Error('服务地址中不要包含密码、查询参数或片段。');if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw new Error('远程服务请使用 HTTPS；本地模型可以使用 HTTP。');let out=u.toString().replace(/\/$/,'');if((u.pathname==='/'||u.pathname==='')&&['localhost','127.0.0.1','[::1]'].includes(u.hostname))out+='/v1';return out;}
 // Each export owns its renderer and temporary files. Late messages cannot reach a later job.
@@ -68,9 +79,17 @@ function finishExportJob(job, error, result) {
   clearTimeout(job.watchdog);
   if (exportJob === job) exportJob = null;
   for (const [channel, listener] of job.listeners) ipcMain.removeListener(channel, listener);
-  job.stream.destroy();
+  const cleanupFiles = () => {
+    for (const file of job.temporaryFiles) fs.unlink(file).catch(() => {});
+  };
+  if (job.stream && !job.stream.closed) {
+    job.stream.once('close', cleanupFiles);
+    job.stream.destroy();
+    setTimeout(cleanupFiles, 150);
+  } else {
+    cleanupFiles();
+  }
   if (job.worker && !job.worker.isDestroyed()) job.worker.destroy();
-  for (const file of job.temporaryFiles) fs.unlink(file).catch(() => {});
   if (error) job.reject(error);
   else job.resolve(result);
 }
@@ -171,7 +190,7 @@ function transcodeM4a(source,target,options,done){
   }
   const ffmpeg=findFfmpeg();
   if(!ffmpeg)return done(new Error('这个平台没有系统 AAC 编码器：请安装 FFmpeg 并加入 PATH，或设置环境变量 KITHARA_FFMPEG 指向 ffmpeg 可执行文件；也可以改用 WAV 或 FLAC 导出。'));
-  require('node:child_process').execFile(ffmpeg,['-hide_banner','-loglevel','error','-y','-i',source,'-vn','-c:a','aac','-b:a',kbps+'k',target],{timeout:600000,windowsHide:true},(error,stdout,stderr)=>{
+  return require('node:child_process').execFile(ffmpeg,['-hide_banner','-loglevel','error','-y','-i',source,'-vn','-c:a','aac','-b:a',kbps+'k',target],{timeout:600000,windowsHide:true},(error,stdout,stderr)=>{
     if(error)return done(new Error('M4A 转码失败：'+String(stderr||error.message||error).trim().slice(0,300)));
     finish();
   });
@@ -285,11 +304,15 @@ function setupIPC(){
     return {path:projectPath};
   });
   handle('diffsinger:probe',async()=>diffsinger.probe(app.getPath('userData')));
-  handle('diffsinger:render',async(payload)=>{
-    if(!payload||!Array.isArray(payload.spec?.notes)||!payload.spec.notes.length)throw new Error('没有可渲染的音符。');
-    if(payload.spec.notes.length>400)throw new Error('一次最多渲染 400 个音符，请分段。');
-    const result=await diffsinger.render({userData:app.getPath('userData'),spec:{...payload.spec,notes:payload.spec.notes.slice(0,400)}});
-    return { bytes:result.bytes, log:result.log, cached:Boolean(result.cached) };
+  ipcMain.handle('diffsinger:render',async(event,payload)=>{
+    const allowed=event.sender===window?.webContents||(exportJob?.worker&&!exportJob.worker.isDestroyed()&&event.sender===exportJob.worker.webContents);
+    if(!allowed)throw new Error('Unknown window');
+    try{
+      if(!payload||!Array.isArray(payload.spec?.notes)||!payload.spec.notes.length)throw new Error('没有可渲染的音符。');
+      if(payload.spec.notes.length>400)throw new Error('一次最多渲染 400 个音符，请分段。');
+      const result=await diffsinger.render({userData:app.getPath('userData'),spec:{...payload.spec,notes:payload.spec.notes.slice(0,400)}});
+      return { ok:true, bytes:result.bytes, log:result.log, cached:Boolean(result.cached) };
+    }catch(e){return {ok:false,error:e.message||String(e)};}
   });
   handle('diffsinger:choose-voicebank',async()=>{
     const picked=await dialog.showOpenDialog(window,{title:'选择 DiffSinger 声库文件夹',properties:['openDirectory']});
@@ -451,20 +474,19 @@ function setupIPC(){
     try{const raw=await fs.readFile(voicebankRootsFile(),'utf8');const list=JSON.parse(raw);return Array.isArray(list)?list.filter(item=>typeof item==='string'):[];}catch{return [];}
   };
   const builtinVoicebankRoots=()=>{
-    const home=app.getPath('home');
     const roots=[
       path.join(app.getPath('userData'),'voicebanks'),
       path.join(__dirname,'..','voicebanks'),
       path.join(process.resourcesPath||'','voicebanks'),
       path.join(app.getPath('music'),'Kithara 声库'),
-      path.join(home,'Documents','ChatGPT','music','installers','TETO-tandoku-100619'),
-      path.join(home,'Documents','ChatGPT','music','installers','Chiaki'),
-      path.join(home,'Documents','ChatGPT','music','installers','opensource-voicebanks')
+      path.join(app.getPath('music'),'Harmonia 声库')
     ];
-    // 开发/本机仓库：开源声库、Chiaki 神经声库与重音テト都在 installers 下
-    roots.push(path.join(__dirname,'..','..','installers','opensource-voicebanks'));
-    roots.push(path.join(__dirname,'..','..','installers','Chiaki'));
-    roots.push(path.join(__dirname,'..','..','installers','TETO-tandoku-100619'));
+    // 开发模式仓库相对路径（绝不硬编码特定开发机用户目录）
+    if(!app.isPackaged){
+      roots.push(path.join(__dirname,'..','..','installers','opensource-voicebanks'));
+      roots.push(path.join(__dirname,'..','..','installers','Chiaki'));
+      roots.push(path.join(__dirname,'..','..','installers','TETO-tandoku-100619'));
+    }
     return [...new Set(roots)];
   };
   handle('voicebank:library',async()=>{
@@ -582,12 +604,24 @@ function setupIPC(){
     }
     return {endpoint:c.endpoint,model:c.model,hasKey};
   });
-  handle('ai:save-settings',async({endpoint,model,apiKey,clearKey})=>{const old=await readSettings();const c={endpoint:endpointURL(String(endpoint)),model:String(model||'').slice(0,160),encryptedKey:clearKey?null:old.encryptedKey};if(apiKey){if(!safeStorage.isEncryptionAvailable())throw new Error('系统密钥加密暂不可用，密钥没有保存。');c.encryptedKey=safeStorage.encryptString(String(apiKey)).toString('base64');}await atomicWrite(userFile('ai-settings.json'),JSON.stringify(c));return {hasKey:Boolean(c.encryptedKey)};});
+  const sameOrigin=(a,b)=>{try{return new URL(String(a||'')).origin===new URL(String(b||'')).origin;}catch{return false;}};
+  handle('ai:save-settings',async({endpoint,model,apiKey,clearKey})=>{
+    const old=await readSettings();
+    const nextEndpoint=endpointURL(String(endpoint));
+    const keepOldKey=!clearKey&&!apiKey&&sameOrigin(nextEndpoint,old.endpoint);
+    const c={endpoint:nextEndpoint,model:String(model||'').slice(0,160),encryptedKey:keepOldKey?old.encryptedKey:null};
+    if(apiKey){
+      if(!safeStorage.isEncryptionAvailable())throw new Error('系统密钥加密暂不可用，密钥没有保存。');
+      c.encryptedKey=safeStorage.encryptString(String(apiKey)).toString('base64');
+    }
+    await atomicWrite(userFile('ai-settings.json'),JSON.stringify(c));
+    return {hasKey:Boolean(c.encryptedKey)};
+  });
   handle('ai:test-connection',async({endpoint,model,apiKey}={})=>{
     const saved=await readSettings();
     const base=endpointURL(String(endpoint||saved.endpoint));
     const targetModel=String(model||saved.model||'').trim();
-    const key=apiKey?String(apiKey):(await decryptKeySafe(saved,base,{requireForRemote:false}));
+    const key=apiKey?String(apiKey):(sameOrigin(base,saved.endpoint)?(await decryptKeySafe(saved,base,{requireForRemote:false})):'');
     const headers={'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})};
     const t0=Date.now();
     // 1. 先探测 /models（本机模型可快速列出可用模型名）
@@ -673,9 +707,9 @@ function setupIPC(){
         }
       }
       if(process.platform==='win32'){
-        const psScript=`Add-Type -AssemblyName System.Speech; $rec = New-Object System.Speech.Recognition.SpeechRecognitionEngine; $rec.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar)); $rec.SetInputToWaveFile($args[0]); $res = $rec.Recognize(); if ($res) { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Write-Output $res.Text }`;
+        const psScript=`[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Add-Type -AssemblyName System.Speech; $rec = New-Object System.Speech.Recognition.SpeechRecognitionEngine; $rec.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar)); $rec.SetInputToWaveFile($env:HARMONIA_WAV); $res = $rec.Recognize(); if ($res) { Write-Output $res.Text }`;
         const text=await new Promise((resolve,reject)=>{
-          execFile('powershell.exe',['-NoProfile','-NonInteractive','-Command',psScript,tmpWav],{timeout:30000},(err,stdout,stderr)=>{
+          execFile('powershell.exe',['-NoProfile','-NonInteractive','-Command',psScript],{timeout:30000,env:{...process.env,HARMONIA_WAV:tmpWav}},(err,stdout,stderr)=>{
             if(err)return reject(new Error('Windows 语音识别暂不可用，请确认系统已启用语音识别或直接键入文字指令。'+(stderr?' · '+String(stderr).trim().slice(0,120):'')));
             resolve(String(stdout||'').trim());
           });
@@ -687,97 +721,6 @@ function setupIPC(){
       fs.unlink(tmpWav).catch(()=>{});
     }
   });
-  const sanitizeChatMessages=(rawMessages,{stripTools=false,mergeSystemToUser=false,maxMessages=24}={})=>{
-    const list=Array.isArray(rawMessages)?rawMessages:[];
-    const sysParts=[];
-    const body=[];
-    for(const m of list){
-      if(!m||typeof m!=='object')continue;
-      const role=String(m.role||'');
-      if(role==='system'){
-        const txt=String(m.content??'').trim();
-        if(txt)sysParts.push(txt);
-        continue;
-      }
-      if(role==='tool'){
-        if(stripTools){
-          const txt=String(m.content??'').trim();
-          if(txt)body.push({role:'user',content:`[工具执行结果] ${txt.slice(0,500)}`});
-        }else{
-          body.push({role:'tool',tool_call_id:String(m.tool_call_id||'call_0'),content:String(m.content??'')});
-        }
-        continue;
-      }
-      if(role==='assistant'){
-        const hasCalls=!stripTools&&Array.isArray(m.tool_calls)&&m.tool_calls.length>0;
-        if(hasCalls){
-          body.push({
-            role:'assistant',
-            content:m.content==null?'':String(m.content),
-            tool_calls:m.tool_calls.map((c,idx)=>({
-              id:String(c.id||`call_${idx}`),
-              type:'function',
-              function:{name:String(c.function?.name||''),arguments:typeof c.function?.arguments==='string'?c.function.arguments:JSON.stringify(c.function?.arguments||{})}
-            }))
-          });
-        }else{
-          let txt=String(m.content??'').trim();
-          if(stripTools&&Array.isArray(m.tool_calls)&&m.tool_calls.length){
-            const callsText=m.tool_calls.map(c=>`${c.function?.name||'tool'}(${c.function?.arguments||'{}'})`).join('; ');
-            txt=txt?`${txt}\n[已调用工具: ${callsText}]`:`[已调用工具: ${callsText}]`;
-          }
-          if(txt)body.push({role:'assistant',content:txt});
-        }
-        continue;
-      }
-      if(role==='user'){
-        const txt=String(m.content??'').trim();
-        if(txt)body.push({role:'user',content:txt});
-      }
-    }
-
-    // 保留完整的最新轮次：从 user 边界裁剪，绝不在 tool_calls 与 tool 中间切断
-    let trimmed=body;
-    if(trimmed.length>maxMessages){
-      let cut=trimmed.length-maxMessages;
-      while(cut<trimmed.length&&trimmed[cut].role!=='user')cut+=1;
-      if(cut<trimmed.length)trimmed=trimmed.slice(cut);
-      else trimmed=trimmed.slice(-maxMessages);
-    }
-
-    // 清理开头残留的 assistant / 孤立 tool，并合并连续同角色文本消息（严格兼容 Jinja 聊天模板）
-    const normalized=[];
-    for(const m of trimmed){
-      if(!normalized.length&&m.role!=='user')continue;
-      if(m.role==='tool'){
-        const prev=normalized[normalized.length-1];
-        if(!prev||(prev.role!=='tool'&&!(prev.role==='assistant'&&Array.isArray(prev.tool_calls)&&prev.tool_calls.length))){
-          continue;
-        }
-        normalized.push(m);
-        continue;
-      }
-      const prev=normalized[normalized.length-1];
-      if(prev&&prev.role===m.role&&!prev.tool_calls&&!m.tool_calls){
-        prev.content=`${prev.content}\n${m.content}`.trim();
-      }else{
-        normalized.push(m);
-      }
-    }
-
-    const sysText=sysParts.join('\n\n').trim();
-    if(mergeSystemToUser){
-      if(sysText){
-        if(normalized.length&&normalized[0].role==='user'){
-          normalized[0]={role:'user',content:`${sysText}\n\n---\n${normalized[0].content}`};
-        }else{
-          normalized.unshift({role:'user',content:sysText});
-        }
-      }
-      return normalized;
-    }
-    return sysText?[{role:'system',content:sysText},...normalized]:normalized;
-  };
   const readChatResponse=async(response,modelFallback)=>{
     const ctype=String(response.headers.get('content-type')||'').toLowerCase();
     if(!ctype.includes('text/event-stream')||!response.body){
@@ -796,6 +739,8 @@ function setupIPC(){
     let modelName=modelFallback;
     let usage=null;
     const toolMap=new Map();
+    const toolIdToIdx=new Map();
+    let nextToolIdx=0;
     let lastEmit=0;
     const emitDelta=(extra={})=>{
       const now=Date.now();
@@ -814,46 +759,63 @@ function setupIPC(){
         });
       }
     };
+    const processSseLine=(rawLine)=>{
+      const line=rawLine.trim();
+      if(!line||!line.startsWith('data:'))return;
+      const payload=line.slice(5).trim();
+      if(payload==='[DONE]')return;
+      let evt;
+      try{evt=JSON.parse(payload);}catch{return;}
+      if(evt.model)modelName=evt.model;
+      if(evt.usage)usage=evt.usage;
+      const delta=evt.choices?.[0]?.delta;
+      if(!delta)return;
+      if(typeof delta.reasoning_content==='string'&&delta.reasoning_content){
+        reasoning+=delta.reasoning_content;
+        emitDelta({phase:'reasoning'});
+      }else if(typeof delta.reasoning==='string'&&delta.reasoning){
+        reasoning+=delta.reasoning;
+        emitDelta({phase:'reasoning'});
+      }
+      if(typeof delta.content==='string'&&delta.content){
+        content+=delta.content;
+        emitDelta({phase:'content'});
+      }
+      if(Array.isArray(delta.tool_calls)){
+        for(const tc of delta.tool_calls){
+          let idx;
+          if(Number.isInteger(tc.index)){
+            idx=tc.index;
+            if(idx>=nextToolIdx)nextToolIdx=idx+1;
+          }else if(tc.id&&toolIdToIdx.has(tc.id)){
+            idx=toolIdToIdx.get(tc.id);
+          }else if(tc.id){
+            idx=nextToolIdx++;
+            toolIdToIdx.set(tc.id,idx);
+          }else{
+            idx=Math.max(0,nextToolIdx-1);
+          }
+          if(!toolMap.has(idx))toolMap.set(idx,{id:tc.id||`call_${idx}`,type:'function',function:{name:'',arguments:''}});
+          const entry=toolMap.get(idx);
+          if(tc.id){entry.id=tc.id;toolIdToIdx.set(tc.id,idx);}
+          if(tc.function?.name)entry.function.name+=tc.function.name;
+          if(tc.function?.arguments)entry.function.arguments+=tc.function.arguments;
+          emitDelta({phase:'tool',toolName:entry.function.name});
+        }
+      }
+    };
     while(true){
       const {done,value}=await reader.read();
       if(done)break;
       buffer+=decoder.decode(value,{stream:true});
       const lines=buffer.split(/\r?\n/);
       buffer=lines.pop()||'';
-      for(const rawLine of lines){
-        const line=rawLine.trim();
-        if(!line||!line.startsWith('data:'))continue;
-        const payload=line.slice(5).trim();
-        if(payload==='[DONE]')continue;
-        let evt;
-        try{evt=JSON.parse(payload);}catch{continue;}
-        if(evt.model)modelName=evt.model;
-        if(evt.usage)usage=evt.usage;
-        const delta=evt.choices?.[0]?.delta;
-        if(!delta)continue;
-        if(typeof delta.reasoning_content==='string'&&delta.reasoning_content){
-          reasoning+=delta.reasoning_content;
-          emitDelta({phase:'reasoning'});
-        }else if(typeof delta.reasoning==='string'&&delta.reasoning){
-          reasoning+=delta.reasoning;
-          emitDelta({phase:'reasoning'});
-        }
-        if(typeof delta.content==='string'&&delta.content){
-          content+=delta.content;
-          emitDelta({phase:'content'});
-        }
-        if(Array.isArray(delta.tool_calls)){
-          for(const tc of delta.tool_calls){
-            const idx=tc.index??0;
-            if(!toolMap.has(idx))toolMap.set(idx,{id:tc.id||`call_${idx}`,type:'function',function:{name:'',arguments:''}});
-            const entry=toolMap.get(idx);
-            if(tc.id)entry.id=tc.id;
-            if(tc.function?.name)entry.function.name+=tc.function.name;
-            if(tc.function?.arguments)entry.function.arguments+=tc.function.arguments;
-            emitDelta({phase:'tool',toolName:entry.function.name});
-          }
-        }
-      }
+      for(const rawLine of lines)processSseLine(rawLine);
+    }
+    // 冲洗解码器与末尾未带换行符的尾缓冲，防止最后一条 SSE 事件丢失
+    buffer+=decoder.decode();
+    if(buffer.trim()){
+      for(const rawLine of buffer.split(/\r?\n/))processSseLine(rawLine);
     }
     emitDelta({phase:'done',force:true});
     const toolCalls=[...toolMap.entries()].sort((a,b)=>a[0]-b[0]).map(([,v])=>v).filter(v=>v.function.name);
@@ -896,10 +858,10 @@ function setupIPC(){
           const noOpts={...basePayload};delete noOpts.stream_options;
           response=await postChat({...noOpts,tools,tool_choice:'auto'});
         }
-        // 2) 部分本机/代理模型不支持 tool_choice 或流式 tools：降级非流式或去 tool_choice 重试
+        // 2) 部分本机/代理模型不支持 tool_choice 或流式 tools：降级非流式或去 tool_choice 重试（推理模型不传 temperature）
         if(!response.ok&&(response.status===400||response.status===422)){
           lastErrText=(await response.text().catch(()=>'')).slice(0,220);
-          response=await postChat({model:settings.model,messages:cleanWithTools,temperature:0.45,max_tokens:maxTokens,tools});
+          response=await postChat({model:settings.model,messages:cleanWithTools,...(isReasoner?{}:{temperature:0.45}),max_tokens:maxTokens,tools});
         }
         // 3) 若模型完全不支持 native tools，展平历史并启用文本 JSON 工具协议流式重试
         if(!response.ok&&(response.status===400||response.status===422||response.status===500)){
@@ -938,11 +900,18 @@ function setupIPC(){
       if(activeAiAbort===controller)activeAiAbort=null;
     }
   });
+  const resolveMcpServerScript=()=>{
+    const fsSync=require('node:fs');
+    const externalBundle=process.resourcesPath?path.join(process.resourcesPath,'harmonia-mcp-server.cjs'):'';
+    if(externalBundle&&fsSync.existsSync(externalBundle))return externalBundle;
+    if(app.isPackaged&&externalBundle)return externalBundle;
+    return path.join(__dirname,'mcp-server.cjs');
+  };
   handle('mcp:status',async()=>({
     running:Boolean(mcpServer&&mcpPort),
     port:mcpPort,
     bridgeFile:mcpBridgePath,
-    serverScript:path.join(__dirname,'mcp-server.cjs')
+    serverScript:resolveMcpServerScript()
   }));
   ipcMain.on('mcp:reply',(_event,{reqId,result})=>{
     const entry=mcpPending.get(reqId);
@@ -1025,10 +994,19 @@ async function startLiveMcpBridge(){
       return json(200,{ok:true,version:app.getVersion(),pid:process.pid,connected:Boolean(window&&!window.isDestroyed())});
     }
     if(req.method==='POST'&&req.url==='/exec'){
-      let raw='';
-      req.on('data',chunk=>{raw+=chunk;if(raw.length>2_000_000)req.destroy();});
+      const chunks=[];
+      let totalLen=0;
+      let aborted=false;
+      req.on('data',chunk=>{
+        const buf=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);
+        totalLen+=buf.length;
+        if(totalLen>2_000_000){aborted=true;req.destroy();return;}
+        chunks.push(buf);
+      });
       req.on('end',async()=>{
+        if(aborted)return;
         try{
+          const raw=Buffer.concat(chunks).toString('utf8');
           const body=JSON.parse(raw||'{}');
           const result=await execInRenderer(String(body.tool||''),body.args||{});
           json(200,result);
@@ -1044,7 +1022,7 @@ async function startLiveMcpBridge(){
     mcpServer.listen(0,'127.0.0.1',async()=>{
       const addr=mcpServer.address();
       mcpPort=typeof addr==='object'&&addr?addr.port:0;
-      try{await atomicWrite(mcpBridgePath,JSON.stringify({port:mcpPort,token:mcpToken,pid:process.pid,version:app.getVersion()}));}catch{}
+      try{await atomicWrite(mcpBridgePath,JSON.stringify({port:mcpPort,token:mcpToken,pid:process.pid,version:app.getVersion()}),{mode:0o600});}catch{}
       resolve();
     });
     mcpServer.on('error',()=>resolve());
@@ -1056,7 +1034,12 @@ function stopLiveMcpBridge(){
 }
 app.whenReady().then(async()=>{
   if(!ownsInstance)return;
-  session.defaultSession.setPermissionRequestHandler((contents,permission,callback,details)=>callback(contents===window?.webContents&&permission==='media'&&(details.mediaTypes||[]).every(x=>x==='audio')));
+  session.defaultSession.setPermissionRequestHandler((contents,permission,callback,details)=>{
+    if(contents!==window?.webContents)return callback(false);
+    if(permission==='media')return callback((details.mediaTypes||[]).every(x=>x==='audio'));
+    if(permission==='midi')return callback(true);
+    return callback(false);
+  });
   audioLibrary=createAudioLibrary(app.getPath('userData'));
   sampleLibrary=createSampleLibrary(app.getPath('userData'));
   fontLibrary=createFontLibrary(app.getPath('userData'));
@@ -1065,7 +1048,8 @@ app.whenReady().then(async()=>{
   pluginHost=createPluginHost(app.getPath('userData'));
   setSampleResolver(async (key)=>{
     try{return await sampleLibrary.readFile(key);}catch{}
-    return sfzLibrary.readSample(key);
+    try{return await sfzLibrary.readSample(key);}catch{}
+    return audioLibrary.readById(key);
   });
   setAudioResolver(async (assetId)=>{const buffer=await audioLibrary.readById(assetId);return buffer;});
   setupIPC();installFontProtocol();
@@ -1092,4 +1076,5 @@ app.whenReady().then(async()=>{
   app.on('activate',()=>{if(!window)createWindow();});
 });
 app.on('window-all-closed',()=>{if(process.env.KITHARA_QA_REAL!=='1')app.quit();});
-app.on('before-quit',()=>{quitting=true;stopLiveMcpBridge();try{diffsinger.stopDaemon?.();}catch{}});
+app.on('before-quit',()=>{quitting=true;});
+app.on('will-quit',()=>{stopLiveMcpBridge();try{diffsinger.stopDaemon?.();}catch{}try{pluginHost?.dispose?.();}catch{}});

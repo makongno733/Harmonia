@@ -46,6 +46,8 @@ export function pedalEqBands(eq3) {
   return bands;
 }
 
+const PEDAL_ORDER_KEYS = new Set(['gate', 'comp', 'amp', 'chorus', 'phaser', 'tremolo', 'delay', 'eq', 'reverb', 'goodizer']);
+
 export function normalizePedals(pedals) {
   const source = pedals && typeof pedals === 'object' ? pedals : {};
   const adsr = source.adsr || {};
@@ -58,7 +60,11 @@ export function normalizePedals(pedals) {
   const tremolo = source.tremolo || {};
   const delay = source.delay || {};
   const goodizer = source.goodizer || {};
+  const order = Array.isArray(source.order)
+    ? [...new Set(source.order.filter((k) => PEDAL_ORDER_KEYS.has(k)))]
+    : null;
   return {
+    ...(order && order.length ? { order } : {}),
     adsr: {
       on: adsr.on !== false,
       attack: clamp(adsr.attack ?? DEFAULT_PEDALS.adsr.attack, 0.001, 2),

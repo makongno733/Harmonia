@@ -4,6 +4,7 @@
 // 严格禁止任意系统命令执行；所有工程变更均纳入 Harmonia 现有 undo/redo 历史系统。
 
 import { uid, createTrack, createVocalTrack, eventsForProject, normalizeProject, sortAutomation } from './model.mjs';
+import { SCALES, scaleId, isScaleId } from './scales.mjs';
 import { INSTRUMENTS, getInstrument, voiceFor } from './instruments.mjs';
 import { normalizePedals, applyPedalsToTrack, applyPreset } from './pedals.mjs';
 import { presetBands, makeBand, normalizeBands, responseAt } from './eq.mjs';
@@ -27,12 +28,19 @@ import {
 } from './music-theory.mjs';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(Number(v)) ? Number(v) : lo));
+const canonicalScale = (raw, fallback = 'major') => {
+  const s = String(raw || '').trim();
+  if (!s) return fallback;
+  if (s === 'major' || s === 'minor' || SCALES[s]) return s;
+  if (isScaleId(s)) return scaleId(s);
+  return fallback;
+};
 
 export const MAX_AGENT_STEPS = 14;
 export const MAX_CONTINUOUS_STEPS = 22;
 export const MAX_FULL_ACCESS_STEPS = 30;
 
-export const DESTRUCTIVE_TOOLS = new Set(['delete_track', 'reset_project']);
+export const DESTRUCTIVE_TOOLS = new Set(['delete_track', 'reset_project', 'compose_full_song']);
 
 /** DeepSeek / OpenAI / Claude / 本机模型参考单价（美元 / 百万 Token），用于调用成本透明化 */
 export function estimateApiCost(usage, model = '') {
@@ -152,7 +160,7 @@ export const AGENT_TOOLS = [
           bpm: { type: 'number' },
           bars: { type: 'integer' },
           root: { type: 'integer' },
-          scale: { type: 'string', enum: ['major', 'minor', 'harmonic-minor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'pentatonic', 'minor-pentatonic'] }
+          scale: { type: 'string', enum: ['major', 'minor', 'ionian', 'aeolian', 'harmonicMinor', 'melodicMinor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian', 'pentatonicMajor', 'pentatonicMinor'] }
         }
       }
     }
@@ -200,7 +208,7 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'create_track',
-      description: '新建MIDI乐器音轨（支持全部61+乐器含zun-trumpet/guzheng/erhu等）',
+      description: '新建MIDI乐器音轨（支持全部61+乐器含zun-trumpet/koto/shamisen/shakuhachi等）',
       parameters: {
         type: 'object',
         properties: {
@@ -439,7 +447,7 @@ export const AGENT_TOOLS = [
           style: { type: 'string', enum: ['jpop-ballad', 'royal-road', 'lofi', 'pop', 'cinematic', 'rock', 'canon', 'touhou', 'vocaloid', 'citypop', 'edm', 'trap', 'epic-sawano', 'ghibli', 'jazz'] },
           bpm: { type: 'integer' },
           root: { type: 'integer' },
-          scale: { type: 'string', enum: ['major', 'minor', 'harmonic-minor', 'dorian', 'phrygian', 'lydian'] },
+          scale: { type: 'string', enum: ['major', 'minor', 'ionian', 'aeolian', 'harmonicMinor', 'melodicMinor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'pentatonicMajor', 'pentatonicMinor'] },
           durationSeconds: { type: 'integer' },
           instruments: { type: 'array', items: { type: 'string' } },
           motif: { type: 'string', description: '可选：自定义核心主旋律紧凑动机' }
@@ -531,7 +539,7 @@ export const AGENT_TOOLS = [
           eqMid: { type: 'number' },
           eqHigh: { type: 'number' },
           reverbSend: { type: 'number' },
-          reverbModel: { type: 'string', enum: ['room', 'hall', 'plate', 'chamber', 'spring', 'gated'] },
+          reverbModel: { type: 'string', enum: ['room', 'hall', 'plate', 'chamber', 'spring', 'gate'] },
           reverbSize: { type: 'string', enum: ['small', 'medium', 'large'] }
         }
       }
@@ -552,7 +560,7 @@ export const AGENT_TOOLS = [
             items: {
               type: 'object',
               properties: {
-                type: { type: 'string', enum: ['bell', 'lowshelf', 'highshelf', 'highpass', 'lowpass', 'notch'] },
+                type: { type: 'string', enum: ['bell', 'lowshelf', 'highshelf', 'lowcut', 'highcut', 'notch'] },
                 freq: { type: 'number' },
                 gain: { type: 'number' },
                 q: { type: 'number' }
@@ -588,7 +596,7 @@ export const AGENT_TOOLS = [
         type: 'object',
         properties: {
           gain: { type: 'number' },
-          reverbModel: { type: 'string', enum: ['room', 'hall', 'plate', 'chamber', 'spring', 'gated'] },
+          reverbModel: { type: 'string', enum: ['room', 'hall', 'plate', 'chamber', 'spring', 'gate'] },
           reverbSize: { type: 'string', enum: ['small', 'medium', 'large'] },
           goodizerOn: { type: 'boolean' },
           goodizerMode: { type: 'string', enum: ['A', 'B', 'C', 'D'] },
@@ -760,8 +768,37 @@ export function extractTextToolCalls(text = '') {
     try { tryObj(JSON.parse(m[1].trim())); } catch {}
   }
   if (out.length) return out;
-  for (const m of src.matchAll(/\{[^{}]*"tool"\s*:\s*"([a-z_]+)"[\s\S]*?\}/g)) {
-    try { tryObj(JSON.parse(m[0])); } catch {}
+  // 括号配对扫描器：正确提取包含多层嵌套 args/数组/转义字符串的裸 JSON 工具调用
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] !== '{') continue;
+    let depth = 0;
+    let inStr = false;
+    let escNext = false;
+    let end = -1;
+    for (let j = i; j < src.length; j++) {
+      const ch = src[j];
+      if (escNext) { escNext = false; continue; }
+      if (inStr) {
+        if (ch === '\\') escNext = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') { inStr = true; continue; }
+      if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) { end = j; break; }
+      }
+    }
+    if (end > i) {
+      const slice = src.slice(i, end + 1);
+      if (/"(?:tool|name|function)"\s*:/.test(slice)) {
+        try {
+          tryObj(JSON.parse(slice));
+          i = end;
+        } catch {}
+      }
+    }
   }
   return out;
 }
@@ -865,7 +902,7 @@ export function analyzeMixAudio(project, { startBar = 0, bars = 8, pcm = null } 
     const gain = clamp(t.gain ?? 0.72, 0, 2) * masterGain;
     const isDrum = t.instrument === 'drums' || (t.voice?.instrumentId || '').includes('kit');
     const isVocal = t.kind === 'vocal' || t.type === 'vocal' || t.instrument === 'vocal';
-    const eqBands = normalizeBands(t.mix?.eq || []);
+    const eqBands = t.mix?.bypassEq ? [] : normalizeBands(t.mix?.eq || []);
     const goodizer = t.pedals?.goodizer?.on ? clamp(t.pedals.goodizer.amount ?? 0.5, 0, 1) : 0;
     const notes = (t.patterns || []).flatMap((p) => p.notes || []).filter((n) => n.start >= sBeat - 0.01 && n.start < eBeat - 0.01);
     if (!notes.length) continue;
@@ -886,9 +923,10 @@ export function analyzeMixAudio(project, { startBar = 0, bars = 8, pcm = null } 
       const harmonics = isDrum ? [[1, 1.0], [2.4, 0.45]] : [[1, 1.0], [2, 0.55], [3, 0.30], [4, 0.18 + goodizer * 0.2], [6, 0.10 + goodizer * 0.18]];
       for (const [h, hw] of harmonics) {
         const hz = baseHz * h;
-        const eqDb = eqBands.length ? responseAt(eqBands, clamp(hz, 25, 18000), 44100) : 0;
-        const eqMult = Math.pow(10, clamp(eqDb, -18, 18) / 20);
-        const e = amp * amp * hw * eqMult * Math.min(2, n.duration || 0.5);
+        // responseAt 返回线性幅度增益（非 dB），能量按振幅平方缩放
+        const eqGain = eqBands.length ? clamp(responseAt(eqBands, clamp(hz, 25, 18000), 44100), 0.01, 8) : 1;
+        const eqPower = eqGain * eqGain;
+        const e = amp * amp * hw * eqPower * Math.min(2, n.duration || 0.5);
         const bKey = bandOfFreq(hz);
         bands[bKey] += e;
         totalPower += e;
@@ -1126,18 +1164,88 @@ export const AGENT_SYSTEM_PROMPT = `你是 HARMONIA · 和律 内置旗舰级音
 1. 你拥有「眼睛」(read_notes / inspect_selection) 与「耳朵」(analyze_mix_audio / audit_musical_quality) 以及 36 项全栈 DAW 工具，必须先感知再动手、用工具真实改工程，绝不只口头建议。
 2. 写原创旋律时，不要满足于机械随机模板：请先用 set_song_blueprint 定下风格与进行，再用 write_motif_notes 写一段有强烈记忆点的 2-4 小节核心 Motif 动机（如 "E5:0.5 G5:0.5 A5:1 B5:1.5 A5:0.5 G5:1"）并配合 developAcrossBars 展开，再叠加和弦、对位副旋律、贝斯、风格鼓组、自动化与歌声轨。
 3. 混音必须听觉驱动：调用 analyze_mix_audio 检查频段与削波，善用 configure_proq_eq（FabFilter Pro-Q）、configure_soundgoodizer（FL A/B/C/D）、configure_effects（BOSS单块）与 auto_mix_project。
-4. 全部 61+ 内置乐器均可用 search_instruments 精准查 ID（如 zun-trumpet 东方ZUN号、guzheng、erhu、grand-piano、distortion-guitar 等）。
+4. 全部 61+ 内置乐器均可用 search_instruments 精准查 ID（如 zun-trumpet 东方ZUN号、koto 和风古筝、shamisen 三味线、shakuhachi 尺八、grand-piano、distortion-guitar 等）。
 5. 若当前模型不支持原生工具调用，可输出 \`\`\`json\n{"tool":"工具名","args":{...}}\n\`\`\` 触发执行。
 6. 全部工具执行完毕后，用清晰简洁的中文总结你的编曲结构、动机思路、效果链与自检评分。`;
 
 function findTrack(project, trackId, fallbackId) {
-  if (trackId) {
-    const byId = project.tracks.find((t) => t.id === trackId);
+  const query = String(trackId ?? '').trim();
+  if (query) {
+    const byId = project.tracks.find((t) => t.id === query);
     if (byId) return byId;
-    const byName = project.tracks.find((t) => t.name === trackId || t.name.includes(trackId));
-    if (byName) return byName;
+    const byName = project.tracks.find((t) => t.name === query || t.name.includes(query));
+    return byName || null;
   }
   return project.tracks.find((t) => t.id === fallbackId) || project.tracks[0] || null;
+}
+
+function normalizeReverbModel(model) {
+  const raw = String(model || '').trim().toLowerCase();
+  if (raw === 'gated') return 'gate';
+  return raw || 'hall';
+}
+
+function normalizeEqBandType(type) {
+  const raw = String(type || 'bell').trim().toLowerCase();
+  if (raw === 'highpass' || raw === 'hp') return 'lowcut';
+  if (raw === 'lowpass' || raw === 'lp') return 'highcut';
+  return raw || 'bell';
+}
+
+function sanitizePatternNotes(pat) {
+  if (!pat || !Array.isArray(pat.notes)) return;
+  const maxLen = Math.max(0.25, Number(pat.length) || 4);
+  const maxStart = Math.max(0, maxLen - 0.0625);
+  pat.notes = pat.notes
+    .filter((n) => n && Number.isFinite(Number(n.start)))
+    .map((n) => {
+      const start = clamp(Number(n.start), 0, maxStart);
+      const maxDur = Math.max(0.05, maxLen - start - 0.001);
+      const duration = clamp(Number(n.duration) || 0.25, 0.05, maxDur);
+      const next = {
+        ...n,
+        id: typeof n.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(n.id) ? n.id : uid(),
+        pitch: Math.round(clamp(Number(n.pitch ?? 60), 0, 127)),
+        start,
+        duration,
+        velocity: clamp(Number(n.velocity ?? 0.75), 0.05, 1)
+      };
+      if (next.lyric !== undefined) next.lyric = String(next.lyric).slice(0, 40);
+      return next;
+    })
+    .sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+}
+
+function clampProjectToBars(project) {
+  const totalBeats = clamp(Number(project.bars) || 8, 1, 256) * 4;
+  for (const track of project.tracks || []) {
+    if (Array.isArray(track.clips)) {
+      const trimmed = [];
+      for (const clip of track.clips) {
+        if (!clip || !Number.isFinite(clip.start) || clip.start >= totalBeats - 0.001) continue;
+        const start = Math.max(0, clip.start);
+        const length = Math.min(Number(clip.length) || totalBeats, totalBeats - start);
+        if (length > 0.001) trimmed.push({ ...clip, start, length });
+      }
+      track.clips = trimmed;
+    }
+    if (track.automation && typeof track.automation === 'object') {
+      for (const [param, points] of Object.entries(track.automation)) {
+        if (!Array.isArray(points)) continue;
+        track.automation[param] = sortAutomation(
+          points
+            .filter((p) => p && Number.isFinite(p.beat) && p.beat >= 0 && p.beat <= totalBeats)
+            .map((p) => ({ ...p, beat: Math.min(p.beat, totalBeats) }))
+        );
+      }
+    }
+  }
+  if (Array.isArray(project.markers)) {
+    project.markers = project.markers.map((m) => ({
+      ...m,
+      bar: Math.round(clamp(Number(m.bar) || 0, 0, Math.max(0, project.bars - 1)))
+    }));
+  }
 }
 
 function resolveInstrument(instrumentId) {
@@ -1169,7 +1277,16 @@ function writeNotesToTrack(project, track, newNotes, { startBar = 0, bars = 8, r
   if (!track.clips.length) {
     track.clips = [{ id: uid(), patternId: pat.id, start: 0, length: totalBeats }];
   } else {
-    track.clips[0].length = Math.max(track.clips[0].length, totalBeats);
+    const first = track.clips[0];
+    if (startBar === 0 && replace && first.start > 0) first.start = 0;
+    first.start = clamp(Number(first.start) || 0, 0, Math.max(0, totalBeats - 0.25));
+    first.length = Math.min(Math.max(Number(first.length) || totalBeats, totalBeats - first.start), totalBeats - first.start);
+    for (let i = 1; i < track.clips.length; i++) {
+      const c = track.clips[i];
+      if (c.start >= totalBeats - 0.001) { c.length = 0; continue; }
+      c.length = Math.min(c.length, totalBeats - c.start);
+    }
+    track.clips = track.clips.filter((c) => c.length > 0.001);
   }
   const startBeat = startBar * 4;
   const endBeat = endBar * 4;
@@ -1177,12 +1294,14 @@ function writeNotesToTrack(project, track, newNotes, { startBar = 0, bars = 8, r
     .filter((n) => n && Number.isFinite(n.start) && n.start >= 0 && n.start < totalBeats - 0.05)
     .map((n) => ({
       ...n,
+      id: typeof n.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(n.id) ? n.id : uid(),
       pitch: Math.round(clamp(n.pitch ?? 60, 0, 127)),
-      duration: Math.max(0.05, Math.min(Number(n.duration) || 0.25, totalBeats - n.start - 0.002)),
+      duration: Math.max(0.05, Math.min(Number(n.duration) || 0.25, pat.length - n.start - 0.002)),
       velocity: clamp(n.velocity ?? 0.75, 0.05, 1)
     }));
   const kept = replace ? pat.notes.filter((n) => n.start < startBeat || n.start >= endBeat) : [...pat.notes];
-  pat.notes = [...kept, ...safeNew].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+  pat.notes = [...kept, ...safeNew];
+  sanitizePatternNotes(pat);
   return safeNew.length;
 }
 
@@ -1357,9 +1476,12 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
     mutate('AI 调整工程参数', () => {
       if (args.name) project.name = String(args.name).trim().slice(0, 120) || project.name;
       if (args.bpm != null) project.bpm = Math.round(clamp(args.bpm, 30, 300));
-      if (args.bars != null) project.bars = Math.round(clamp(args.bars, 1, 256));
+      if (args.bars != null) {
+        project.bars = Math.round(clamp(args.bars, 1, 256));
+        clampProjectToBars(project);
+      }
       if (args.root != null) project.root = Math.round(clamp(args.root, 0, 11));
-      if (args.scale) project.scale = String(args.scale);
+      if (args.scale) project.scale = canonicalScale(args.scale, project.scale || 'major');
     });
     return { ok: true, summary: `已更新工程参数：${project.bpm} BPM · ${project.bars} 小节 · ${NOTE_NAMES[project.root % 12]} ${project.scale}` };
   }
@@ -1472,7 +1594,9 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
   }
 
   if (name === 'delete_track') {
-    const track = findTrack(project, args.trackId, state.trackId);
+    const targetQuery = String(args.trackId ?? '').trim();
+    if (!targetQuery) return { ok: false, error: '删除音轨必须明确指定 trackId（音轨 ID 或名称）。' };
+    const track = findTrack(project, targetQuery);
     if (!track) return { ok: false, error: '未找到指定音轨。' };
     if (project.tracks.length <= 1) return { ok: false, error: '至少保留一条音轨，无法删除最后一条音轨。' };
     const deletedName = track.name;
@@ -1561,9 +1685,18 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
       }
       if (args.addMotif) {
         const extra = parseCompactMotif(args.addMotif, { startBar, defaultVelocity: 0.78 });
+        const maxBeat = extra.reduce((m, n) => Math.max(m, n.start + n.duration), 0);
+        if (maxBeat > pat.length) {
+          const needBars = clamp(Math.ceil(maxBeat / 4), 1, 256);
+          if (needBars > project.bars) project.bars = needBars;
+          pat.length = Math.min(1024, Math.max(pat.length, needBars * 4));
+          if (track.clips[0]) {
+            track.clips[0].length = Math.min(project.bars * 4 - track.clips[0].start, Math.max(track.clips[0].length, pat.length - track.clips[0].start));
+          }
+        }
         pat.notes.push(...extra);
       }
-      pat.notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+      sanitizePatternNotes(pat);
     });
     return { ok: true, summary: `已局部精修「${track.name}」第 ${startBar + 1}-${startBar + bars} 小节` };
   }
@@ -1727,16 +1860,17 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
       }
       if (Array.isArray(args.addNotes) && args.addNotes.length) {
         for (const item of args.addNotes.slice(0, 256)) {
+          const start = clamp(item.start, 0, Math.max(0, pat.length - 0.0625));
           pat.notes.push({
             id: uid(),
-            start: clamp(item.start, 0, project.bars * 4 - 0.0625),
-            duration: clamp(item.duration, 0.0625, 16),
+            start,
+            duration: clamp(item.duration, 0.0625, Math.max(0.0625, pat.length - start - 0.001)),
             pitch: Math.round(clamp(item.pitch, 21, 108)),
             velocity: clamp(item.velocity ?? 0.75, 0.1, 1)
           });
         }
-        pat.notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
       }
+      sanitizePatternNotes(pat);
     });
     return { ok: true, summary: `已更新「${track.name}」的 MIDI 音符` };
   }
@@ -1766,7 +1900,12 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
       notes.forEach((n, idx) => {
         if (!n.lyric && syls.length) n.lyric = syls[idx % syls.length];
       });
-      vocal = createVocalTrack(String(args.name || 'AI 主唱').slice(0, 60), Math.max(project.bars * 4, (startBar + bars) * 4), notes);
+      const maxNoteBeat = notes.reduce((m, n) => Math.max(m, (Number(n.start) || 0) + (Number(n.duration) || 0.25)), 0);
+      const targetBars = clamp(Math.max(project.bars, startBar + bars, Math.ceil(maxNoteBeat / 4)), 1, 256);
+      if (targetBars > project.bars) project.bars = targetBars;
+      const totalBeats = project.bars * 4;
+      vocal = createVocalTrack(String(args.name || 'AI 主唱').slice(0, 60), totalBeats, notes);
+      if (vocal.patterns?.[0]) sanitizePatternNotes(vocal.patterns[0]);
       vocal.vocal = {
         ...(vocal.vocal || {}),
         language: lang,
@@ -1812,23 +1951,28 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
     mutate('AI 调校歌声与 Melodyne 参数', () => {
       track.vocal = { ...(track.vocal || {}) };
       const base = args.preset ? presetStyleFor(args.preset) : (track.vocal.style || presetStyleFor('synthv-ai'));
+      const rawBreath = args.breathiness != null ? Number(args.breathiness) : null;
+      const rawTension = args.tension != null ? Number(args.tension) : null;
       const style = normalizeVocalStyle({
         ...base,
         ...(typeof args.autoScoop === 'boolean' ? { autoScoop: args.autoScoop } : {}),
-        ...(args.vibratoDepth != null ? { vibratoDepth: clamp(args.vibratoDepth, 0, 1) } : {}),
-        ...(args.breathiness != null ? { breathiness: clamp(args.breathiness, 0, 1) } : {}),
-        ...(args.tension != null ? { tension: clamp(args.tension, -1, 1) } : {})
+        ...(args.vibratoDepth != null ? { vibratoDepth: clamp(args.vibratoDepth, 0, 1.2) } : {}),
+        ...(rawBreath != null && Number.isFinite(rawBreath) ? { breathBias: clamp(rawBreath * 0.55, -0.15, 0.55) } : {}),
+        ...(rawTension != null && Number.isFinite(rawTension) ? { tensionBoost: clamp(Math.abs(rawTension) <= 1 ? rawTension * 4 : rawTension, -4, 6) } : {})
       });
       track.vocal.style = style;
       if (args.melodynePitchCenter != null || args.melodyneDriftFix != null || args.snapToScale) {
-        const notes = track.patterns?.[0]?.notes || [];
-        applyMelodyneMacro(notes, {
-          pitchCenter: clamp(args.melodynePitchCenter ?? 0.85, 0, 1),
-          pitchDrift: clamp(args.melodyneDriftFix ?? 0.55, 0, 1),
-          snapScale: Boolean(args.snapToScale),
-          root: project.root,
-          scale: project.scale
-        });
+        const pat = track.patterns?.[0];
+        if (pat && Array.isArray(pat.notes)) {
+          const res = applyMelodyneMacro(pat.notes, {
+            pitchCenter: clamp(args.melodynePitchCenter ?? 0.85, 0, 1),
+            pitchDrift: clamp(args.melodyneDriftFix ?? 0.55, 0, 1),
+            snapToScale: Boolean(args.snapToScale),
+            root: project.root,
+            scale: project.scale
+          });
+          if (Array.isArray(res?.notes)) pat.notes = res.notes;
+        }
       }
     });
     return { ok: true, summary: `已调校「${track.name}」人声参数（${args.preset || '自定义'} · Melodyne 已同步）` };
@@ -1867,7 +2011,7 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
         track.pedals.reverb = { on: track.mix.send > 0.001 };
       }
       if (args.reverbModel || args.reverbSize) {
-        project.reverb = reverbModelParams(args.reverbModel || project.reverb?.model || 'hall', args.reverbSize || project.reverb?.size || 'medium');
+        project.reverb = reverbModelParams(normalizeReverbModel(args.reverbModel || project.reverb?.model || 'hall'), args.reverbSize || project.reverb?.size || 'medium');
       }
     });
     return { ok: true, summary: `已配置「${track.name}」的 BOSS 单块与空间混响` };
@@ -1880,7 +2024,7 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
     mutate('AI 配置 FabFilter Pro-Q 均衡', () => {
       let bands = args.preset ? presetBands(args.preset) : normalizeBands(track.mix?.eq || []);
       if (Array.isArray(args.bands) && args.bands.length) {
-        bands = normalizeBands(args.bands.slice(0, 8).map((b) => makeBand(b.type || 'bell', b.freq || 1000, b.gain || 0, b.q || 1.2)));
+        bands = normalizeBands(args.bands.slice(0, 8).map((b) => makeBand(normalizeEqBandType(b.type), b.freq || 1000, b.gain || 0, b.q || 1.2)));
       }
       track.mix = { ...(track.mix || {}), eq: bands, bypassEq: false };
       bandCount = bands.length;
@@ -1921,7 +2065,7 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
         };
       }
       if (args.reverbModel || args.reverbSize) {
-        project.reverb = reverbModelParams(args.reverbModel || project.reverb?.model || 'hall', args.reverbSize || project.reverb?.size || 'medium');
+        project.reverb = reverbModelParams(normalizeReverbModel(args.reverbModel || project.reverb?.model || 'hall'), args.reverbSize || project.reverb?.size || 'medium');
       }
     });
     return { ok: true, summary: '已更新主总线增益、母带激励与全局空间混响' };
@@ -1992,8 +2136,22 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
     if (!track) return { ok: false, error: '未找到目标音轨。' };
     const allowed = new Set(['gate', 'comp', 'amp', 'chorus', 'phaser', 'tremolo', 'delay', 'proq', 'goodizer', 'reverb']);
     const slots = (Array.isArray(args.slots) ? args.slots : []).map((s) => String(s).toLowerCase()).filter((s) => allowed.has(s)).slice(0, 6);
+    const uiBase = ['proq', 'comp', 'amp', 'chorus', 'delay', 'goodizer'];
+    const uiOrder = slots.filter((k) => uiBase.includes(k));
     mutate('AI 编排混音台插入效果槽', () => {
       track.insertSlots = slots;
+      track.fxOrder = uiOrder.length ? [...uiOrder, ...uiBase.filter((k) => !uiOrder.includes(k))] : [...uiBase];
+      track.mix = { ...(track.mix || {}) };
+      if (slots.includes('proq')) {
+        track.mix.bypassEq = false;
+        if (!Array.isArray(track.mix.eq) || !track.mix.eq.length) track.mix.eq = presetBands('deMud');
+      }
+      if (slots.includes('comp')) {
+        track.mix.compRatio = Math.max(2.5, Number(track.mix.compRatio) || 3.0);
+      }
+      if (slots.includes('reverb')) {
+        track.mix.send = Math.max(0.2, Number(track.mix.send) || 0);
+      }
       const pedals = normalizePedals(track.pedals);
       for (const key of ['gate', 'comp', 'amp', 'chorus', 'phaser', 'tremolo', 'delay', 'goodizer', 'reverb']) {
         if (slots.includes(key) && pedals[key]) pedals[key].on = true;
@@ -2031,7 +2189,7 @@ export async function executeAgentTool(name, rawArgs = {}, ctx) {
     };
     const bpm = Math.round(clamp(args.bpm ?? (defaultBpmMap[style] || 112), 50, 200));
     const root = Math.round(clamp(args.root ?? (['touhou', 'edm', 'trap', 'epic-sawano', 'rock'].includes(style) ? 9 : 0), 0, 11));
-    const scale = args.scale || (['touhou', 'edm', 'trap', 'epic-sawano', 'rock'].includes(style) ? 'minor' : 'major');
+    const scale = canonicalScale(args.scale, ['touhou', 'edm', 'trap', 'epic-sawano', 'rock'].includes(style) ? 'minor' : 'major');
     const durationSeconds = Math.round(clamp(args.durationSeconds ?? 180, 30, 360));
     const title = String(args.title || '星光物语 · AI 原创编曲').slice(0, 100);
     const plan = planSongStructure({ bpm, durationSeconds, style });
@@ -2276,7 +2434,7 @@ export function parseLocalIntent(text) {
     return { tool: 'set_project_settings', args: { bpm }, label: `设置速度为 ${bpm} BPM` };
   }
 
-  if (/添加|新建|加入|增加/.test(q) && /(zun|准号|钢琴|吉他|贝斯|鼓|小提琴|弦乐|小号|萨克斯|长笛|合成|古筝|二胡)/.test(q)) {
+  if (/添加|新建|加入|增加/.test(q) && /(zun|准号|钢琴|吉他|贝斯|鼓|小提琴|弦乐|小号|萨克斯|长笛|合成|古筝|三味线|尺八|二胡)/.test(q)) {
     const map = [
       [/zun|准号/i, 'zun-trumpet', 'ZUN号'],
       [/电钢琴/, 'electric-piano', '电钢琴'],
@@ -2290,8 +2448,10 @@ export function parseLocalIntent(text) {
       [/小号/, 'trumpet', '小号'],
       [/萨克斯/, 'alto-sax', '中音萨克斯'],
       [/长笛/, 'flute', '长笛'],
-      [/古筝/, 'guzheng', '古筝'],
-      [/二胡/, 'erhu', '二胡'],
+      [/古筝/, 'koto', '和风古筝'],
+      [/三味线/, 'shamisen', '三味线'],
+      [/尺八/, 'shakuhachi', '尺八'],
+      [/二胡/, 'violin', '弓弦独奏'],
       [/合成/, 'saw-lead', '合成主音']
     ];
     const hit = map.find(([re]) => re.test(q));

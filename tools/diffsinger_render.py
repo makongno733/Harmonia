@@ -253,33 +253,70 @@ _DSDICT_CACHE = {}
 _SESSION_CACHE = {}
 
 
+def _discover_file(root, patterns):
+    import glob
+    for pat in patterns:
+        hits = sorted(glob.glob(os.path.join(root, pat), recursive=True))
+        for h in hits:
+            if os.path.isfile(h):
+                return h
+    return None
+
+
 def _get_sessions(root):
-    """常驻内存 ONNX 会话池（多线程优化），让 DiffSinger 连续渲染提速 5–10 倍。"""
+    """常驻内存 ONNX 会话池（多线程优化），自动发现任意 DiffSinger 声库的声学模型、声码器与说话人向量。"""
     if root in _SESSION_CACHE:
         return _SESSION_CACHE[root]
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = min(8, max(2, os.cpu_count() or 4))
     opts.inter_op_num_threads = 2
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+
+    phon_path = _discover_file(root, ['files/phonemes.json', 'phonemes.json', '**/phonemes.json'])
+    if not phon_path:
+        raise FileNotFoundError(f'声库缺少 phonemes.json：{root}')
+    langs_path = _discover_file(root, ['files/languages.json', 'languages.json', '**/languages.json'])
+    acoustic_path = _discover_file(root, ['files/acoustic.onnx', 'acoustic.onnx', '**/*acoustic*.onnx'])
+    if not acoustic_path:
+        raise FileNotFoundError(f'声库缺少 acoustic.onnx：{root}')
+    vocoder_path = _discover_file(root, ['dsvocoder/*.onnx', 'vocoder/*.onnx', 'files/*vocoder*.onnx', '**/*vocoder*.onnx', '**/*hifigan*.onnx'])
+    if not vocoder_path:
+        raise FileNotFoundError(f'声库缺少声码器 .onnx：{root}')
+    embed_path = _discover_file(root, ['embeds/*.emb', '*.emb', '**/*.emb'])
+
+    with open(phon_path, 'r', encoding='utf-8') as fh:
+        phon = json.load(fh)
+    if langs_path:
+        with open(langs_path, 'r', encoding='utf-8') as fh:
+            langs = json.load(fh)
+    else:
+        langs = {'ja': 0}
+
+    acoustic = ort.InferenceSession(acoustic_path, sess_options=opts, providers=['CPUExecutionProvider'])
+    vocoder = ort.InferenceSession(vocoder_path, sess_options=opts, providers=['CPUExecutionProvider'])
     bundle = {
-        'phon': json.load(open(f'{root}/files/phonemes.json')),
-        'langs': json.load(open(f'{root}/files/languages.json')),
-        'embed': np.fromfile(f'{root}/embeds/chiaki.emb', dtype=np.float32),
-        'acoustic': ort.InferenceSession(f'{root}/files/acoustic.onnx', sess_options=opts, providers=['CPUExecutionProvider']),
-        'vocoder': ort.InferenceSession(f'{root}/dsvocoder/chiaki_vocoder_2026.11.1.onnx', sess_options=opts, providers=['CPUExecutionProvider']),
+        'phon': phon,
+        'langs': langs,
+        'embed': np.fromfile(embed_path, dtype=np.float32) if embed_path else None,
+        'acoustic': acoustic,
+        'acoustic_inputs': {inp.name for inp in acoustic.get_inputs()},
+        'vocoder': vocoder,
         'lv': None,
         'var': None,
+        'var_inputs': set(),
         'phon_v': None,
         'inv_phon': None,
     }
-    lv_path = f'{root}/files/linguistic-variance.onnx'
-    var_path = f'{root}/files/variance.onnx'
-    phon_v_path = f'{root}/files/phonemes-variance.json'
-    if os.path.exists(lv_path) and os.path.exists(var_path) and os.path.exists(phon_v_path):
-        bundle['phon_v'] = json.load(open(phon_v_path))
+    lv_path = _discover_file(root, ['files/linguistic-variance.onnx', 'linguistic-variance.onnx'])
+    var_path = _discover_file(root, ['files/variance.onnx', 'variance.onnx'])
+    phon_v_path = _discover_file(root, ['files/phonemes-variance.json', 'phonemes-variance.json'])
+    if lv_path and var_path and phon_v_path:
+        with open(phon_v_path, 'r', encoding='utf-8') as fh:
+            bundle['phon_v'] = json.load(fh)
         bundle['inv_phon'] = {v: k for k, v in bundle['phon'].items()}
         bundle['lv'] = ort.InferenceSession(lv_path, sess_options=opts, providers=['CPUExecutionProvider'])
         bundle['var'] = ort.InferenceSession(var_path, sess_options=opts, providers=['CPUExecutionProvider'])
+        bundle['var_inputs'] = {inp.name for inp in bundle['var'].get_inputs()}
     _SESSION_CACHE[root] = bundle
     return bundle
 
@@ -521,9 +558,11 @@ def build(voicebank, spec):
     midi_curve = (69.0 + 12.0 * np.log2(np.maximum(f0, 20.0) / 440.0)).astype(np.float32)
 
     embed = sess['embed']
-    if embed.size != 384:
-        raise SystemExit(f'spk embed 维度异常：{embed.size}')
-    spk = np.tile(embed, (1, n_frames, 1)).astype(np.float32)
+    spk = None
+    if embed is not None and embed.size > 0:
+        spk = np.tile(embed, (1, n_frames, 1)).astype(np.float32)
+    elif 'spk_embed' in sess['acoustic_inputs']:
+        raise SystemExit(f'声库模型需要 spk_embed，但未在 {root} 中找到 .emb 文件')
 
     # 1) OpenUtau 完整神经方差管线（常驻会话池，免重复加载）
     user_breath = np.concatenate([
@@ -540,28 +579,32 @@ def build(voicebank, spec):
         phon_v = sess['phon_v']
         inv_phon = sess['inv_phon']
         tokens_v = [phon_v.get(inv_phon.get(tid, 'SP'), phon_v.get('SP', 0)) for tid in tokens]
-        enc_v = sess['lv'].run(None, {
+        lv_feeds = {
             'tokens': np.array([tokens_v], dtype=np.int64),
             'languages': langs_arr,
             'ph_dur': durs_arr,
-        })[0]
-        bre_pred, ten_pred = sess['var'].run(None, {
+        }
+        lv_expected = {inp.name for inp in sess['lv'].get_inputs()}
+        enc_v = sess['lv'].run(None, {k: v for k, v in lv_feeds.items() if k in lv_expected})[0]
+        var_feeds = {
             'encoder_out': enc_v,
             'ph_dur': durs_arr,
             'pitch': midi_curve,
             'breathiness': np.zeros((1, n_frames), dtype=np.float32),
             'tension': np.zeros((1, n_frames), dtype=np.float32),
             'retake': np.ones((1, n_frames, 2), dtype=bool),
-            'spk_embed': spk,
             'steps': np.array(6, dtype=np.int64),
-        })
+        }
+        if spk is not None:
+            var_feeds['spk_embed'] = spk
+        bre_pred, ten_pred = sess['var'].run(None, {k: v for k, v in var_feeds.items() if k in sess['var_inputs']})
         breathiness_db = np.clip(bre_pred + user_breath[None, :] * 12.0, -48.0, -14.0).astype(np.float32)
         tension_db = np.clip(ten_pred + tension_boost, -6.0, 9.0).astype(np.float32)
     else:
         breathiness_db = np.clip(-34.0 + user_breath[None, :] * 14.0, -48.0, -14.0).astype(np.float32)
         tension_db = np.full((1, n_frames), 2.0 + tension_boost, dtype=np.float32)
 
-    feeds = {
+    all_feeds = {
         'tokens': np.array([tokens], dtype=np.int64),
         'languages': langs_arr,
         'durations': durs_arr,
@@ -570,10 +613,12 @@ def build(voicebank, spec):
         'breathiness': breathiness_db,
         'gender': np.zeros((1, n_frames), dtype=np.float32),
         'velocity': np.ones((1, n_frames), dtype=np.float32),
-        'spk_embed': spk,
         'depth': np.array(0.3, dtype=np.float32),
         'steps': np.array(int(spec.get('steps', 6)), dtype=np.int64),
     }
+    if spk is not None:
+        all_feeds['spk_embed'] = spk
+    feeds = {k: v for k, v in all_feeds.items() if k in sess['acoustic_inputs']}
     mel = sess['acoustic'].run(None, feeds)[0]
     wav = sess['vocoder'].run(None, {'mel': mel.astype(np.float32), 'f0': f0})[0][0]
     wav = np.asarray(wav, dtype=np.float32)

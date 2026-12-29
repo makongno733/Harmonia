@@ -58,6 +58,8 @@ export class VoiceController {
     this.lang = lang;
     this.provider = provider;
     this.active = false;
+    this._starting = false;
+    this._startSeq = 0;
     this._stream = null;
     this._ctx = null;
     this._proc = null;
@@ -73,8 +75,20 @@ export class VoiceController {
   }
 
   async start({ bridge, onInterim, onFinal, onState, onError } = {}) {
-    // 再次点击麦克风 -> 停止录音并开始本地转写
+    // 若正在请求麦克风权限时再次点击 -> 取消本次启动并回收资源
+    if (this._starting) {
+      this.stop();
+      onState?.(false);
+      return;
+    }
+    // 再次点击麦克风 -> 停止录音并开始本地转写（或停止自定义 provider）
     if (this.active) {
+      if (this.provider && typeof this.provider.start === 'function') {
+        try { this.provider.stop?.(); } catch {}
+        this.active = false;
+        onState?.(false);
+        return;
+      }
       await this.stopAndTranscribe();
       return;
     }
@@ -95,10 +109,18 @@ export class VoiceController {
       return;
     }
 
+    this._starting = true;
+    const seq = ++this._startSeq;
+    let stream = null;
+    let ctx = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      if (seq !== this._startSeq) {
+        try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+        return;
+      }
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx();
+      ctx = new AudioCtx();
       const source = ctx.createMediaStreamSource(stream);
       const proc = ctx.createScriptProcessor(4096, 1, 1);
       const chunks = [];
@@ -114,6 +136,7 @@ export class VoiceController {
       proc.connect(silentSink);
       silentSink.connect(ctx.destination);
 
+      this._starting = false;
       this.active = true;
       this._stream = stream;
       this._ctx = ctx;
@@ -135,6 +158,8 @@ export class VoiceController {
         if (this.active) this.stopAndTranscribe();
       }, 15000);
     } catch (error) {
+      try { stream?.getTracks().forEach((t) => t.stop()); } catch {}
+      try { ctx?.close(); } catch {}
       this.stop();
       const msg = error?.name === 'NotAllowedError'
         ? '麦克风权限被拒绝，请在系统设置中允许 Harmonia 访问麦克风。'
@@ -191,7 +216,10 @@ export class VoiceController {
   }
 
   stop() {
+    this._startSeq += 1;
+    this._starting = false;
     this.active = false;
+    try { this.provider?.stop?.(); } catch {}
     if (this._timer) { clearInterval(this._timer); this._timer = 0; }
     if (this._maxTimer) { clearTimeout(this._maxTimer); this._maxTimer = 0; }
     if (this._proc) { try { this._proc.disconnect(); } catch {} this._proc = null; }

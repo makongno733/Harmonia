@@ -82,12 +82,21 @@ export function scheduleVoice(ctx, bank, voice, options) {
   // 弯音可以是曲线：按点排到 playbackRate 上（相对音符起点，秒为单位）
   const baseRate = 2 ** (voice.cents / 1200);
   source.playbackRate.value = baseRate;
-  const bendPoints = Array.isArray(options.bend) ? options.bend : null;
-  if (bendPoints?.length > 1) {
+  const bendPoints = Array.isArray(options.bend)
+    ? options.bend
+    : (Array.isArray(options.bend?.points) ? options.bend.points : null);
+  const bendRange = Number.isFinite(options.bend?.range) ? options.bend.range : PITCH_BEND_RANGE;
+  if (bendPoints?.length >= 1) {
+    const first = bendPoints[0];
+    const firstSec = Math.max(0, first.seconds ?? first.offset ?? 0);
+    const startRate = firstSec <= 0.001 ? baseRate * 2 ** ((first.value * bendRange) / 12) : baseRate;
+    source.playbackRate.setValueAtTime(startRate, start);
     for (const point of bendPoints) {
-      const semitones = point.value * PITCH_BEND_RANGE;
-      const time = start + Math.max(0, point.seconds || 0);
-      source.playbackRate.linearRampToValueAtTime(baseRate * 2 ** (semitones / 12), time);
+      const semitones = point.value * bendRange;
+      const sec = Math.max(0, point.seconds ?? point.offset ?? 0);
+      const targetRate = baseRate * 2 ** (semitones / 12);
+      if (sec <= 0.001) source.playbackRate.setValueAtTime(targetRate, start);
+      else source.playbackRate.linearRampToValueAtTime(targetRate, start + sec);
     }
   } else {
     const bendSemitones = (pitchBend || 0) * PITCH_BEND_RANGE;
@@ -162,7 +171,7 @@ export function scheduleVoice(ctx, bank, voice, options) {
   const sustain = Math.max(0.00002, level * centibelsToGain(envelope.sustain));
 
   const delay = timecentsToSeconds(envelope.delay, 0, key);
-  const attack = Math.max(0.0005, timecentsToSeconds(envelope.attack, envelope.keynumToHold, key));
+  const attack = Math.max(0.0005, timecentsToSeconds(envelope.attack, 0, key));
   const hold = Math.max(0, timecentsToSeconds(envelope.hold, envelope.keynumToHold, key));
   const decay = Math.max(0.004, timecentsToSeconds(envelope.decay, envelope.keynumToDecay, key));
   const release = Math.max(0.015, timecentsToSeconds(envelope.release, 0, key));
@@ -174,10 +183,19 @@ export function scheduleVoice(ctx, bank, voice, options) {
   const endTime = noteOff + release;
 
   amp.gain.setValueAtTime(0.00002, Math.min(toneStart, noteOff));
-  amp.gain.linearRampToValueAtTime(peak, attackEnd);
-  if (hold > 0) amp.gain.setValueAtTime(peak, holdEnd);
-  // 指数式衰减：time constant 取 decay/3，约 3 个常数后接近持续电平。
-  amp.gain.setTargetAtTime(sustain, Math.max(holdEnd, attackEnd), decay / 3);
+  if (noteOff < attackEnd) {
+    const frac = Math.max(0, Math.min(1, (noteOff - toneStart) / attack));
+    const atOff = Math.max(0.00002, 0.00002 + (peak - 0.00002) * frac);
+    amp.gain.linearRampToValueAtTime(atOff, noteOff);
+  } else if (noteOff < holdEnd) {
+    amp.gain.linearRampToValueAtTime(peak, attackEnd);
+    amp.gain.setValueAtTime(peak, noteOff);
+  } else {
+    amp.gain.linearRampToValueAtTime(peak, attackEnd);
+    if (hold > 0) amp.gain.setValueAtTime(peak, holdEnd);
+    // 指数式衰减：time constant 取 decay/3，约 3 个常数后接近持续电平。
+    amp.gain.setTargetAtTime(sustain, Math.max(holdEnd, attackEnd), decay / 3);
+  }
   amp.gain.setTargetAtTime(0.00002, noteOff, release / 3.5);
 
   source.start(toneStart);

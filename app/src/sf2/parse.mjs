@@ -57,7 +57,13 @@ const GENERATOR_NAMES = {
 const RANGE_GENERATORS = new Set(['keyRange', 'velRange']);
 // 这些生成器是“取值”而非“累加”，合并时后一层覆盖前一层。
 const OVERRIDE_GENERATORS = new Set([
-  'sampleModes', 'scaleTuning', 'exclusiveClass', 'overridingRootKey', 'keynum', 'velocity'
+  'sampleModes', 'exclusiveClass', 'overridingRootKey', 'keynum', 'velocity'
+]);
+// 按 SF2.04 §9.4 规范，这些采样地址/绝对绑定生成器仅在 Instrument 层有效，Preset 层必须忽略。
+const PRESET_IGNORED_GENERATORS = new Set([
+  'startAddrsOffset', 'endAddrsOffset', 'startloopAddrsOffset', 'endloopAddrsOffset',
+  'startAddrsCoarseOffset', 'endAddrsCoarseOffset', 'startloopAddrsCoarseOffset', 'endloopAddrsCoarseOffset',
+  'keynum', 'velocity', 'instrument', 'sampleID', 'sampleModes', 'exclusiveClass', 'overridingRootKey'
 ]);
 
 export const GENERATOR_DEFAULTS = Object.freeze({
@@ -103,11 +109,13 @@ function parseGenerators(view, genOffset, count) {
   return generators;
 }
 
-// 按 SF2 规则合并：数值型相加，取值型覆盖，范围型取交集。
+// 按 SF2 规则合并：Preset 相对数值累加在 Instrument 有效值（含规范默认值）之上，
+// 范围型取交集，且忽略 SF2.04 §9.4 禁止出现在 Preset 层的绝对生成器。
 export function mergeGenerators(base, overlay) {
   const merged = { ...base };
   for (const [key, value] of Object.entries(overlay || {})) {
     if (value === undefined || value === null) continue;
+    if (PRESET_IGNORED_GENERATORS.has(key)) continue;
     if (RANGE_GENERATORS.has(key)) {
       const previous = merged[key];
       merged[key] = previous
@@ -116,7 +124,8 @@ export function mergeGenerators(base, overlay) {
     } else if (OVERRIDE_GENERATORS.has(key)) {
       merged[key] = value;
     } else {
-      merged[key] = (merged[key] ?? 0) + value;
+      const defaultVal = typeof GENERATOR_DEFAULTS[key] === 'number' ? GENERATOR_DEFAULTS[key] : 0;
+      merged[key] = (merged[key] ?? defaultVal) + value;
     }
   }
   return merged;

@@ -22,35 +22,44 @@ export function noteToMidi(value) {
 export function parseSfz(text) {
   const regions = [];
   let current = null;
+  // 按段头 <header> 与 opcode= 边界扫描，完整保留带空格的 sample 路径以及紧贴 <region> 的 opcode
+  const tokenRe = /<([a-z_]+)>|([a-z_]+)=/gi;
   for (const rawLine of String(text).split(/\r?\n/)) {
     const line = rawLine.replace(/\/\/.*$/, '').trim();
     if (!line) continue;
-    // 逐 token 解析：段头与 opcode 可以在同一行，也可以分开写
-    for (const token of line.split(/\s+/)) {
-      const header = /^<([a-z]+)>/i.exec(token);
-      if (header) {
-        if (header[1].toLowerCase() === 'region') { current = {}; regions.push(current); }
+    const matches = [];
+    tokenRe.lastIndex = 0;
+    let m;
+    while ((m = tokenRe.exec(line)) !== null) {
+      matches.push({ index: m.index, end: tokenRe.lastIndex, header: m[1] || null, key: m[2] ? m[2].toLowerCase() : null });
+    }
+    for (let i = 0; i < matches.length; i += 1) {
+      const tok = matches[i];
+      if (tok.header) {
+        if (tok.header.toLowerCase() === 'region') { current = {}; regions.push(current); }
         else current = null; // group/master/global 暂不处理
         continue;
       }
-      if (!current) continue;
-      const match = /^([a-z_]+)=(.+)$/i.exec(token);
-      if (!match) continue;
-      const key = match[1].toLowerCase();
-      if (OPCODES.includes(key)) current[key] = match[2].trim();
+      if (!current || !tok.key) continue;
+      const nextStart = i + 1 < matches.length ? matches[i + 1].index : line.length;
+      const value = line.slice(tok.end, nextStart).trim();
+      if (OPCODES.includes(tok.key) && value) current[tok.key] = value;
     }
   }
   return regions.map((region, index) => {
-    const lokey = noteToMidi(region.lokey ?? region.key) ?? 60;
-    const hikey = noteToMidi(region.hikey ?? region.key) ?? lokey;
-    const rootKey = noteToMidi(region.pitch_keycenter) ?? lokey;
+    const keyMidi = noteToMidi(region.key);
+    const hasLo = region.lokey !== undefined;
+    const hasHi = region.hikey !== undefined;
+    const lokey = hasLo ? (noteToMidi(region.lokey) ?? 0) : (keyMidi ?? 0);
+    const hikey = hasHi ? (noteToMidi(region.hikey) ?? 127) : (keyMidi ?? 127);
+    const rootKey = noteToMidi(region.pitch_keycenter) ?? keyMidi ?? (hasLo && hasHi ? lokey : 60);
     // SFZ 的 tune／tuneup／tunedown 单位是音分（1 半音 = 100 音分）
     const tuneCents = (Number(region.tune) || 0) + (Number(region.tuneup) || 0) - (Number(region.tunedown) || 0);
     const volume = region.volume === undefined ? 0 : Number(region.volume);
     const pan = region.pan === undefined ? 0 : Number(region.pan);
     return {
       index,
-      sample: region.sample || null,
+      sample: region.sample ? region.sample.replace(/\\/g, '/') : null,
       lokey: Math.min(lokey, hikey),
       hikey: Math.max(lokey, hikey),
       rootKey,
@@ -70,7 +79,7 @@ export function sfzToSampler(regions, { baseNote = 60 } = {}) {
   return regions.map((region, index) => ({
     id: `sfz-${index}`,
     sampleId: region.sample,
-    name: region.sample.split('/').pop().replace(/\.[^.]+$/, ''),
+    name: region.sample.replace(/\\/g, '/').split('/').pop().replace(/\.[^.]+$/, ''),
     note: region.lokey,
     kind: null,
     tune: region.tune,
