@@ -4,10 +4,11 @@ import assert from 'node:assert';
 import { PROJECT_EXTENSION, PROJECT_EXTENSIONS, isProjectPath, projectFilename } from '../src/project-file.mjs';
 import { newProject, validateProject } from '../src/model.mjs';
 
-test('新工程后缀是 .teamo，旧 .museline 仍被识别', () => {
+test('新工程后缀是 .teamo，便携包 .harmonia 与旧 .museline 均被识别', () => {
   assert.equal(PROJECT_EXTENSION, 'teamo');
-  assert.deepEqual([...PROJECT_EXTENSIONS], ['teamo', 'museline']);
+  assert.deepEqual([...PROJECT_EXTENSIONS], ['teamo', 'harmonia', 'museline']);
   assert.equal(isProjectPath('C:\\Users\\张三\\Documents\\作品.teamo'), true);
+  assert.equal(isProjectPath('C:\\Users\\张三\\Documents\\便携包.harmonia'), true);
   assert.equal(isProjectPath('C:\\Users\\张三\\Documents\\旧作品.MUSELINE'), true);
   assert.equal(isProjectPath('C:\\Users\\张三\\Documents\\作品.txt'), false);
 });

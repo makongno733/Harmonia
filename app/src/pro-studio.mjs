@@ -126,7 +126,7 @@ export async function buildTemplateProject(templateId) {
 /**
  * Web MIDI API 外接硬件 MIDI 键盘接入控制器（自动识别插拔，支持低延迟实时演奏与录制）
  */
-export function initWebMidi({ onNoteOn, onNoteOff, onDevicesChange }) {
+export function initWebMidi({ onNoteOn, onNoteOff, onControlChange, onPitchBend, onDevicesChange }) {
   if (typeof navigator === 'undefined' || typeof navigator.requestMIDIAccess !== 'function') {
     onDevicesChange?.([]);
     return { supported: false, dispose: () => {} };
@@ -140,10 +140,16 @@ export function initWebMidi({ onNoteOn, onNoteOff, onDevicesChange }) {
       input.onmidimessage = (evt) => {
         const [status, d1, d2] = evt.data || [];
         const cmd = status & 0xf0;
+        const channel = status & 0x0f;
         if (cmd === 0x90 && d2 > 0) {
           onNoteOn?.(d1, clamp(d2 / 127, 0.08, 1));
         } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
           onNoteOff?.(d1);
+        } else if (cmd === 0xb0) {
+          onControlChange?.({ channel, cc: d1, value: d2, normalized: clamp(d2 / 127, 0, 1) });
+        } else if (cmd === 0xe0) {
+          const bend14 = ((d2 << 7) | d1) - 8192;
+          onPitchBend?.({ channel, value: clamp(bend14 / 8192, -1, 1) });
         }
       };
     }

@@ -8,14 +8,18 @@ function signal(sampleRate, length) {
   return {sampleRate,length,numberOfChannels:2,getChannelData:()=>samples};
 }
 
-test('PCM export preserves 192 kHz and handles FLAC frames beyond one-byte frame numbers', () => {
+test('PCM export preserves 192 kHz and handles compressed FLAC frames beyond one-byte frame numbers', () => {
   assert.ok(formatInfo('flac').sampleRates.includes(192000));
   const buffer=signal(192000,4096*130);
   const wav=encodeExport(buffer,{format:'wav',bitDepth:24,dither:false}).bytes;
   assert.equal(new DataView(wav.buffer).getUint32(24,true),192000);
   const flac=encodeExport(buffer,{format:'flac',bitDepth:24,dither:false}).bytes;
-  const frame128=42+128*(4096*6+12);
-  assert.deepEqual([...flac.slice(frame128,frame128+6)],[0xff,0xf8,0x70,0x1c,0xc2,0x80]);
+  // 真压缩 FLAC 体积显著小于 WAV，且 STREAMINFO 含非零 MD5 校验与帧号 128 的双字节编码 (0xc2 0x80)
+  assert.ok(flac.length < wav.length * 0.6, `expected compressed FLAC (${flac.length}) < 60% of WAV (${wav.length})`);
+  const md5 = flac.subarray(26, 42);
+  assert.ok(md5.some((b) => b !== 0), 'expected non-zero STREAMINFO MD5');
+  const marker = Buffer.from([0xff, 0xf8, 0x70, 0x1c, 0xc2, 0x80]);
+  assert.ok(Buffer.from(flac).indexOf(marker) >= 42, 'expected frame 128 header with two-byte UTF-8 frame number');
 });
 
 test('DSF contains a valid two-channel DSD64 header and modulated payload', () => {
@@ -29,12 +33,16 @@ test('DSF contains a valid two-channel DSD64 header and modulated payload', () =
   assert.ok(new Set(dsf.bytes.slice(92,300)).size>8);
 });
 
-test('MP3 export format metadata is registered with standard bitrates and sample rates', () => {
+test('MP3 export format metadata is registered and built-in zero-FFmpeg encoder works', () => {
   const mp3 = formatInfo('mp3');
   assert.equal(mp3.name, 'MP3');
   assert.ok(mp3.sampleRates.includes(44100));
   assert.ok(mp3.sampleRates.includes(48000));
   assert.deepEqual(mp3.bitrates, [128, 192, 256, 320]);
   assert.equal(mp3.defaultBitrate, 320);
-  assert.throws(() => encodeExport(signal(44100, 1024), { format: 'mp3' }), /MP3/);
+  const res = encodeExport(signal(44100, 4410), { format: 'mp3', audioBitrate: 320 });
+  assert.equal(res.ext, 'mp3');
+  assert.ok(res.bytes.length > 500, 'expected non-empty MP3 bitstream');
+  assert.equal(res.bytes[0], 0xff);
+  assert.equal(res.bytes[1] & 0xe0, 0xe0);
 });

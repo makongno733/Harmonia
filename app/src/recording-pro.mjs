@@ -103,11 +103,66 @@ export function deleteClipTake(clip, takeId) {
   const idx = clip.takes.findIndex((t) => t.id === takeId);
   if (idx < 0) return false;
   clip.takes.splice(idx, 1);
+  if (Array.isArray(clip.compRegions)) {
+    clip.compRegions = clip.compRegions.filter((r) => r.takeId !== takeId);
+  }
   if (clip.activeTakeId === takeId) {
     const fallback = clip.takes[Math.max(0, idx - 1)] || clip.takes[0];
     if (fallback) switchClipTake(clip, fallback.id);
   }
   return true;
+}
+
+/**
+ * Multi-Take Swipe Comping：在音频片段的局部拍区间指定生效 Take，并自动裁切旧重叠区间、附加无缝交叉淡化。
+ */
+export function setCompRegion(clip, { startBeat, endBeat, takeId, crossfadeSec = 0.015 }) {
+  if (!clip || !Array.isArray(clip.takes)) return null;
+  const take = clip.takes.find((t) => t.id === takeId);
+  if (!take) return null;
+  const s = Math.max(0, Math.min(clip.length || 0, Number(startBeat) || 0));
+  const e = Math.max(s, Math.min(clip.length || 0, Number(endBeat) || 0));
+  if (e - s <= 0.01) return null;
+
+  const existing = Array.isArray(clip.compRegions) && clip.compRegions.length
+    ? clip.compRegions
+    : [{ startBeat: 0, endBeat: clip.length || e, takeId: clip.activeTakeId || clip.takes[0].id, assetId: clip.assetId, crossfadeSec }];
+
+  const next = [];
+  for (const r of existing) {
+    if (r.endBeat <= s + 1e-6 || r.startBeat >= e - 1e-6) {
+      next.push({ ...r });
+      continue;
+    }
+    if (r.startBeat < s - 1e-6) next.push({ ...r, endBeat: s });
+    if (r.endBeat > e + 1e-6) next.push({ ...r, startBeat: e });
+  }
+  const region = {
+    startBeat: +s.toFixed(4),
+    endBeat: +e.toFixed(4),
+    takeId: take.id,
+    assetId: take.assetId,
+    crossfadeSec: Math.max(0, Math.min(0.25, Number(crossfadeSec) || 0.015))
+  };
+  next.push(region);
+  next.sort((a, b) => a.startBeat - b.startBeat);
+  // 合并相邻同 Take 区间
+  const merged = [];
+  for (const r of next) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.takeId === r.takeId && Math.abs(prev.endBeat - r.startBeat) < 1e-4) {
+      prev.endBeat = r.endBeat;
+    } else {
+      merged.push(r);
+    }
+  }
+  clip.compRegions = merged;
+  return merged;
+}
+
+export function clearCompRegions(clip) {
+  if (!clip) return;
+  delete clip.compRegions;
 }
 
 /** 预备拍倒计时：按工程 BPM 逐拍播放节拍器提示音并触发 UI 倒计时。 */

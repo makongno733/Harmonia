@@ -451,6 +451,8 @@ static int runRenderInst(NSString *typeStr, NSString *subStr, NSString *mfrStr, 
 @interface HarmoniaPluginWindowDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property (nonatomic, strong) AVAudioEngine *engine;
 @property (nonatomic, strong) AVAudioUnit *unit;
+@property (nonatomic, strong) AVAudioPlayerNode *fxPlayer;
+@property (nonatomic, strong) AVAudioFormat *fxFormat;
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, copy) NSString *typeStr;
 @property (nonatomic, copy) NSString *subStr;
@@ -473,11 +475,38 @@ static int runRenderInst(NSString *typeStr, NSString *subStr, NSString *mfrStr, 
 - (void)onTestNote:(id)sender {
     if ([self.unit isKindOfClass:[AVAudioUnitMIDIInstrument class]]) {
         AVAudioUnitMIDIInstrument *inst = (AVAudioUnitMIDIInstrument *)self.unit;
-        [inst startNote:60 withVelocity:100 onChannel:0];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [inst stopNote:60 onChannel:0];
+        NSArray<NSNumber *> *chord = @[ @60, @64, @67 ];
+        for (NSNumber *n in chord) [inst startNote:(uint8_t)n.unsignedIntValue withVelocity:96 onChannel:0];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.85 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            for (NSNumber *n in chord) [inst stopNote:(uint8_t)n.unsignedIntValue onChannel:0];
         });
     }
+}
+
+- (void)onTestFxLoop:(id)sender {
+    if (!self.fxPlayer || !self.fxFormat) return;
+    double sr = self.fxFormat.sampleRate > 0 ? self.fxFormat.sampleRate : 44100.0;
+    AVAudioFrameCount frames = (AVAudioFrameCount)(sr * 1.4);
+    AVAudioPCMBuffer *buf = [[AVAudioPCMBuffer alloc] initWithPCMFormat:self.fxFormat frameCapacity:frames];
+    buf.frameLength = frames;
+    float *l = buf.floatChannelData[0];
+    float *r = self.fxFormat.channelCount > 1 ? buf.floatChannelData[1] : l;
+    for (AVAudioFrameCount i = 0; i < frames; i++) {
+        double t = (double)i / sr;
+        double env = (t < 0.015 ? t / 0.015 : exp(-t * 2.2)) * (t > 1.25 ? MAX(0.0, (1.4 - t) / 0.15) : 1.0);
+        double sig = 0.28 * sin(2.0 * M_PI * 261.63 * t)
+                   + 0.22 * sin(2.0 * M_PI * 329.63 * t)
+                   + 0.18 * sin(2.0 * M_PI * 392.00 * t)
+                   + 0.12 * sin(2.0 * M_PI * 523.25 * t)
+                   + 0.06 * sin(2.0 * M_PI * 1046.5 * t);
+        float v = (float)(sig * env);
+        l[i] = v;
+        if (r != l) r[i] = v;
+    }
+    if (!self.engine.isRunning) [self.engine startAndReturnError:nil];
+    [self.fxPlayer stop];
+    [self.fxPlayer scheduleBuffer:buf atTime:nil options:0 completionHandler:nil];
+    [self.fxPlayer play];
 }
 
 - (void)windowWillClose:(NSNotification *)notification {
@@ -520,10 +549,15 @@ static int runRenderInst(NSString *typeStr, NSString *subStr, NSString *mfrStr, 
     [bar addSubview:saveBtn];
 
     if ([self.unit isKindOfClass:[AVAudioUnitMIDIInstrument class]]) {
-        NSButton *testBtn = [NSButton buttonWithTitle:@"试听 C4" target:self action:@selector(onTestNote:)];
+        NSButton *testBtn = [NSButton buttonWithTitle:@"实时试听和弦" target:self action:@selector(onTestNote:)];
         testBtn.bezelStyle = NSBezelStyleRounded;
-        testBtn.frame = NSMakeRect(12, 8, 86, 28);
+        testBtn.frame = NSMakeRect(12, 8, 112, 28);
         [bar addSubview:testBtn];
+    } else if (self.fxPlayer) {
+        NSButton *fxBtn = [NSButton buttonWithTitle:@"实时试听效果" target:self action:@selector(onTestFxLoop:)];
+        fxBtn.bezelStyle = NSBezelStyleRounded;
+        fxBtn.frame = NSMakeRect(12, 8, 112, 28);
+        [bar addSubview:fxBtn];
     }
 
     [root addSubview:bar];
@@ -551,11 +585,13 @@ static int runRenderInst(NSString *typeStr, NSString *subStr, NSString *mfrStr, 
             if (!fmt || fmt.channelCount == 0 || fmt.sampleRate <= 0) {
                 fmt = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:44100 channels:2];
             }
-            // 效果器 AU 必须连接输入总线，避免部分插件在悬空输入下无法初始化 UI/表头
+            // 效果器 AU 必须连接输入总线，并挂接实时试听播放器供调参时即时听湿声
             if (![unit isKindOfClass:[AVAudioUnitMIDIInstrument class]] && unit.numberOfInputs > 0) {
-                AVAudioPlayerNode *silentIn = [[AVAudioPlayerNode alloc] init];
-                [engine attachNode:silentIn];
-                [engine connect:silentIn to:unit format:fmt];
+                AVAudioPlayerNode *fxPlayer = [[AVAudioPlayerNode alloc] init];
+                self.fxPlayer = fxPlayer;
+                self.fxFormat = fmt;
+                [engine attachNode:fxPlayer];
+                [engine connect:fxPlayer to:unit format:fmt];
             }
             [engine connect:unit to:engine.mainMixerNode format:fmt];
             loadStateIfPresent(unit.AUAudioUnit, self.stateInPath);

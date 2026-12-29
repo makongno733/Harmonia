@@ -1,0 +1,90 @@
+name: HARMONIA Dual-Platform Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v2.3.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Package macOS ARM64 (DMG + ZIP)
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Compile macOS native helpers (AU / CLAP / Speech)
+        run: |
+          clang -O2 -fobjc-arc -framework Foundation -framework AppKit -framework AudioToolbox -framework AVFoundation electron/au-host-macos.m -o electron/harmonia-au-host
+          swiftc -O electron/speech-macos.swift -o electron/harmonia-speech
+          if [ -f electron/clap-host.cpp ]; then
+            clang++ -O2 -std=c++17 -ObjC++ -framework Foundation -framework AppKit electron/clap-host.cpp -o electron/harmonia-clap-host
+          fi
+      - run: npm run build
+      - run: npm test
+      - name: Package DMG & ZIP (auto-signs & notarizes if Apple Secrets configured)
+        env:
+          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npm run package:dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
+            dist/v*/*.dmg
+            dist/v*/*macos*.zip
+            dist/v*/SHA256SUMS-macOS-*.txt
+
+  build-windows:
+    name: Package Windows x64 (NSIS EXE + Portable ZIP)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Compile Windows CLAP host (optional if clang++/cl present)
+        shell: pwsh
+        run: |
+          if (Test-Path electron/clap-host.cpp) {
+            if (Get-Command cl -ErrorAction SilentlyContinue) {
+              cl /O2 /std:c++17 /EHsc electron/clap-host.cpp user32.lib /Fe:electron/harmonia-clap-host.exe
+            }
+          }
+      - run: npm run build
+      - run: npm test
+      - name: Package Windows EXE & Portable ZIP (auto-signs if Cert Secrets configured)
+        env:
+          WIN_CERT_FILE: ${{ secrets.WIN_CERT_FILE }}
+          WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: npm run package:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            dist/v*/*.exe
+            dist/v*/*win-x64-portable.zip
+            dist/v*/SHA256SUMS-Windows-*.txt

@@ -20,10 +20,10 @@ test('synth rejects feedback, disconnected outputs, duplicate identifiers and in
   const bad = defaultSynth(); bad.cables.push({from:'OSC1',to:'FILTER1',port:'cutoff',gain:1}); assert.throws(()=>validateSynth(bad),/LFO/);
 });
 test('Reface basic example imports with explicit conversion warning; Juno DCO is rejected', () => {
-  const file = new URL('../../incoming/reface-studio/reference/docs/example-design.json',import.meta.url);
+  const file = new URL('./fixtures/example-design.json',import.meta.url);
   const r = importSynth(JSON.parse(fs.readFileSync(file,'utf8')));
   assert.equal(r.design.nodes.length,5); assert.ok(r.warnings.length); validateSynth(r.design);
-  const d = JSON.parse(fs.readFileSync(new URL('../../incoming/reface-studio/reference/examples/Juno60.reface.synth.design',import.meta.url),'utf8'));
+  const d = JSON.parse(fs.readFileSync(new URL('./fixtures/Juno60.reface.synth.design',import.meta.url),'utf8'));
   assert.throws(()=>importSynth(d),/dco/);
 });
 test('LFO routes and polyphony bounds are validated independently of UI', () => {

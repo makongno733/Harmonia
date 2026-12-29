@@ -16,7 +16,9 @@ class MuselineCompressorProcessor extends AudioWorkletProcessor {
       { name: 'knee', defaultValue: 6, minValue: 0, maxValue: 24, automationRate: 'k-rate' },
       { name: 'gateOn', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'gateThreshold', defaultValue: -55, minValue: -80, maxValue: -10, automationRate: 'k-rate' },
-      { name: 'gateRelease', defaultValue: 0.12, minValue: 0.01, maxValue: 1, automationRate: 'k-rate' }
+      { name: 'gateRelease', defaultValue: 0.12, minValue: 0.01, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'sidechainOn', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'sidechainGain', defaultValue: 1, minValue: 0.25, maxValue: 4, automationRate: 'k-rate' }
     ];
   }
   constructor() {
@@ -35,6 +37,7 @@ class MuselineCompressorProcessor extends AudioWorkletProcessor {
     if (this.__blocks === undefined) this.__blocks = 0;
     if (++this.__blocks % 8 === 0) this.port.postMessage({ reductionDb: this.reductionDb });
     const input = inputs[0];
+    const sidechain = inputs[1];
     const output = outputs[0];
     if (!input || input.length === 0 || !output || output.length === 0) return true;
     const threshold = parameters.threshold[0];
@@ -50,18 +53,31 @@ class MuselineCompressorProcessor extends AudioWorkletProcessor {
     const gateThreshold = parameters.gateThreshold[0];
     const gateReleaseCoef = Math.exp(-1 / (Math.max(0.005, parameters.gateRelease[0]) * sampleRate));
     const gateAttackCoef = Math.exp(-1 / (0.003 * sampleRate));
+    const useSidechain = (parameters.sidechainOn?.[0] || 0) > 0.5 && sidechain && sidechain.length > 0 && sidechain[0]?.length >= length;
+    const scGain = Math.max(0.25, Math.min(4, parameters.sidechainGain?.[0] ?? 1));
+    const scChannels = useSidechain ? sidechain.length : 0;
     for (let i = 0; i < length; i++) {
-      let peak = 0;
+      let mainPeak = 0;
       for (let c = 0; c < channels; c++) {
         const value = input[c][i];
         const magnitude = value < 0 ? -value : value;
-        if (magnitude > peak) peak = magnitude;
+        if (magnitude > mainPeak) mainPeak = magnitude;
       }
-      const levelDb = 20 * Math.log10(peak > 1e-7 ? peak : 1e-7);
-      const gateTarget = !gateOn || levelDb >= gateThreshold ? 1 : 0;
+      let detPeak = mainPeak;
+      if (useSidechain) {
+        detPeak = 0;
+        for (let c = 0; c < scChannels; c++) {
+          const v = sidechain[c][i] * scGain;
+          const mag = v < 0 ? -v : v;
+          if (mag > detPeak) detPeak = mag;
+        }
+      }
+      const mainDb = 20 * Math.log10(mainPeak > 1e-7 ? mainPeak : 1e-7);
+      const detDb = 20 * Math.log10(detPeak > 1e-7 ? detPeak : 1e-7);
+      const gateTarget = !gateOn || mainDb >= gateThreshold ? 1 : 0;
       const gateCoef = gateTarget > this.gateGain ? gateAttackCoef : gateReleaseCoef;
       this.gateGain = gateCoef * this.gateGain + (1 - gateCoef) * gateTarget;
-      const over = levelDb - threshold;
+      const over = detDb - threshold;
       let targetReduction = 0;
       if (knee > 0 && over > -knee / 2 && over < knee / 2) {
         const shifted = over + knee / 2;
@@ -126,7 +142,7 @@ export function createTrackCompressor(ctx, mix, options = {}) {
   const knee = Number.isFinite(options.knee) ? options.knee : (Number.isFinite(mix?.compKnee) ? mix.compKnee : 6);
   if (state.get(ctx) === true) {
     const node = new AudioWorkletNode(ctx, 'museline-compressor', {
-      numberOfInputs: 1,
+      numberOfInputs: 2,
       numberOfOutputs: 1,
       channelCount: 2,
       channelCountMode: 'explicit',
@@ -140,18 +156,27 @@ export function createTrackCompressor(ctx, mix, options = {}) {
         knee,
         gateOn: gate?.on ? 1 : 0,
         gateThreshold: gate?.threshold ?? -55,
-        gateRelease: gate?.release ?? 0.12
+        gateRelease: gate?.release ?? 0.12,
+        sidechainOn: mix?.sidechainSourceId ? 1 : 0,
+        sidechainGain: Number.isFinite(mix?.sidechainGain) ? Math.max(0.25, Math.min(4, mix.sidechainGain)) : 1
       }
     });
     return {
       node,
       mode: 'worklet',
+      supportsSidechain: true,
       setMix(next) {
         node.parameters.get('threshold').value = next.compThreshold;
         node.parameters.get('ratio').value = next.compRatio;
         if (Number.isFinite(next.compAttack)) node.parameters.get('attack').value = Math.max(0.0005, Math.min(0.5, next.compAttack));
         if (Number.isFinite(next.compRelease)) node.parameters.get('release').value = Math.max(0.005, Math.min(2, next.compRelease));
         if (Number.isFinite(next.compKnee)) node.parameters.get('knee').value = Math.max(0, Math.min(24, next.compKnee));
+        node.parameters.get('sidechainOn').value = next.sidechainSourceId ? 1 : 0;
+        if (Number.isFinite(next.sidechainGain)) node.parameters.get('sidechainGain').value = Math.max(0.25, Math.min(4, next.sidechainGain));
+      },
+      setSidechain(enabled, gain = 1) {
+        node.parameters.get('sidechainOn').value = enabled ? 1 : 0;
+        node.parameters.get('sidechainGain').value = Math.max(0.25, Math.min(4, Number(gain) || 1));
       },
       setGate(nextGate) {
         node.parameters.get('gateOn').value = nextGate?.on ? 1 : 0;

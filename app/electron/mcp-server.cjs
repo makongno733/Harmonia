@@ -11,7 +11,7 @@ const { pathToFileURL } = require('node:url');
 
 const loadSrc = (rel) => import(pathToFileURL(path.resolve(__dirname, '..', 'src', rel)).href);
 
-let SERVER_VERSION = '2.2.1';
+let SERVER_VERSION = '2.3.0';
 try {
   const pkg = require('../package.json');
   if (pkg?.version) SERVER_VERSION = String(pkg.version);

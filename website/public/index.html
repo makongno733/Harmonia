@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HARMONIA · 和律 2.2.1 — 完全开源像素硬件数字音乐工作站</title>
-  <meta name="description" content="HARMONIA · 和律 v2.2.1 官方网站（MIT 开源完结版）：原创像素硬件美学与硬核多轨音频架构，集成多歌姬舞台（14 款调音 + 2D 情绪 XY 盘 + 自动增益）、声音后期实验室（智能降噪 + 12 场景）、FL 风格集中导出中心（MP3/WAV/FLAC/M4A/DSD64）、AU/VST3/VOCALOID 桥接、Pro Sampler 与 36 工具自主编曲引擎。支持 macOS Apple Silicon 与 Windows x64 免费开源下载，欢迎全球开发者共建。" />
+  <title>HARMONIA · 和律 2.3.0 — 完全开源像素硬件数字音乐工作站</title>
+  <meta name="description" content="HARMONIA · 和律 v2.3.0 官方网站（MIT 开源旗舰打磨版）：零 Python 原生 ONNX DiffSinger、原生跨平台 CLAP 1.2 + AU 宿主、多拍号与曲中变速曲线、WSOLA 音频 Warp 与真实录音 Melodyne 修音、真音频总线侧链与 MIDI Learn、零 FFmpeg 原生 MP3 + 真压缩 FLAC、自包含 .harmonia 便携工程包、增量差分撤销与 High-DPI Canvas 2D 虚拟视口。支持 macOS Apple Silicon 与 Windows x64 免费开源下载。" />
   <meta name="theme-color" content="#050505" />
-  <meta property="og:title" content="HARMONIA · 和律 2.2.1 — MIT Open Source DAW" />
-  <meta property="og:description" content="核心开发完结 · MIT 完全开源 · 多歌姬舞台 · 声音后期实验室 · 原生 MP3 导出 · macOS & Windows 免费下载，欢迎 PR 共建" />
+  <meta property="og:title" content="HARMONIA · 和律 2.3.0 — MIT Open Source DAW" />
+  <meta property="og:description" content="v2.3.0 旗舰打磨 · MIT 完全开源 · 零 Python 原生 ONNX 歌姬 · 原生 CLAP/AU 宿主 · 多拍号/变速 · 真实录音修音 · macOS & Windows 免费下载" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://harmonia.kongnoma279.com/" />
   <meta property="og:image" content="https://harmonia.kongnoma279.com/assets/screens/08-vocal-studio-stage.png" />
@@ -38,7 +38,7 @@
             <path d="M206.5 2l3.8 1.8 7.7 20.7-3.6 2-2.3-6.2h-10.8l-2.3 6.2-3.4-2L206.5 2zm.9 6.4-3.7 9.1h7.6l-3.9-9.1z"/>
           </g>
         </svg>
-        <span class="brand-sub">和律 · EDITION 2.2.1 · MIT</span>
+        <span class="brand-sub">和律 · EDITION 2.3.0 · MIT</span>
       </a>
 
       <div class="nav-right">
@@ -55,7 +55,7 @@
     <section class="hero">
       <div class="container">
         <div class="hero-center">
-          <p class="kicker" id="detected-os-meta">EDITION 2.2.1 · MIT OPEN SOURCE · MACOS ARM64 &amp; WINDOWS X64</p>
+          <p class="kicker" id="detected-os-meta">EDITION 2.3.0 · MIT OPEN SOURCE · MACOS ARM64 &amp; WINDOWS X64</p>
           <h1 class="editorial-title">
             精工声学工作站，<br />
             <em>现已完全开源共建。</em>
@@ -68,11 +68,11 @@
           <div class="hero-actions">
             <a class="btn-alabaster" id="primary-dl-btn" href="/download/macos">
               <span id="primary-dl-title">下载 macOS (.dmg)</span>
-              <small id="primary-dl-meta">v2.2.1 · 281 MB</small>
+              <small id="primary-dl-meta">v2.3.0 · 293 MB</small>
             </a>
             <a class="btn-hairline" id="secondary-dl-btn" href="/download/windows">
               <span id="secondary-dl-title">Windows x64 安装版</span>
-              <small id="secondary-dl-meta">247 MB</small>
+              <small id="secondary-dl-meta">269 MB</small>
             </a>
           </div>
 
@@ -85,7 +85,7 @@
             <span class="dot"></span>
             <a href="#community">参与开源共建</a>
             <span class="dot"></span>
-            <a href="https://github.com/makongno733/Harmonia/releases/tag/v2.2.1" target="_blank" rel="noopener noreferrer">Release v2.2.1 ↗</a>
+            <a href="https://github.com/makongno733/Harmonia/releases/tag/v2.3.0" target="_blank" rel="noopener noreferrer">Release v2.3.0 ↗</a>
           </div>
         </div>
 
@@ -212,47 +212,47 @@
             </div>
             <h3>Super Music Agent 2.0 &amp; Live MCP</h3>
             <p>36 个结构化 DAW 工具直连底层工程状态。支持读谱分析、区间离线 PCM 混音听诊、动机展开、SSE 流式思考链、0–100 六维自检，以及打包即用的外置标准 MCP Server。</p>
-            <div class="cell-spec">36 TOOLS · PCM AUDIO AUDIT · LIVE MCP v2.2.1</div>
+            <div class="cell-spec">36 TOOLS · PCM AUDIO AUDIT · LIVE MCP v2.3.0</div>
           </article>
 
           <article class="atelier-cell">
             <div class="cell-top">
               <span class="roman">II</span>
-              <span class="sub-code">HARDWARE DSP &amp; POST-FX</span>
+              <span class="sub-code">HARDWARE DSP &amp; SIDECHAIN</span>
             </div>
-            <h3>像素单块 × 8 段 FFT 均衡 × 后期实验室</h3>
-            <p>9 款压铸实体单块支持实时拖拽重排与 A/B 干湿直通；内置 60fps 实时 FFT Pro-Q、SG-1 激励器与声音后期实验室（智能降噪、离线 FFT 频谱减法与 12 种电话亭/收音机声学场景）。</p>
-            <div class="cell-spec">9 STOMPBOXES · FFT EQ · 12 POST-FX SCENES</div>
+            <h3>像素单块 × 真总线侧链 × 真实录音修音</h3>
+            <p>9 款压铸实体单块配 60fps FFT Pro-Q、SG-1 激励器与声音后期实验室；v2.3.0 新增 2 输入真音频总线侧链压缩器、WSOLA 变速不变调 Warp、真实录音 Melodyne 音准精修与多 Take 划选 Comping。</p>
+            <div class="cell-spec">SIDECHAIN BUS · WSOLA WARP · AUDIO MELODYNE</div>
           </article>
 
           <article class="atelier-cell">
             <div class="cell-top">
               <span class="roman">III</span>
-              <span class="sub-code">EXPORT &amp; SAMPLING</span>
+              <span class="sub-code">EXPORT, METER &amp; BUNDLE</span>
             </div>
-            <h3>FL 风格集中导出中心 &amp; Pro Sampler</h3>
-            <p>一键导出 WAV（16/24/32-bit float）、原生 MP3、FLAC、M4A、DSD64、UTF-8 MIDI 与全轨分轨 Stems；Pro Sampler 支持拖拽持久化采样、波形精剪、16 打击垫与 6 套电音故障切片引擎。</p>
-            <div class="cell-spec">MP3 / WAV / FLAC / DSD64 · 16 PADS · STEMS</div>
+            <h3>零依赖无损导出 · 多拍号变速 · .harmonia 包</h3>
+            <p>内置零 FFmpeg 320k MP3 与真压缩 RFC 9639 FLAC、24/32-bit WAV、DSD64 与 Stems；支持 3/4·6/8·5/4·7/8 曲中变拍与线性变速曲线，以及单文件自包含 <code>.harmonia</code> 便携工程包跨机秒开。</p>
+            <div class="cell-spec">ZERO-FFMPEG MP3/FLAC · TEMPO MAP · .HARMONIA</div>
           </article>
 
           <article class="atelier-cell">
             <div class="cell-top">
               <span class="roman">IV</span>
-              <span class="sub-code">MULTI-ENGINE VOCAL STUDIO</span>
+              <span class="sub-code">NATIVE ONNX VOCAL &amp; CLAP/AU</span>
             </div>
-            <h3>多歌姬舞台、音高精修与插件桥接</h3>
-            <p>统一支持 4 位内置即唱歌姬、UTAU、DiffSinger 自动声库发现与 VOCALOID5/6 `.vpr` 桥接，配 14 款大师调音、情绪 XY 盘、人声自动增益、OpenUtau <code>.ustx</code> 互导及 macOS 原生 AU 宿主。</p>
-            <div class="cell-spec">UTAU · DIFFSINGER · VOCALOID · AU HOST</div>
+            <h3>零 Python ONNX 歌姬与原生 CLAP / AU 宿主</h3>
+            <p>内置 C++ ONNX Runtime 神经歌声引擎（免装 Python 毫秒级直唱 DiffSinger），融合 UTAU / VOCALOID <code>.vpr</code> / 14 款大师调音；新增跨平台原生 C++ CLAP 1.2 宿主与 macOS AU 实时试听。</p>
+            <div class="cell-spec">NATIVE ONNX · CLAP 1.2 · AU LIVE · VOCALOID</div>
           </article>
 
           <article class="atelier-cell">
             <div class="cell-top">
               <span class="roman">V</span>
-              <span class="sub-code">CONSOLE &amp; ERGONOMICS</span>
+              <span class="sub-code">CONSOLE, MIDI LEARN &amp; ENGINE</span>
             </div>
-            <h3>Pro Console 混音台与无鼠标流</h3>
-            <p>IEC 对数推子、−3 dB 恒定功率声像、Sticky Master LUFS 响度与立体声相位表；钢琴窗支持 Q 长按写入 / W 删除 / E 裁剪与罗马数字调式键盘；全软件任意槽位自由拖拽。</p>
-            <div class="cell-spec">6 INSERT SLOTS · Q/W/E FLOW · UNIVERSAL DRAG</div>
+            <h3>Pro Console · 硬件 MIDI Learn · 虚拟视口引擎</h3>
+            <p>IEC 对数推子、LUFS / 相位表与外接硬件控制器一键 MIDI Learn；v2.3.0 升级增量差分撤销栈（内存压缩 2,135×）与 High-DPI Canvas 2D 虚拟视口，万级音符大工程 120fps 丝滑编曲。</p>
+            <div class="cell-spec">MIDI LEARN · 2135× DELTA UNDO · CANVAS 2D</div>
           </article>
 
           <article class="atelier-cell">
@@ -272,7 +272,7 @@
     <section class="binaries-section" id="binaries">
       <div class="container">
         <div class="chapter-head">
-          <span class="chapter-kicker">BINARY DISTRIBUTION · VERSION 2.2.1 · MIT OPEN SOURCE</span>
+          <span class="chapter-kicker">BINARY DISTRIBUTION · VERSION 2.3.0 · MIT OPEN SOURCE</span>
           <h2>官方正式发行包</h2>
         </div>
 
@@ -290,11 +290,11 @@
               <strong>macOS · Apple Silicon (DMG)</strong>
               <small>M1–M4 · macOS 14+ · 拖放安装盘 <em class="rec-tag" hidden>RECOMMENDED</em></small>
             </div>
-            <div class="rt-file"><code>Harmonia-2.2.1-mac-arm64.dmg</code></div>
-            <div class="rt-size">281 MB</div>
+            <div class="rt-file"><code>Harmonia-2.3.0-mac-arm64.dmg</code></div>
+            <div class="rt-size">293 MB</div>
             <div class="rt-sha">
-              <code title="73013b85015e38e8169a4d7d594fb1ec770d9b434bfab096c2d8d811f574de3b">73013b85…f574de3b</code>
-              <button class="copy-mini" type="button" data-copy="73013b85015e38e8169a4d7d594fb1ec770d9b434bfab096c2d8d811f574de3b">COPY</button>
+              <code title="b156ce0e2b9a6af2a62ecce4e2ebe28c8f5fe908d40c15ffc33a12f390930b59">b156ce0e…0930b59</code>
+              <button class="copy-mini" type="button" data-copy="b156ce0e2b9a6af2a62ecce4e2ebe28c8f5fe908d40c15ffc33a12f390930b59">COPY</button>
             </div>
             <div class="rt-act">
               <a class="btn-row btn-alabaster" href="/download/macos">DOWNLOAD .DMG</a>
@@ -306,11 +306,11 @@
               <strong>macOS · Apple Silicon (ZIP)</strong>
               <small>M1–M4 · 适用于终端一行零拦截安装</small>
             </div>
-            <div class="rt-file"><code>Harmonia-2.2.1-macos-arm64.zip</code></div>
-            <div class="rt-size">277 MB</div>
+            <div class="rt-file"><code>Harmonia-2.3.0-macos-arm64.zip</code></div>
+            <div class="rt-size">290 MB</div>
             <div class="rt-sha">
-              <code title="526ed709639dd02db0494a22c1556781952cf0c881d95ce90d76d979f9f8472e">526ed709…f9f8472e</code>
-              <button class="copy-mini" type="button" data-copy="526ed709639dd02db0494a22c1556781952cf0c881d95ce90d76d979f9f8472e">COPY</button>
+              <code title="a3edcbe5dcb77a0ddcca45e857a3ab6f33ffc5d4f8bf72319468aa60a331725d">a3edcbe5…a331725d</code>
+              <button class="copy-mini" type="button" data-copy="a3edcbe5dcb77a0ddcca45e857a3ab6f33ffc5d4f8bf72319468aa60a331725d">COPY</button>
             </div>
             <div class="rt-act">
               <a class="btn-row btn-hairline" href="/download/macos-zip">DOWNLOAD .ZIP</a>
@@ -323,10 +323,10 @@
               <small>Windows 10 / 11 · 安装向导（免管理员） <em class="rec-tag" hidden>RECOMMENDED</em></small>
             </div>
             <div class="rt-file"><code>Harmonia-Setup-x64.exe</code></div>
-            <div class="rt-size">247 MB</div>
+            <div class="rt-size">269 MB</div>
             <div class="rt-sha">
-              <code title="4d73daa1fb51383884e99e779955eca034a7388fbce56166ba30868f18b8b1bb">4d73daa1…18b8b1bb</code>
-              <button class="copy-mini" type="button" data-copy="4d73daa1fb51383884e99e779955eca034a7388fbce56166ba30868f18b8b1bb">COPY</button>
+              <code title="7cafcbae10cec63875737acb2d608d0857e77728b81c8c27d4aa40b919283c18">7cafcbae…19283c18</code>
+              <button class="copy-mini" type="button" data-copy="7cafcbae10cec63875737acb2d608d0857e77728b81c8c27d4aa40b919283c18">COPY</button>
             </div>
             <div class="rt-act">
               <a class="btn-row btn-hairline" href="/download/windows">DOWNLOAD .EXE</a>
@@ -338,11 +338,11 @@
               <strong>Windows · x64 Portable</strong>
               <small>免安装绿色包 · 解压即运行</small>
             </div>
-            <div class="rt-file"><code>Harmonia-2.2.1-win-x64-portable.zip</code></div>
-            <div class="rt-size">315 MB</div>
+            <div class="rt-file"><code>Harmonia-2.3.0-win-x64-portable.zip</code></div>
+            <div class="rt-size">343 MB</div>
             <div class="rt-sha">
-              <code title="4841ddc6924e80931a99969fd38c83a59af3efd25994eafe9b78a49d285dd51b">4841ddc6…285dd51b</code>
-              <button class="copy-mini" type="button" data-copy="4841ddc6924e80931a99969fd38c83a59af3efd25994eafe9b78a49d285dd51b">COPY</button>
+              <code title="d204be99422ee41ccff51a9c55a3804fe131dad553883b00355cf541f9c09c9d">d204be99…f9c09c9d</code>
+              <button class="copy-mini" type="button" data-copy="d204be99422ee41ccff51a9c55a3804fe131dad553883b00355cf541f9c09c9d">COPY</button>
             </div>
             <div class="rt-act">
               <a class="btn-row btn-hairline" href="/download/windows-portable">DOWNLOAD .ZIP</a>
@@ -355,7 +355,7 @@
           <div class="ledger-links">
             <a href="/download/checksums">SHA256SUMS.TXT</a>
             <a href="/api/release">RELEASE JSON</a>
-            <a href="https://github.com/makongno733/Harmonia/releases/tag/v2.2.1" target="_blank" rel="noopener noreferrer">GITHUB RELEASE ↗</a>
+            <a href="https://github.com/makongno733/Harmonia/releases/tag/v2.3.0" target="_blank" rel="noopener noreferrer">GITHUB RELEASE ↗</a>
           </div>
         </div>
       </div>
@@ -377,14 +377,14 @@
               <code>curl -fSL https://harmonia.kongnoma279.com/download/macos-zip -o /tmp/Harmonia.zip &amp;&amp; rm -rf /Applications/Harmonia.app &amp;&amp; ditto -xk /tmp/Harmonia.zip /Applications &amp;&amp; rm -f /tmp/Harmonia.zip &amp;&amp; open /Applications/Harmonia.app</code>
               <button class="copy-mini" type="button" data-copy="curl -fSL https://harmonia.kongnoma279.com/download/macos-zip -o /tmp/Harmonia.zip && rm -rf /Applications/Harmonia.app && ditto -xk /tmp/Harmonia.zip /Applications && rm -f /tmp/Harmonia.zip && open /Applications/Harmonia.app">COPY</button>
             </div>
-            <p class="v-sub-p"><strong>方式二 · 图形化 <code>.dmg</code> 拖放安装</strong>：双击 <code>Harmonia-2.2.1-mac-arm64.dmg</code> 将 <code>Harmonia.app</code> 拖入旁边的 <code>Applications</code> 图标；如首次双击触发系统拦截，打开「系统设置 → 隐私与安全性」点「仍要打开」，或执行下方命令解除隔离并核验 SHA-256：</p>
+            <p class="v-sub-p"><strong>方式二 · 图形化 <code>.dmg</code> 拖放安装</strong>：双击 <code>Harmonia-2.3.0-mac-arm64.dmg</code> 将 <code>Harmonia.app</code> 拖入旁边的 <code>Applications</code> 图标；如首次双击触发系统拦截，打开「系统设置 → 隐私与安全性」点「仍要打开」，或执行下方命令解除隔离并核验 SHA-256：</p>
             <div class="cmd-row dim">
               <code>xattr -cr /Applications/Harmonia.app &amp;&amp; open /Applications/Harmonia.app</code>
               <button class="copy-mini" type="button" data-copy="xattr -cr /Applications/Harmonia.app && open /Applications/Harmonia.app">COPY</button>
             </div>
             <div class="cmd-row dim">
-              <code>shasum -a 256 Harmonia-2.2.1-mac-arm64.dmg</code>
-              <button class="copy-mini" type="button" data-copy="shasum -a 256 Harmonia-2.2.1-mac-arm64.dmg">COPY</button>
+              <code>shasum -a 256 Harmonia-2.3.0-mac-arm64.dmg</code>
+              <button class="copy-mini" type="button" data-copy="shasum -a 256 Harmonia-2.3.0-mac-arm64.dmg">COPY</button>
             </div>
           </div>
 
@@ -415,7 +415,7 @@
             <span class="chapter-kicker">OPEN SOURCE · MIT LICENSE · COMMUNITY EDITION</span>
             <h2>开发完结 · 欢迎全球开发者一起共建</h2>
             <p>
-              <strong>HARMONIA · 和律 v2.2.1</strong> 核心版本已开发完成，并正式以 <strong>MIT 开源协议</strong> 向所有人开放全部源码（渲染层音频 DSP、SoundFont/歌声合成、Electron 原生宿主与官网）。无论你想修复细节、扩展新合成器/插件宿主、优化跨平台体验，还是提交原创示例曲与多语言翻译，都非常欢迎 Fork 并提 PR 一起修改！
+              <strong>HARMONIA · 和律 v2.3.0</strong> 旗舰打磨版已完成 13 项底层与功能升级，并以 <strong>MIT 开源协议</strong> 向所有人开放全部源码（渲染层音频 DSP、零 Python ONNX 歌声合成、C++ CLAP/AU 原生宿主与官网）。无论你想修复细节、扩展新合成器/插件宿主、优化跨平台体验，还是提交原创示例曲与多语言翻译，都非常欢迎 Fork 并提 PR 一起修改！
             </p>
             <div class="community-contact">
               <span>CONTACT / 交流联系：</span>
@@ -430,7 +430,7 @@
             </a>
             <a class="btn-hairline community-btn" href="https://github.com/makongno733/Harmonia/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">
               <span>阅读贡献指南 (CONTRIBUTING)</span>
-              <small>目录说明 · 303 项测试 · PR 规范 ↗</small>
+              <small>目录说明 · 323 项测试 · PR 规范 ↗</small>
             </a>
             <a class="btn-hairline community-btn" href="https://github.com/makongno733/Harmonia/issues" target="_blank" rel="noopener noreferrer">
               <span>提交反馈 / 功能构想 (Issues)</span>

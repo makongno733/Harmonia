@@ -23,13 +23,16 @@ export const DEFAULT_TRACK_MIX = Object.freeze({
   compMix: 1,        // 干湿比（1 = 全湿）
   send: 0,           // 混响发送量（0..1）
   stereoWidth: 1,    // 立体声宽度（0 = 单声道, 1 = 原声, 2 = 展宽）
-  phaseInvert: false // 极性反相 Ø
+  phaseInvert: false,// 极性反相 Ø
+  sidechainSourceId: '', // 侧链触发源轨 ID（空串 = 自压缩）
+  sidechainGain: 1   // 侧链检波灵敏度增益（0.25..4）
 });
 
 export const MIX_LIMITS = Object.freeze({
   compThreshold: [-60, 0], compRatio: [1, 20],
   compAttack: [0.0005, 0.5], compRelease: [0.01, 2], compKnee: [0, 24],
-  compMakeup: [-12, 24], compMix: [0, 1], send: [0, 1], stereoWidth: [0, 2]
+  compMakeup: [-12, 24], compMix: [0, 1], send: [0, 1], stereoWidth: [0, 2],
+  sidechainGain: [0.25, 4]
 });
 
 function setSmoothParam(ctx, param, value) {
@@ -79,6 +82,8 @@ export function normalizeMix(mix) {
   }
   output.bypassEq = mix.bypassEq === true;
   output.phaseInvert = mix.phaseInvert === true;
+  output.sidechainSourceId = typeof mix.sidechainSourceId === 'string' ? mix.sidechainSourceId.trim() : '';
+  if (mix.sidechainGain !== undefined) output.sidechainGain = clampMixValue('sidechainGain', Number(mix.sidechainGain));
   if (mix.stereoWidth !== undefined) output.stereoWidth = clampMixValue('stereoWidth', Number(mix.stereoWidth));
   if (Array.isArray(mix.eq)) {
     output.eq = normalizeBands(mix.eq);
@@ -447,6 +452,9 @@ export function createChannel(ctx, track, { master, reverbInput, solo = false, i
     },
     eqNodes, comp, fader, panner, send, shaper, ampBass, ampMid, ampTreble, cabLow, cabHigh, ampOut, phaseNode,
     compressorMode: compressor.mode,
+    supportsSidechain: Boolean(compressor.supportsSidechain),
+    sidechainTap: analyser,
+    setSidechain: (enabled, scGain) => compressor.setSidechain?.(enabled, scGain),
     /** 鼓件输入：鼓组轨道按部件取总线，其它轨道回落到轨道输入。 */
     pieceInput(pieceId) {
       const bus = drumBuses.get(pieceId);
@@ -611,6 +619,49 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
     }));
   }
 
+  // 多轨真实音频总线侧链路由（防环路检测）：把触发轨（如底鼓）输出接入目标轨压缩器 input #1
+  const sidechainLinks = new Map(); // targetTrackId -> { sourceId, node }
+  const wireSidechains = (proj) => {
+    // 清理旧侧链连线
+    for (const [, link] of sidechainLinks) {
+      try { link.srcTap.disconnect(link.dstComp, 0, 1); } catch {}
+    }
+    sidechainLinks.clear();
+    const scMap = new Map();
+    for (const t of proj.tracks || []) {
+      const srcId = t.mix?.sidechainSourceId;
+      if (srcId && srcId !== t.id && channels.has(srcId)) scMap.set(t.id, srcId);
+    }
+    const createsCycle = (targetId, sourceId) => {
+      const seen = new Set([targetId]);
+      let cur = sourceId;
+      while (cur) {
+        if (seen.has(cur)) return true;
+        seen.add(cur);
+        cur = scMap.get(cur);
+      }
+      return false;
+    };
+    for (const t of proj.tracks || []) {
+      const dstCh = channels.get(t.id);
+      if (!dstCh || !dstCh.supportsSidechain) continue;
+      const srcId = scMap.get(t.id);
+      if (srcId && !createsCycle(t.id, srcId)) {
+        const srcCh = channels.get(srcId);
+        if (srcCh?.sidechainTap) {
+          try {
+            srcCh.sidechainTap.connect(dstCh.comp, 0, 1);
+            dstCh.setSidechain(true, t.mix?.sidechainGain ?? 1);
+            sidechainLinks.set(t.id, { sourceId: srcId, srcTap: srcCh.sidechainTap, dstComp: dstCh.comp });
+            continue;
+          } catch {}
+        }
+      }
+      dstCh.setSidechain(false, 1);
+    }
+  };
+  wireSidechains(project);
+
   return {
     master: masterGain,
     channels,
@@ -618,6 +669,7 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
     masterAnalyser,
     masterAnalyserL,
     masterAnalyserR,
+    get sidechainCount() { return sidechainLinks.size; },
     get solo() { return currentSolo; },
     setMasterGain(level) {
       const clamped = Math.max(0, Math.min(2.0, Number.isFinite(level) ? level : DEFAULT_MASTER_GAIN));
@@ -639,6 +691,7 @@ export function buildMixGraph(ctx, project, { includeMuted = false, limiter: wit
         if (!channel) continue;
         channel.applyTrack(track, currentSolo);
       }
+      wireSidechains(nextProject);
       const level = Number.isFinite(nextProject.masterGain) ? nextProject.masterGain : DEFAULT_MASTER_GAIN;
       setSmoothParam(ctx, masterGain.gain, Math.max(0, Math.min(2.0, level)));
       applyMasterGoodizer(nextProject.masterGoodizer);

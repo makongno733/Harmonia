@@ -1,6 +1,6 @@
 # HARMONIA · 和律 — Desktop App (`app/`)
 
-当前版本：**`v2.2.1`**（MIT 开源正式版） · 支持 **macOS 14+ (Apple Silicon)** 与 **Windows 10/11 (x64)**。
+当前版本：**`v2.3.0`**（MIT 开源旗舰打磨版） · 支持 **macOS 14+ (Apple Silicon)** 与 **Windows 10/11 (x64)**。
 
 完整项目说明、功能预览与下载链接请查看仓库根目录的 [README.md](../README.md)，参与开发与提交 PR 请查看 [CONTRIBUTING.md](../CONTRIBUTING.md)。
 
@@ -14,7 +14,7 @@
 npm install                 # 安装依赖
 npm run build               # esbuild 打包渲染层 (build/renderer.js) + 外置 MCP Server (build/harmonia-mcp-server.cjs)
 npm start                   # 构建并启动桌面版 HARMONIA
-npm test                    # 运行全部 303 项单元测试与回归测试
+npm test                    # 运行全部 323 项单元测试与回归测试
 npm run foundation:check    # 工程模型基座校验
 npm run mcp                 # 启动标准 stdio MCP Server（自动连接运行中的 Live Bridge）
 ```
@@ -42,12 +42,12 @@ npm run package:dmg
 npm run package:win
 ```
 
-输出产物位于 `../dist/v2.2.1/`：
-- `Harmonia-2.2.1-mac-arm64.dmg`
-- `Harmonia-2.2.1-macos-arm64.zip`
+输出产物位于 `../dist/v2.3.0/`：
+- `Harmonia-2.3.0-mac-arm64.dmg`
+- `Harmonia-2.3.0-macos-arm64.zip`
 - `Harmonia-Setup-x64.exe`
-- `Harmonia-2.2.1-win-x64-portable.zip`
-- `SHA256SUMS-v2.2.1.txt`
+- `Harmonia-2.3.0-win-x64-portable.zip`
+- `SHA256SUMS-v2.3.0.txt`
 
 ---
 

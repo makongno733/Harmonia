@@ -245,8 +245,19 @@ export function mountVocalStudio({
   let activeCat = ui.activeCat || 'all';
   let discoveredBanks = Array.isArray(state.cachedVoicebankLibrary) ? state.cachedVoicebankLibrary : [];
   let pluginScan = state.cachedPluginScan || null;
+  let diffProbeInfo = state.cachedDiffProbe || null;
   let auditioningSingerId = '';
   let lastVprLaunchAt = ui.lastVprLaunchAt || 0;
+
+  const refreshDiffProbe = async () => {
+    if (!bridge?.diffProbe) return;
+    try {
+      const res = await bridge.diffProbe();
+      diffProbeInfo = res?.ok ? res : (res || null);
+      if (state) state.cachedDiffProbe = diffProbeInfo;
+      paint();
+    } catch {}
+  };
 
   const getTrack = () => project.tracks.find((t) => t.id === state.trackId) || track;
   const getPattern = () => {
@@ -769,6 +780,23 @@ export function mountVocalStudio({
     const auCount = pluginScan?.audioUnits?.length || 0;
     const vstCount = pluginScan?.vst3Plugins?.length || 0;
     const isVocaloidActive = activeSinger.engine === 'vocaloid' || t.vocal?.engine === 'vocaloid';
+    const isDiffSingerActive = activeSinger.engine === 'diffsinger' || t.vocal?.engine === 'diffsinger';
+    if (isDiffSingerActive && diffProbeInfo === null && bridge?.diffProbe) {
+      diffProbeInfo = { loading: true };
+      refreshDiffProbe();
+    }
+    const diffsingerBridgeHtml = isDiffSingerActive ? `<div class="vs-vocaloid-bridge vs-diffsinger-bridge" role="region" aria-label="DiffSinger AI 神经歌声运行时">
+      <div class="vs-vb-info">
+        <span class="vs-vb-dot ${diffProbeInfo?.available ? 'synced' : ''}"></span>
+        <b>DiffSinger AI 神经歌声 · ${diffProbeInfo?.loading ? '探测中…' : (diffProbeInfo?.available ? (diffProbeInfo?.engineMode === 'native-onnx' ? '内置 ONNX 引擎就绪（免 Python）' : '本地 Python 运行时就绪') : '尚未配置完整')}</b>
+        <small>${diffProbeInfo?.available ? esc(diffProbeInfo.voicebank || '声库已就绪') : esc((diffProbeInfo?.problems || ['请指定 DiffSinger 声库目录（含 acoustic.onnx）与运行时']).join('；'))}</small>
+      </div>
+      <div class="vs-vb-actions">
+        <button type="button" class="vs-btn primary compact" id="vs-ds-choose-vb" title="选择 DiffSinger 声库目录（内含 acoustic.onnx / dsconfig.yaml）">选声库目录</button>
+        <button type="button" class="vs-btn compact" id="vs-ds-choose-py" title="可选：手动指定 Python 虚拟环境可执行文件（ds-env/bin/python 或 python.exe）">选 Python 环境</button>
+        <button type="button" class="vs-btn subtle compact" id="vs-ds-reprobe" title="重新扫描本机 DiffSinger 声库与运行时">重新探测</button>
+      </div>
+    </div>` : '';
     const vocaloidBridgeHtml = isVocaloidActive ? `<div class="vs-vocaloid-bridge" role="region" aria-label="VOCALOID 洛天依真声库桥接">
       <div class="vs-vb-info">
         <span class="vs-vb-dot ${t.vocal?.syncedAssetId ? 'synced' : ''}"></span>
@@ -805,6 +833,7 @@ export function mountVocalStudio({
         </div>
       </div>
       ${vocaloidBridgeHtml}
+      ${diffsingerBridgeHtml}
 
       <div class="vs-workspace">
         <!-- 左栏：多歌姬全明星画廊 -->
@@ -920,6 +949,35 @@ export function mountVocalStudio({
       refreshLibrary();
     });
     container.querySelector('#vs-open-plugins')?.addEventListener('click', () => openPluginHub?.({ tab: 'vocal' }));
+    container.querySelector('#vs-ds-choose-vb')?.addEventListener('click', async () => {
+      if (!bridge?.diffChooseVoicebank) { toast('请在桌面应用中使用 DiffSinger 声库配置。', 'warn'); return; }
+      try {
+        const res = await bridge.diffChooseVoicebank();
+        if (res?.ok && !res.canceled) {
+          diffProbeInfo = res.probe || null;
+          if (state) state.cachedDiffProbe = diffProbeInfo;
+          toast(res.probe?.available ? 'DiffSinger 声库配置成功，已就绪！' : '已保存声库路径：' + (res.probe?.problems?.join('；') || res.path));
+          paint();
+        }
+      } catch (err) { toast('选择 DiffSinger 声库失败：' + (err?.message || err), 'warn'); }
+    });
+    container.querySelector('#vs-ds-choose-py')?.addEventListener('click', async () => {
+      if (!bridge?.diffChoosePython) { toast('请在桌面应用中使用 Python 环境配置。', 'warn'); return; }
+      try {
+        const res = await bridge.diffChoosePython();
+        if (res?.ok && !res.canceled) {
+          diffProbeInfo = res.probe || null;
+          if (state) state.cachedDiffProbe = diffProbeInfo;
+          toast(res.probe?.available ? 'DiffSinger Python 环境配置成功，已就绪！' : '已保存 Python 路径：' + (res.probe?.problems?.join('；') || res.path));
+          paint();
+        }
+      } catch (err) { toast('选择 Python 环境失败：' + (err?.message || err), 'warn'); }
+    });
+    container.querySelector('#vs-ds-reprobe')?.addEventListener('click', () => {
+      diffProbeInfo = { loading: true };
+      paint();
+      refreshDiffProbe();
+    });
     container.querySelector('#vs-vpr-launch')?.addEventListener('click', launchToVocaloidEditor);
     container.querySelector('#vs-vpr-sync')?.addEventListener('click', () => syncVocaloidWavBack({ pickManually: false }));
     container.querySelector('#vs-vpr-pick')?.addEventListener('click', () => syncVocaloidWavBack({ pickManually: true }));

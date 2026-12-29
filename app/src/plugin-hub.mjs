@@ -25,14 +25,15 @@ export async function openThirdPartyPluginHub({
   toast,
   initialTab = 'all'
 }) {
-  const dialog = openModal('第三方插件与歌姬接口中心 · AU / VST3 / VOCALOID', `
+  const dialog = openModal('第三方插件与歌姬接口中心 · AU / CLAP / VST3 / VOCALOID', `
     <div class="plugin-hub" id="plugin-hub">
       <div class="ph-toolbar">
         <div class="ph-tabs" role="tablist">
           <button type="button" class="ph-tab ${initialTab === 'all' ? 'active' : ''}" data-ph-tab="all">全部</button>
+          <button type="button" class="ph-tab ${initialTab === 'clap' ? 'active' : ''}" data-ph-tab="clap">CLAP 原生</button>
           <button type="button" class="ph-tab ${initialTab === 'vocal' ? 'active' : ''}" data-ph-tab="vocal">歌姬 / VOCALOID</button>
-          <button type="button" class="ph-tab ${initialTab === 'instrument' ? 'active' : ''}" data-ph-tab="instrument">乐器插件 (AU)</button>
-          <button type="button" class="ph-tab ${initialTab === 'effect' ? 'active' : ''}" data-ph-tab="effect">效果插件 (AU)</button>
+          <button type="button" class="ph-tab ${initialTab === 'instrument' ? 'active' : ''}" data-ph-tab="instrument">乐器插件</button>
+          <button type="button" class="ph-tab ${initialTab === 'effect' ? 'active' : ''}" data-ph-tab="effect">效果插件</button>
           <button type="button" class="ph-tab ${initialTab === 'vst3' ? 'active' : ''}" data-ph-tab="vst3">VST3 目录</button>
         </div>
         <div class="ph-tools">
@@ -137,14 +138,17 @@ export async function openThirdPartyPluginHub({
     }
     const t = currentTrack();
     const prevState = getTrackAuState(t, plugin.id);
-    toast(`正在启动 ${plugin.name} 原生 Audio Unit 窗口…`);
+    toast(`正在启动 ${plugin.name} 原生 ${plugin.format === 'CLAP' ? 'CLAP' : 'Audio Unit'} 窗口…`);
     try {
       const res = await bridge.pluginOpenUi({
+        format: plugin.format || 'AU',
+        path: plugin.path || '',
+        clapId: plugin.clapId || '',
         type: plugin.type,
         subtype: plugin.subtype,
         mfrCode: plugin.mfrCode,
         stateBase64: prevState,
-        title: `HARMONIA · ${plugin.name} (${plugin.manufacturer})`
+        title: `HARMONIA · ${plugin.name} (${plugin.manufacturer || plugin.format || 'AU'})`
       });
       if (!res?.ok) {
         toast(`打开 ${plugin.name} 失败：${res?.error || '插件不可用'}`, 'warn');
@@ -173,6 +177,8 @@ export async function openThirdPartyPluginHub({
     }
     const spb = 60 / Math.max(30, project.bpm || 120);
     const notes = p.notes.map((n) => ({
+      start: n.start,
+      duration: Math.max(0.05, n.duration),
       startSec: Number((n.start * spb).toFixed(4)),
       durationSec: Number(Math.max(0.05, n.duration * spb).toFixed(4)),
       pitch: n.pitch,
@@ -182,11 +188,14 @@ export async function openThirdPartyPluginHub({
     toast(`正在用第三方插件 ${plugin.name} 渲染 ${notes.length} 个音符…`);
     try {
       const res = await bridge.pluginRenderInst({
+        format: plugin.format || 'AU',
+        path: plugin.path || '',
+        clapId: plugin.clapId || '',
         type: plugin.type,
         subtype: plugin.subtype,
         mfrCode: plugin.mfrCode,
         stateBase64: getTrackAuState(t, plugin.id),
-        spec: { bpm: project.bpm || 120, sampleRate: 44100, durationSeconds: durSec, notes }
+        spec: { bpm: project.bpm || 120, sampleRate: 44100, durationSec: durSec, durationSeconds: durSec, notes }
       });
       if (!res?.ok || !res.wavBytes?.length) {
         toast(`渲染失败：${res?.error || '插件未返回音频'}`, 'warn');
@@ -239,6 +248,9 @@ export async function openThirdPartyPluginHub({
       }
       const wavIn = encodeAudioBufferToWav(entry.buffer);
       const res = await bridge.pluginRenderFx({
+        format: plugin.format || 'AU',
+        path: plugin.path || '',
+        clapId: plugin.clapId || '',
         type: plugin.type,
         subtype: plugin.subtype,
         mfrCode: plugin.mfrCode,
@@ -276,16 +288,22 @@ export async function openThirdPartyPluginHub({
     }
 
     const aus = scanData.audioUnits || [];
+    const claps = scanData.clapPlugins || [];
     const vst3s = scanData.vst3Plugins || [];
     const vbanks = scanData.vocaloidBanks || [];
+    const allHosted = [...claps, ...aus];
     const q = query.trim().toLowerCase();
     const t = currentTrack();
 
-    sumEl.innerHTML = `<span class="ph-dot ${scanData.auHostAvailable ? 'ok' : ''}"></span>
-      <b>${scanData.auHostAvailable ? 'macOS Audio Unit 原生宿主已就绪' : '跨平台插件目录模式'}</b>
+    const hostLabel = scanData.auHostAvailable && scanData.clapHostAvailable
+      ? '原生 AU + CLAP 双宿主已就绪'
+      : (scanData.clapHostAvailable ? '跨平台 CLAP 原生宿主已就绪' : (scanData.auHostAvailable ? 'macOS AU 原生宿主已就绪' : '插件目录模式'));
+    sumEl.innerHTML = `<span class="ph-dot ${(scanData.auHostAvailable || scanData.clapHostAvailable) ? 'ok' : ''}"></span>
+      <b>${hostLabel}</b>
+      <span>· ${claps.length} 个 CLAP 原生</span>
+      <span>· ${aus.length} 个 AU</span>
       <span>· ${vbanks.length} 个 VOCALOID 声库</span>
-      <span>· ${aus.length} 个 AU 插件</span>
-      <span>· ${vst3s.length} 个 VST3 插件</span>
+      <span>· ${vst3s.length} 个 VST3 目录</span>
       ${scanData.customDirs?.length ? `<span>· ${scanData.customDirs.length} 个自定义扩展目录</span>` : ''}`;
 
     const rows = [];
@@ -307,8 +325,31 @@ export async function openThirdPartyPluginHub({
       }
     }
 
+    // 1.5 Native CLAP Plugins (macOS & Windows cross-platform C++ host)
+    if (activeTab === 'all' || activeTab === 'clap' || activeTab === 'instrument' || activeTab === 'effect') {
+      for (const p of claps) {
+        if (activeTab === 'instrument' && p.category !== 'instrument') continue;
+        if (activeTab === 'effect' && p.category !== 'effect') continue;
+        const hay = `${p.name} ${p.manufacturer} ${p.id} ${p.category} clap`.toLowerCase();
+        if (q && !hay.includes(q)) continue;
+        const saved = Boolean(getTrackAuState(t, p.id));
+        const catBadge = p.category === 'instrument' ? '<span class="ph-badge inst">CLAP 乐器</span>' : '<span class="ph-badge fx">CLAP 效果</span>';
+        rows.push(`<div class="ph-row is-clap ${saved ? 'has-state' : ''}">
+          <div class="ph-meta">
+            <div class="ph-name"><b>${esc(p.name)}</b>${catBadge}<span class="ph-badge third">原生 CLAP</span>${saved ? '<span class="ph-badge saved">已存预设</span>' : ''}</div>
+            <small>${esc(p.manufacturer || 'CLAP')} · <code>${esc(p.clapId)}</code>${p.version ? ` · v${esc(p.version)}` : ''}</small>
+          </div>
+          <div class="ph-actions">
+            <button type="button" class="small-btn" data-ph-open-au="${esc(p.id)}">打开界面</button>
+            ${p.category === 'instrument' ? `<button type="button" class="small-btn primary" data-ph-render-inst="${esc(p.id)}" title="通过原生 CLAP 合成器渲染当前轨音符为真实音频轨">渲染本轨</button>` : ''}
+            ${p.category === 'effect' ? `<button type="button" class="small-btn primary" data-ph-render-fx="${esc(p.id)}" title="通过原生 CLAP 效果器处理当前音频轨并存为新 Take">处理音频轨</button>` : ''}
+          </div>
+        </div>`);
+      }
+    }
+
     // 2. Audio Unit Plugins (third-party prioritized over Apple built-ins)
-    if (activeTab !== 'vst3') {
+    if (activeTab !== 'vst3' && activeTab !== 'clap') {
       for (const p of aus) {
         if (activeTab === 'vocal' && p.category !== 'vocal') continue;
         if (activeTab === 'instrument' && p.category !== 'instrument') continue;
@@ -361,19 +402,19 @@ export async function openThirdPartyPluginHub({
     });
     listEl.querySelectorAll('[data-ph-open-au]').forEach((btn) => {
       btn.onclick = () => {
-        const p = aus.find((x) => x.id === btn.dataset.phOpenAu);
+        const p = allHosted.find((x) => x.id === btn.dataset.phOpenAu);
         if (p) handleOpenAuUi(p);
       };
     });
     listEl.querySelectorAll('[data-ph-render-inst]').forEach((btn) => {
       btn.onclick = () => {
-        const p = aus.find((x) => x.id === btn.dataset.phRenderInst);
+        const p = allHosted.find((x) => x.id === btn.dataset.phRenderInst);
         if (p) handleRenderAuInstrument(p);
       };
     });
     listEl.querySelectorAll('[data-ph-render-fx]').forEach((btn) => {
       btn.onclick = () => {
-        const p = aus.find((x) => x.id === btn.dataset.phRenderFx);
+        const p = allHosted.find((x) => x.id === btn.dataset.phRenderFx);
         if (p) handleRenderAuEffect(p);
       };
     });

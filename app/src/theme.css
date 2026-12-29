@@ -775,6 +775,23 @@ html[data-platform="win32"] .titlebar {
 }
 .track-lane.active { background-color: rgba(255, 255, 255, 0.02); }
 
+.track-lanes-wrap {
+  position: relative;
+}
+.arrange-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform;
+}
+.bar-meter-tag {
+  font-size: 9px;
+  color: var(--accent, #e5a952);
+  opacity: 0.85;
+  margin-left: 2px;
+}
 .clip {
   position: absolute;
   top: 4px;
@@ -841,6 +858,7 @@ html[data-platform="win32"] .titlebar {
   background: rgba(229, 169, 82, 0.10);
   border-left: 2px solid var(--accent);
   border-right: 2px solid var(--accent);
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 .loop-region::before {
   content: "";
@@ -851,6 +869,122 @@ html[data-platform="win32"] .titlebar {
   height: 3px;
   background: var(--accent);
 }
+.loop-region.collapsing {
+  background: rgba(226, 93, 93, 0.16);
+  border-left: 2px dashed var(--danger);
+  border-right: 2px dashed var(--danger);
+}
+.loop-region.collapsing::before { background: var(--danger); }
+
+.loop-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background: rgba(229, 169, 82, 0.24);
+  border: 1.5px solid var(--accent);
+  color: #ffe2b3;
+  font: 600 10.5px/1 var(--font-mono);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+.loop-bar:active { cursor: grabbing; }
+.loop-bar.collapsing {
+  background: rgba(226, 93, 93, 0.28);
+  border: 1.5px dashed var(--danger);
+  color: #ffd0d0;
+}
+.loop-bar-label {
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.loop-handle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 10px;
+  cursor: ew-resize;
+  z-index: 2;
+}
+.loop-handle::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.9;
+  transition: transform 100ms ease, opacity 100ms ease;
+}
+.loop-handle.left { left: -4px; }
+.loop-handle.left::after { left: 4px; }
+.loop-handle.right { right: -4px; }
+.loop-handle.right::after { right: 4px; }
+.loop-handle:hover::after { opacity: 1; transform: scaleX(1.35); }
+.loop-bar.collapsing .loop-handle::after,
+.piano-loop-bar.collapsing .loop-handle::after { background: var(--danger); }
+
+.loop-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  min-height: 15px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 226, 179, 0.42);
+  background: rgba(18, 20, 24, 0.72);
+  color: #ffe2b3;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+  opacity: 0.75;
+  transition: opacity 100ms ease, background-color 100ms ease, color 100ms ease;
+}
+.loop-bar:hover .loop-clear-btn,
+.loop-clear-btn:focus-visible { opacity: 1; }
+.loop-clear-btn:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+.loop-bar.compact { padding: 0 4px; }
+.loop-bar.compact .loop-bar-label { display: none; }
+.loop-bar.collapsing .loop-clear-btn { display: none; }
+
+.piano-loop-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: 3px;
+  background: rgba(229, 169, 82, 0.22);
+  border: 1px solid var(--accent);
+  color: #ffe2b3;
+  font: 600 10px/1 var(--font-mono);
+  cursor: crosshair;
+  user-select: none;
+  touch-action: none;
+}
+.piano-loop-bar.collapsing {
+  background: rgba(226, 93, 93, 0.28);
+  border: 1px dashed var(--danger);
+  color: #ffd0d0;
+}
+.piano-loop-label { pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .arrange-playhead {
   position: absolute;
@@ -1213,7 +1347,7 @@ html[data-platform="win32"] .titlebar {
   position: relative;
   overflow: hidden;
 }
-.piano-ruler-inner { height: 24px; position: relative; left: var(--key-lane-w, 54px); }
+.piano-ruler-inner { height: 24px; position: relative; left: var(--key-lane-w, 54px); cursor: crosshair; }
 .piano-bar {
   position: absolute;
   top: 0;
@@ -1311,6 +1445,14 @@ html[data-platform="win32"] .titlebar {
     linear-gradient(to right, rgba(255, 255, 255, 0.105) 1px, transparent 1px);
   background-size: 13px 100%, 52px 100%, 208px 100%;
 }
+.piano-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform;
+}
 .pattern-end {
   position: absolute;
   top: 0;
@@ -1407,7 +1549,16 @@ html[data-platform="win32"] .titlebar {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   padding: 4px;
+}
+.lane-controls {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
 }
 .velocity-label .lane-chip {
   width: 100%;
@@ -1419,6 +1570,19 @@ html[data-platform="win32"] .titlebar {
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
 }
+.lane-clear-btn {
+  width: 100%;
+  height: 18px;
+  min-height: 18px;
+  padding: 0 4px;
+  font-size: 10px;
+  border-radius: 3px;
+  background: rgba(226, 93, 93, 0.14);
+  border: 1px solid rgba(226, 93, 93, 0.35);
+  color: #ffb8b8;
+  cursor: pointer;
+}
+.lane-clear-btn:hover { background: rgba(226, 93, 93, 0.28); color: #fff; }
 .velocity-inner {
   position: absolute;
   left: var(--key-lane-w, 54px);
@@ -1892,6 +2056,15 @@ dialog.panel-dialog-expanded {
   box-shadow: var(--shadow-pop);
 }
 .recording-banner i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); animation: pulse 1s infinite; }
+.recording-banner .rec-cancel-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 208, 208, 0.35);
+  color: #ffd0d0;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.recording-banner .rec-cancel-btn:hover { background: rgba(255, 255, 255, 0.10); color: #fff; }
 
 /* ---------- 11. Popovers & Modals ---------- */
 .popover {

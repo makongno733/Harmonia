@@ -2,6 +2,7 @@ import midiPackage from '@tonejs/midi';
 import {createTrack,newProject,INSTRUMENTS,eventsForProject,clamp,programForTrack,bankForTrack,normalizeProject} from './model.mjs';
 import {expandControl,expandPitchBend} from './expression.mjs';
 import {instrumentForLegacy,voiceFor} from './instruments.mjs';
+import {normalizeTimeSig,normalizeMeterMap,normalizeTempoMap,barStartBeat,barBeats,bpmAtBeat} from './tempo-map.mjs';
 const {Midi}=midiPackage;
 // @tonejs/midi 写文本事件时按单字节截断，中文轨道名会变成乱码。
 // 这里在生成后重写 track name 的 payload 为 UTF-8，并修正长度。
@@ -118,7 +119,7 @@ function writeTrackText(bytes, names, lyricsByTrack, projectName = '') {
   return new Uint8Array(out);
 }
 
-export function exportMidi(project){const midi=new Midi();midi.name=project.name;midi.header.setTempo(project.bpm);midi.header.timeSignatures.push({ticks:0,timeSignature:[4,4],measures:0});const events=eventsForProject(project,{includeMuted:true});for(const track of project.tracks){const output=midi.addTrack();output.name=track.name;output.channel=track.instrument==='drums'?9:Math.min(15,project.tracks.indexOf(track)%15);if(output.channel===9&&track.instrument!=='drums')output.channel=15;output.instrument.number=track.kind==='vocal'?52:programForTrack(track);
+export function exportMidi(project){const midi=new Midi();midi.name=project.name;const tMap=normalizeTempoMap(project.tempoMap,project.bpm);if(tMap.length<=1){midi.header.setTempo(tMap[0].bpm);}else{midi.header.tempos=[];for(let i=0;i<tMap.length;i++){const cur=tMap[i],next=tMap[i+1];midi.header.tempos.push({ticks:Math.round(cur.beat*midi.header.ppq),bpm:cur.bpm});if(next&&cur.curve==='linear'&&Math.abs(next.bpm-cur.bpm)>0.2){const step=0.5;for(let b=cur.beat+step;b<next.beat-1e-6;b+=step){midi.header.tempos.push({ticks:Math.round(b*midi.header.ppq),bpm:bpmAtBeat(project,b)});}}}midi.header.update();}const meters=normalizeMeterMap(project.meterMap,project.timeSig);midi.header.timeSignatures=meters.map(m=>({ticks:Math.round(barStartBeat(project,m.bar)*midi.header.ppq),timeSignature:[m.num,m.den],measures:m.bar}));const events=eventsForProject(project,{includeMuted:true});for(const track of project.tracks){const output=midi.addTrack();output.name=track.name;output.channel=track.instrument==='drums'?9:Math.min(15,project.tracks.indexOf(track)%15);if(output.channel===9&&track.instrument!=='drums')output.channel=15;output.instrument.number=track.kind==='vocal'?52:programForTrack(track);
 if(bankForTrack(track)===128)output.channel=9;
     // 控制器与弯音：把 Pattern 曲线展开到工程拍再写入 MIDI（tonejs 用 0..1 归一化值）
     for(let cc=0;cc<128;cc++){
@@ -219,16 +220,51 @@ export function importMidi(bytes,name='导入的 MIDI'){
   project.name=rawProjectName.slice(0,160);
   project.bpm=clamp(Math.round(midi.header.tempos[0]?.bpm||96),30,300);
   const ppq=Math.max(1,midi.header.ppq||480);
-  let end=4;
+  const firstSig=midi.header.timeSignatures?.[0]?.timeSignature;
+  if(Array.isArray(firstSig)&&firstSig.length>=2){
+    const num=Math.round(Number(firstSig[0]));
+    const den=Math.round(Number(firstSig[1]));
+    if(num>=1&&num<=16&&[2,4,8,16].includes(den)&&(num!==4||den!==4)){
+      project.timeSig={num,den};
+    }
+  }
+  if(Array.isArray(midi.header.timeSignatures)&&midi.header.timeSignatures.length>1){
+    const mList=[];
+    let prevTicks=0,prevBar=0,prevNum=project.timeSig?.num||4,prevDen=project.timeSig?.den||4;
+    for(const ts of midi.header.timeSignatures){
+      const arr=ts.timeSignature;
+      if(!Array.isArray(arr)||arr.length<2)continue;
+      const num=Math.round(Number(arr[0])),den=Math.round(Number(arr[1]));
+      if(!(num>=1&&num<=16&&[2,4,8,16].includes(den)))continue;
+      const dtBeats=Math.max(0,(ts.ticks-prevTicks)/ppq);
+      const prevLen=prevNum*(4/prevDen);
+      const bar=prevBar+Math.round(dtBeats/prevLen);
+      mList.push({bar:Math.max(0,bar),num,den});
+      prevTicks=ts.ticks;prevBar=bar;prevNum=num;prevDen=den;
+    }
+    if(mList.length>1)project.meterMap=mList;
+  }
+  const bpb=barBeats(project.timeSig);
+  let end=bpb;
   for(const t of midi.tracks){
     for(const n of t.notes||[]){
       const noteEnd=(n.ticks+Math.max(1,n.durationTicks))/ppq;
       if(noteEnd>end)end=noteEnd;
     }
   }
-  if(end>1024)throw new Error('首版支持最多 256 小节的 MIDI，请先分段。');
-  project.bars=Math.max(1,Math.min(256,Math.ceil(end/4)));
-  const maxLen=project.bars*4;
+  if(end>bpb*256)throw new Error('支持最多 256 小节的 MIDI，请先分段。');
+  project.bars=Math.max(1,Math.min(256,Math.ceil(end/bpb)));
+  const maxLen=project.bars*bpb;
+  if(Array.isArray(midi.header.tempos)&&midi.header.tempos.length>1){
+    const seen=new Map();
+    for(const tp of midi.header.tempos){
+      const beat=clamp(Math.round((tp.ticks/ppq)*1000)/1000,0,maxLen);
+      const bpm=clamp(Math.round(tp.bpm*10)/10,30,300);
+      seen.set(beat,{beat,bpm,curve:'step'});
+    }
+    const list=[...seen.values()].sort((a,b)=>a.beat-b.beat).slice(0,256);
+    if(list.length>1)project.tempoMap=list;
+  }
   const tracksWithIndex=midi.tracks.map((track,rawIdx)=>({track,rawIdx})).filter(({track})=>track.notes?.length).slice(0,64);
   project.tracks=tracksWithIndex.map(({track,rawIdx},i)=>{
     const meta=textMeta[rawIdx+extra]||{name:'',lyrics:[]};

@@ -11,7 +11,18 @@ import { programTrim } from './soundfont.mjs';
 import { VocalCache, buildVocalSegments, VOCAL_SAMPLE_RATE } from './vocal/index.mjs';
 import { VocalPreview } from './vocal/preview.mjs';
 import { loopSpan, spanLength, foldBeat } from './loop.mjs';
+import {
+  totalBeatsForProject,
+  beatToSeconds,
+  secondsToBeat,
+  spanDurationSeconds,
+  beatToBarInfo,
+  pulseBeats,
+  bpmAtBeat,
+  hasDynamicTempo
+} from './tempo-map.mjs';
 import { AudioAssetLibrary, audioSegmentsForProject, AUDIO_SAMPLE_RATE } from './audio-assets.mjs';
+import { warpAudioBuffer } from './time-stretch.mjs';
 import { resolveSamplerHit, createReversedBuffer } from './sampler.mjs';
 
 const _reversedCache = new WeakMap();
@@ -432,11 +443,23 @@ export class AudioEngine {
     }
     if (!this.audioDecodeContext) this.audioDecodeContext = new OfflineAudioContext(1, 1, AUDIO_SAMPLE_RATE);
     const result = await this.audioLibrary.prepare(project, this.audioDecodeContext);
-    this.audioSegments = audioSegmentsForProject(project).map((segment) => ({
-      ...segment,
-      buffer: this.audioLibrary.buffers.get(segment.assetId)?.buffer || null,
-      duration: this.audioLibrary.buffers.get(segment.assetId)?.duration || 0
-    }));
+    this.audioSegments = audioSegmentsForProject(project).map((segment) => {
+      const entry = this.audioLibrary.buffers.get(segment.assetId);
+      let buffer = entry?.buffer || null;
+      if (buffer && segment.warp && (segment.warp.enabled || segment.warp.semitones || segment.warp.cents)) {
+        buffer = warpAudioBuffer(this.audioDecodeContext, buffer, {
+          sourceBpm: segment.warp.enabled ? (segment.warp.sourceBpm || project.bpm) : null,
+          targetBpm: segment.warp.enabled ? project.bpm : null,
+          semitones: segment.warp.semitones || 0,
+          cents: segment.warp.cents || 0
+        });
+      }
+      return {
+        ...segment,
+        buffer,
+        duration: buffer?.duration || entry?.duration || 0
+      };
+    });
     this.audioInfo = { loaded: result.loaded, missing: result.missing };
     return this.audioInfo;
   }
@@ -661,7 +684,7 @@ export class AudioEngine {
     if (this.running) {
       if (oldBpm !== project.bpm) {
         // 播放中改速：不重启、不断音，只把时间基准挪到新速度下的同一拍
-        this.startTime = this.context.currentTime - position * 60 / project.bpm;
+        this.startTime = this.context.currentTime - beatToSeconds(project, position);
         this.scheduledUntil = position;
         this.lastMetronomeBeat = -1;
       }
@@ -699,9 +722,10 @@ export class AudioEngine {
       const span = this.loopSpan();
       const targetPos = this._pendingSeekBeat != null ? this._pendingSeekBeat : position;
       this._pendingSeekBeat = null;
-      const rawPos = clamp(targetPos, 0, snapshot.bars * 4 - .001);
+      const totalBeats = totalBeatsForProject(snapshot);
+      const rawPos = clamp(targetPos, 0, Math.max(0, totalBeats - .001));
       this.position = (this.loopRange && (rawPos < span.start || rawPos >= span.end)) ? span.start : rawPos;
-      this.startTime = this.context.currentTime + .045 - this.position * 60 / snapshot.bpm;
+      this.startTime = this.context.currentTime + .045 - beatToSeconds(snapshot, this.position);
       this.scheduledUntil = this.position;
       this.lastMetronomeBeat = -1;
       this.running = true;
@@ -717,22 +741,82 @@ export class AudioEngine {
     }
   }
 
-  /** 设置循环区间（拍）。传 null 表示整首循环。 */
+  /** 播放中实时修改或取消循环时，平滑重锚时间基准，避免播放头跳拍、重复触发或误停。 */
+  _reanchorForLoopChange(prevPos, oldStartTime, oldScheduledUntil) {
+    if (!this.running || !this.project || !this.context) return;
+    const total = totalBeatsForProject(this.project);
+    const span = this.loopSpan();
+    const rawPos = clamp(Number.isFinite(prevPos) ? prevPos : this.position, 0, Math.max(0, total - 0.001));
+    const insideNewSpan = rawPos >= span.start && rawPos < span.end;
+    const nextPos = (this.loopRange && !insideNewSpan) ? span.start : rawPos;
+    const jumped = Math.abs(nextPos - rawPos) > 0.01;
+    const spb = 60 / bpmAtBeat(this.project, nextPos);
+    const oldAbsolute = Number.isFinite(oldStartTime) ? secondsToBeat(this.project, this.context.currentTime - oldStartTime) : nextPos;
+    const lookahead = jumped ? 0 : Math.max(0, (Number.isFinite(oldScheduledUntil) ? oldScheduledUntil : oldAbsolute) - oldAbsolute);
+    this.position = nextPos;
+    this.startTime = this.context.currentTime - beatToSeconds(this.project, nextPos);
+    this.scheduledUntil = Math.min(span.end, nextPos + lookahead);
+    this.lastMetronomeBeat = -1;
+    this.automationCycle = null;
+    if (jumped) {
+      for (const voice of this.voices) { try { voice.stop(); } catch {} }
+      this.voices = [];
+      this._firstTick = true;
+    }
+    this.onPosition(this.position);
+  }
+
+  /** 设置循环区间（拍）。传 null 表示清除局部循环并回到整首范围。 */
   setLoopRange(range) {
+    const prevPos = this.running ? this.currentPosition() : this.position;
+    const oldStart = this.startTime;
+    const oldSched = this.scheduledUntil;
     this.loopRange = range && Number.isFinite(range.start) && Number.isFinite(range.end) ? { start: range.start, end: range.end } : null;
+    this._reanchorForLoopChange(prevPos, oldStart, oldSched);
     return this.loopRange;
   }
 
+  /** 切换循环开关；关闭时可一并清空局部循环区间，让播放平滑继续到整首结尾。 */
+  setLoopEnabled(enabled, { clearRangeWhenOff = false } = {}) {
+    const prevPos = this.running ? this.currentPosition() : this.position;
+    const oldStart = this.startTime;
+    const oldSched = this.scheduledUntil;
+    this.loop = Boolean(enabled);
+    if (!this.loop && clearRangeWhenOff) this.loopRange = null;
+    this._reanchorForLoopChange(prevPos, oldStart, oldSched);
+    return this.loop;
+  }
+
   loopSpan() {
-    const total = this.project ? this.project.bars * 4 : 0;
+    const total = this.project ? totalBeatsForProject(this.project) : 0;
     return loopSpan(this.loopRange, total);
+  }
+
+  _timelineTimeFor(cycle, songBeat, span) {
+    if (!hasDynamicTempo(this.project)) {
+      const spb = 60 / this.project.bpm;
+      const absBeat = span.start + cycle * spanLength(span) + (songBeat - span.start);
+      return this.startTime + absBeat * spb;
+    }
+    const spanStartSec = beatToSeconds(this.project, span.start);
+    const spanSec = Math.max(1e-4, beatToSeconds(this.project, span.end) - spanStartSec);
+    return this.startTime + spanStartSec + cycle * spanSec + (beatToSeconds(this.project, songBeat) - spanStartSec);
   }
 
   currentPosition() {
     if (!this.running) return this.position;
-    const beats = Math.max(0, (this.context.currentTime - this.startTime) * this.project.bpm / 60);
+    const elapsed = Math.max(0, this.context.currentTime - this.startTime);
     const span = this.loopSpan();
-    return foldBeat(beats, span, this.loop);
+    if (!hasDynamicTempo(this.project)) {
+      const beats = elapsed * this.project.bpm / 60;
+      return foldBeat(beats, span, this.loop);
+    }
+    if (!this.loop) return secondsToBeat(this.project, elapsed);
+    const spanStartSec = beatToSeconds(this.project, span.start);
+    const spanSec = Math.max(1e-4, beatToSeconds(this.project, span.end) - spanStartSec);
+    if (elapsed < spanStartSec) return secondsToBeat(this.project, elapsed);
+    const inSpanSec = (elapsed - spanStartSec) % spanSec;
+    return secondsToBeat(this.project, spanStartSec + inSpanSec);
   }
 
   destinationFor(note) {
@@ -745,11 +829,25 @@ export class AudioEngine {
 
   tick() {
     if (!this.running) return;
-    const secondsPerBeat = 60 / this.project.bpm;
-    const absolute = Math.max(this.position, (this.context.currentTime - this.startTime) / secondsPerBeat);
     const span = this.loopSpan();
     const length = spanLength(span);
-    const totalBeats = this.project.bars * 4;
+    const totalBeats = totalBeatsForProject(this.project);
+    const dynTempo = hasDynamicTempo(this.project);
+    const elapsedSec = Math.max(0, this.context.currentTime - this.startTime);
+    let absolute;
+    if (!dynTempo) {
+      absolute = Math.max(this.position, elapsedSec * this.project.bpm / 60);
+    } else if (!this.loop) {
+      absolute = Math.max(this.position, secondsToBeat(this.project, elapsedSec));
+    } else {
+      const spanStartSec = beatToSeconds(this.project, span.start);
+      const spanSec = Math.max(1e-4, beatToSeconds(this.project, span.end) - spanStartSec);
+      const cyc = Math.max(0, Math.floor((elapsedSec - spanStartSec) / spanSec));
+      const inSec = elapsedSec - spanStartSec - cyc * spanSec;
+      absolute = Math.max(this.position, span.start + cyc * length + (secondsToBeat(this.project, spanStartSec + Math.max(0, inSec)) - span.start));
+    }
+    const localBpm = bpmAtBeat(this.project, foldBeat(absolute, span, this.loop));
+    const secondsPerBeat = 60 / localBpm;
     if (!this.loop && absolute >= (this.loopRange ? span.end : totalBeats)) { this.stop(); return; }
     const to = absolute + .13 / secondsPerBeat;
     // 每个循环周期按歌曲拍坐标 [span.start, span.end] 重新排自动化曲线，循环回到开头时曲线完整重放
@@ -760,7 +858,7 @@ export class AudioEngine {
       const inCycleBeat = clamp(absolute - cycleStartBeat, 0, length);
       scheduleAutomation(this.graph, this.project, {
         startBeat: span.start + inCycleBeat,
-        startTime: this.startTime + (cycleStartBeat + inCycleBeat) * secondsPerBeat,
+        startTime: this._timelineTimeFor(cycleNow, span.start + inCycleBeat, span),
         secondsPerBeat,
         endBeat: span.end
       });
@@ -775,16 +873,17 @@ export class AudioEngine {
         if (segEnd <= span.start || segStart >= span.end) continue;
         const effStart = Math.max(segStart, span.start);
         const effEnd = Math.min(segEnd, span.end);
-        const baseExtraOffsetSec = (effStart - segStart) * secondsPerBeat;
-        const sliceDurSec = (effEnd - effStart) * secondsPerBeat;
+        const baseExtraOffsetSec = spanDurationSeconds(this.project, segStart, effStart);
+        const sliceDurSec = spanDurationSeconds(this.project, effStart, effEnd);
         const beat = cycleStart + (effStart - span.start);
         const endBeat = cycleStart + (effEnd - span.start);
         if (beat >= this.scheduledUntil && beat < to) {
-          this.scheduleAudioSegment(segment, beat, secondsPerBeat, baseExtraOffsetSec, sliceDurSec);
+          this.scheduleAudioSegment(segment, beat, secondsPerBeat, baseExtraOffsetSec, sliceDurSec, this._timelineTimeFor(cycle, effStart, span));
         } else if (this._firstTick && beat < this.scheduledUntil && endBeat > this.scheduledUntil) {
-          const extraOffsetSec = baseExtraOffsetSec + (this.scheduledUntil - beat) * secondsPerBeat;
-          const remainingSec = (endBeat - this.scheduledUntil) * secondsPerBeat;
-          this.scheduleAudioSegment(segment, this.scheduledUntil, secondsPerBeat, extraOffsetSec, remainingSec);
+          const songCur = span.start + (this.scheduledUntil - cycleStart);
+          const extraOffsetSec = baseExtraOffsetSec + spanDurationSeconds(this.project, effStart, songCur);
+          const remainingSec = spanDurationSeconds(this.project, songCur, effEnd);
+          this.scheduleAudioSegment(segment, this.scheduledUntil, secondsPerBeat, extraOffsetSec, remainingSec, this._timelineTimeFor(cycle, songCur, span));
         }
       }
       for (const segment of this.vocalSegments) {
@@ -794,16 +893,17 @@ export class AudioEngine {
         if (segEnd <= span.start || segStart >= span.end) continue;
         const effStart = Math.max(segStart, span.start);
         const effEnd = Math.min(segEnd, span.end);
-        const baseOffsetSec = (effStart - segStart) * secondsPerBeat;
-        const sliceDurSec = (effEnd - effStart) * secondsPerBeat;
+        const baseOffsetSec = spanDurationSeconds(this.project, segStart, effStart);
+        const sliceDurSec = spanDurationSeconds(this.project, effStart, effEnd);
         const beat = cycleStart + (effStart - span.start);
         const endBeat = cycleStart + (effEnd - span.start);
         if (beat >= this.scheduledUntil && beat < to) {
-          this.scheduleVocalSegment(segment, beat, secondsPerBeat, baseOffsetSec, sliceDurSec);
+          this.scheduleVocalSegment(segment, beat, secondsPerBeat, baseOffsetSec, sliceDurSec, this._timelineTimeFor(cycle, effStart, span));
         } else if (this._firstTick && beat < this.scheduledUntil && endBeat > this.scheduledUntil) {
-          const offsetSec = baseOffsetSec + (this.scheduledUntil - beat) * secondsPerBeat;
-          const remainingSec = (endBeat - this.scheduledUntil) * secondsPerBeat;
-          this.scheduleVocalSegment(segment, this.scheduledUntil, secondsPerBeat, offsetSec, remainingSec);
+          const songCur = span.start + (this.scheduledUntil - cycleStart);
+          const offsetSec = baseOffsetSec + spanDurationSeconds(this.project, effStart, songCur);
+          const remainingSec = spanDurationSeconds(this.project, songCur, effEnd);
+          this.scheduleVocalSegment(segment, this.scheduledUntil, secondsPerBeat, offsetSec, remainingSec, this._timelineTimeFor(cycle, songCur, span));
         }
       }
       for (const note of this.events) {
@@ -813,21 +913,30 @@ export class AudioEngine {
           const destination = this.destinationFor(note);
           if (!destination) continue;
           const decorated = this.decorate(note);
+          const noteWhen = this._timelineTimeFor(cycle, note.start, span);
+          const noteDurSec = spanDurationSeconds(this.project, decorated.start, decorated.start + decorated.duration);
+          const noteSpb = 60 / bpmAtBeat(this.project, note.start);
           const voice = note.kind === 'sampler'
-            ? this.spawnSamplerVoice(note, this.startTime + beat * secondsPerBeat, note.duration * secondsPerBeat, destination)
-            : spawnVoice(this.context, this.banks || this.bank, decorated, this.startTime + beat * secondsPerBeat, decorated.duration * secondsPerBeat, destination, {
-              bend: (decorated.bendPoints || []).map(point => ({ seconds: point.offset * secondsPerBeat, value: point.value })),
-              expression: (decorated.expressionPoints || []).map(point => ({ seconds: point.offset * secondsPerBeat, value: point.value }))
+            ? this.spawnSamplerVoice(note, noteWhen, noteDurSec, destination)
+            : spawnVoice(this.context, this.banks || this.bank, decorated, noteWhen, noteDurSec, destination, {
+              bend: (decorated.bendPoints || []).map(point => ({ seconds: point.offset * noteSpb, value: point.value })),
+              expression: (decorated.expressionPoints || []).map(point => ({ seconds: point.offset * noteSpb, value: point.value }))
             });
           if (voice) this.voices.push(voice);
         }
       }
     }
     if (this.metronome.on) {
-      const firstBeat = Math.max(Math.ceil(this.scheduledUntil - 1e-9), 0);
-      for (let beat = firstBeat; beat < to; beat++) {
-        if (!Number.isInteger(beat) || beat <= this.lastMetronomeBeat) continue;
-        this.clickMetronome(beat, secondsPerBeat);
+      const songNow = foldBeat(this.scheduledUntil, span, this.loop);
+      const infoNow = beatToBarInfo(this.project, songNow);
+      const step = pulseBeats(infoNow.timeSig);
+      const firstPulse = Math.max(Math.ceil((this.scheduledUntil - 1e-9) / step), 0);
+      for (let pIdx = firstPulse; pIdx * step < to; pIdx++) {
+        const beat = Math.round(pIdx * step * 1000) / 1000;
+        if (beat <= this.lastMetronomeBeat + 1e-6) continue;
+        const cyc = Math.max(0, Math.floor((beat - span.start) / length));
+        const songBeat = foldBeat(beat, span, this.loop);
+        this.clickMetronome(songBeat, this._timelineTimeFor(cyc, songBeat, span));
         this.lastMetronomeBeat = beat;
       }
     }
@@ -908,17 +1017,19 @@ export class AudioEngine {
     return handle;
   }
 
-  /** 节拍器：强拍更高更响。直接接在输出上，不经过总线，所以不会进入导出。 */
-  clickMetronome(beat, secondsPerBeat) {
+  /** 节拍器：按拍号与复拍重音发出强拍/次强拍/弱拍提示音。直接接输出，不进导出。 */
+  clickMetronome(songBeat, whenOverride = null) {
     if (!this.context) return;
-    const accent = this.metronome.accent !== false && beat % 4 === 0;
-    const when = this.startTime + beat * secondsPerBeat;
+    const info = beatToBarInfo(this.project, songBeat);
+    const accent = this.metronome.accent !== false && info.isDownbeat;
+    const subAccent = !accent && this.metronome.accent !== false && info.isSubAccent;
+    const when = whenOverride != null ? whenOverride : (this.startTime + beatToSeconds(this.project, songBeat));
     if (when < this.context.currentTime - 0.02) return;
     const oscillator = this.context.createOscillator();
     const gain = this.context.createGain();
     oscillator.type = 'square';
-    oscillator.frequency.value = accent ? 1760 : 1100;
-    const level = (this.metronome.volume ?? 0.5) * (accent ? 0.32 : 0.18);
+    oscillator.frequency.value = accent ? 1760 : (subAccent ? 1320 : 1040);
+    const level = (this.metronome.volume ?? 0.5) * (accent ? 0.32 : (subAccent ? 0.23 : 0.16));
     gain.gain.setValueAtTime(0.0001, Math.max(when, this.context.currentTime));
     gain.gain.linearRampToValueAtTime(level, Math.max(when, this.context.currentTime) + 0.003);
     gain.gain.exponentialRampToValueAtTime(0.0001, Math.max(when, this.context.currentTime) + 0.06);
@@ -929,7 +1040,7 @@ export class AudioEngine {
     oscillator.onended = () => { try { oscillator.disconnect(); gain.disconnect(); } catch {} };
   }
 
-  scheduleAudioSegment(segment, beat, secondsPerBeat, extraOffsetSec = 0, durationOverrideSec = null) {
+  scheduleAudioSegment(segment, beat, secondsPerBeat, extraOffsetSec = 0, durationOverrideSec = null, targetWhenOverride = null) {
     if (!this.graph || !segment.buffer) return;
     const destination = this.graph.inputFor(segment.trackId) || this.graph.master;
     const source = this.context.createBufferSource();
@@ -938,7 +1049,7 @@ export class AudioEngine {
     source.connect(gain);
     gain.connect(destination);
     const now = this.context.currentTime;
-    const targetWhen = this.startTime + beat * secondsPerBeat;
+    const targetWhen = targetWhenOverride != null ? targetWhenOverride : (this.startTime + beat * secondsPerBeat);
     const lateSec = Math.max(0, now - targetWhen);
     const when = Math.max(targetWhen, now);
     const duration = durationOverrideSec == null ? segment.lengthBeats * secondsPerBeat : Math.max(0, durationOverrideSec - lateSec);
@@ -962,14 +1073,14 @@ export class AudioEngine {
     });
   }
 
-  scheduleVocalSegment(segment, beat, secondsPerBeat, offsetSeconds = 0, durationSeconds = null) {
+  scheduleVocalSegment(segment, beat, secondsPerBeat, offsetSeconds = 0, durationSeconds = null, targetWhenOverride = null) {
     if (!this.graph || !segment.buffer) return;
     const destination = this.graph.inputFor(segment.trackId) || this.graph.master;
     const source = this.context.createBufferSource();
     source.buffer = segment.buffer;
     source.connect(destination);
     const now = this.context.currentTime;
-    const targetWhen = this.startTime + beat * secondsPerBeat;
+    const targetWhen = targetWhenOverride != null ? targetWhenOverride : (this.startTime + beat * secondsPerBeat);
     const lateSec = Math.max(0, now - targetWhen);
     const when = Math.max(targetWhen, now);
     const offset = Math.max(0, offsetSeconds + lateSec);
@@ -1007,7 +1118,7 @@ export class AudioEngine {
   stop() { this.stopPreviewVowel(); this.pause(); this.position = 0; this.onPosition(0); }
 
   seek(beat) {
-    const nextPos = clamp(beat, 0, this.project.bars * 4 - .001);
+    const nextPos = clamp(beat, 0, Math.max(0, totalBeatsForProject(this.project) - .001));
     if (this.preparing && !this.running) {
       this._pendingSeekBeat = nextPos;
       this.position = nextPos;
@@ -1169,7 +1280,8 @@ async function renderBuffer(project, {
   const resolvedBank = banks instanceof Map && banks.size ? banks : bank;
   const scoped=scopedProject(project,onlyTrackId);
   const secondsPerBeat=60/project.bpm;
-  const total=Math.ceil((project.bars*4*secondsPerBeat+EXPORT_TAIL_SECONDS)*sampleRate);
+  const totalBeats=totalBeatsForProject(project);
+  const total=Math.ceil((beatToSeconds(project,totalBeats)+EXPORT_TAIL_SECONDS)*sampleRate);
   if(total*channels*4>1.5*1024**3)throw new Error('这个长度在当前内存下无法一次渲染，请降低采样率或分段导出。');
   const events=eventsForProject(scoped,{includeMuted:Boolean(onlyTrackId)});
   if(events.length>60000)throw new Error('导出声部过密，请先减少音符或分段导出。');
@@ -1206,16 +1318,20 @@ async function renderWindow({
   const ctx = new OfflineAudioContext(channels, toFrame-fromFrame, sampleRate);
   await ensureCompressorWorklet(ctx);
   const graph = buildMixGraph(ctx, scoped, { includeMuted: Boolean(onlyTrackId), limiter: masterLimiter });
-  scheduleAutomation(graph, scoped, { startBeat: offset / secondsPerBeat, startTime: 0, secondsPerBeat, endBeat: Math.min(project.bars * 4, endTime / secondsPerBeat) });
+  const totalBeats = totalBeatsForProject(project);
+  const startBeatWin = secondsToBeat(project, offset);
+  const endBeatWin = Math.min(totalBeats, secondsToBeat(project, endTime));
+  scheduleAutomation(graph, scoped, { startBeat: startBeatWin, startTime: 0, secondsPerBeat: 60 / bpmAtBeat(project, startBeatWin), endBeat: endBeatWin });
   const samplerBuffers = samplerAssets || new Map();
   const trackById = new Map(scoped.tracks.map((item) => [item.id, item]));
   const offlineChokes = new Map();
   for (const rawEvent of events) {
-    if (rawEvent.kind === 'vocal' || rawEvent.start * secondsPerBeat >= endTime) continue;
+    const rawStartSec = beatToSeconds(project, rawEvent.start);
+    if (rawEvent.kind === 'vocal' || rawStartSec >= endTime) continue;
     const controls = controlMap.get(rawEvent.trackId);
-    const event = controls ? { ...rawEvent, ...decorateEvent(rawEvent, controls, scoped.bars * 4) } : rawEvent;
-    const timelineWhen = event.start * secondsPerBeat;
-    const duration = event.duration * secondsPerBeat;
+    const event = controls ? { ...rawEvent, ...decorateEvent(rawEvent, controls, totalBeats) } : rawEvent;
+    const timelineWhen = beatToSeconds(project, event.start);
+    const duration = spanDurationSeconds(project, event.start, event.start + event.duration);
     const elapsed = Math.max(0, offset - timelineWhen);
     if (elapsed >= duration && event.kind !== 'sampler') continue;
     const when = Math.max(0, timelineWhen - offset);
@@ -1283,10 +1399,11 @@ async function renderWindow({
   if (audioSegments?.length) {
     for (const segment of audioSegments) {
       if (!segment.buffer || !scoped.tracks.some((track) => track.id === segment.trackId)) continue;
-      const timelineWhen = segment.startBeat * secondsPerBeat;
+      const timelineWhen = beatToSeconds(project, segment.startBeat);
       const elapsed = Math.max(0,offset-timelineWhen), when = Math.max(0,timelineWhen-offset);
       const assetOffset = Math.min(segment.sourceOffset,Math.max(0,segment.duration-.01));
-      const playable = Math.max(.01,Math.min(segment.lengthBeats*secondsPerBeat,segment.duration-assetOffset));
+      const clipDurSec = spanDurationSeconds(project, segment.startBeat, segment.startBeat + segment.lengthBeats);
+      const playable = Math.max(.01,Math.min(clipDurSec,segment.duration-assetOffset));
       if(timelineWhen>=endTime||elapsed>=playable)continue;
       const deviceSource=ctx.createBufferSource(),gain=ctx.createGain();
       deviceSource.buffer=segment.buffer;
@@ -1299,7 +1416,7 @@ async function renderWindow({
   if (vocalSegments?.length) {
     for (const segment of vocalSegments) {
       if (!segment.buffer || !scoped.tracks.some(track=>track.id===segment.trackId)) continue;
-      const timelineWhen=segment.startBeat*secondsPerBeat;
+      const timelineWhen=beatToSeconds(project, segment.startBeat);
       const elapsed=Math.max(0,offset-timelineWhen);
       if(timelineWhen>=endTime||elapsed>=segment.buffer.duration)continue;
       const source = ctx.createBufferSource();

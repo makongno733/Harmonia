@@ -84,7 +84,7 @@ for (const [directory, files, optional] of [
 // 3) 免安装目录。
 const rawPaths = await packager({
   electronZipDir: cacheDir, electronVersion, dir: root, out: outDir, name: 'Harmonia',
-  platform: 'win32', arch: 'x64', overwrite: true, asar: true, prune: true,
+  platform: 'win32', arch: 'x64', overwrite: true, asar: { unpack: '**/node_modules/onnxruntime-node/**' }, prune: true,
   appVersion: pkg.version, buildVersion: pkg.version, icon, appCopyright: '© 2026 HARMONIA',
   win32metadata: {
     CompanyName: 'HARMONIA',
@@ -94,7 +94,7 @@ const rawPaths = await packager({
     OriginalFilename: 'Harmonia.exe'
   },
   extraResource: [helperDir, mcpBundle],
-  ignore: [/^\/tests($|\/)/, /^\/test($|\/)/, /^\/test-output($|\/)/, /^\/scripts($|\/)/, /^\/assets\/Museline\.iconset($|\/)/, /^\/assets\/demos($|\/)/, /^\/src\/(style|theme)\.css$/, /^\/build\/harmonia-mcp-server\.cjs$/, /^\/build\/renderer\.js\.map$/, /^\/node_modules\/\.cache/, /^\/electron\/(harmonia-speech|speech-macos\.swift|harmonia-au-host|au-host-macos\.m)$/]
+  ignore: [/^\/tests($|\/)/, /^\/test($|\/)/, /^\/test-output($|\/)/, /^\/scripts($|\/)/, /^\/assets\/Museline\.iconset($|\/)/, /^\/assets\/demos($|\/)/, /^\/src\/(style|theme)\.css$/, /^\/build\/harmonia-mcp-server\.cjs$/, /^\/build\/renderer\.js\.map$/, /^\/node_modules\/\.cache/, /^\/node_modules\/onnxruntime-node\/bin\/napi-v6\/(linux|darwin|win32\/arm64)(\/|$)/, /^\/electron\/(harmonia-speech|speech-macos\.swift|harmonia-au-host|au-host-macos\.m|harmonia-clap-host)$/]
 });
 await fs.rm(helperRoot, { recursive: true, force: true });
 const portableName = `Harmonia-${pkg.version}-win-x64`;
@@ -162,6 +162,26 @@ try {
 const tail = String(stdout || '').trim().split(/\r?\n/).slice(-6).join('\n');
 if (tail) console.log(tail);
 console.log('安装程序：', setup);
+
+// 可选 Windows Authenticode 代码签名（配置 WIN_CERT_FILE + WIN_CERT_PASSWORD 后自动启用）
+const winCert = process.env.WIN_CERT_FILE || process.env.CSC_LINK || '';
+const winCertPass = process.env.WIN_CERT_PASSWORD || process.env.CSC_KEY_PASSWORD || '';
+if (winCert && winCertPass) {
+  const tsUrl = process.env.WIN_TIMESTAMP_URL || 'http://timestamp.digicert.com';
+  const signTargets = [path.join(appDir, 'Harmonia.exe'), setup];
+  for (const target of signTargets) {
+    if (!(await exists(target))) continue;
+    if (process.platform === 'win32') {
+      await exec('signtool', ['sign', '/f', winCert, '/p', winCertPass, '/fd', 'SHA256', '/tr', tsUrl, '/td', 'SHA256', target]);
+    } else {
+      await exec('osslsigncode', ['sign', '-pkcs12', winCert, '-pass', winCertPass, '-h', 'sha256', '-t', tsUrl, '-in', target, '-out', target + '.signed']);
+      await fs.rename(target + '.signed', target);
+    }
+    console.log('已签名 Windows 二进制：', path.basename(target));
+  }
+} else {
+  console.log('提示：未配置 WIN_CERT_FILE / WIN_CERT_PASSWORD，已跳过 Windows Authenticode 签名。');
+}
 
 // 6) 校验与清单。
 const artifacts = [setup, portableZip];

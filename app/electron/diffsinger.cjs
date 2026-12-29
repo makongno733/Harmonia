@@ -7,6 +7,7 @@ const path = require('node:path');
 const { execFile, spawn, spawnSync } = require('node:child_process');
 const readline = require('node:readline');
 const crypto = require('node:crypto');
+const nativeOnnx = require('./diffsinger-native.cjs');
 
 function findWorkspaceRoot() {
   // Development starts inside app/. A packaged build lives several levels down in dist/.
@@ -22,23 +23,45 @@ function findWorkspaceRoot() {
 
 const ROOT = findWorkspaceRoot();
 const ENV_HOME = process.env.HARMONIA_DIFFSINGER_HOME ? path.resolve(process.env.HARMONIA_DIFFSINGER_HOME) : '';
-// 虚拟环境在 macOS/Linux 是 bin/python，在 Windows 是 Scripts\python.exe。
-const PYTHON_CANDIDATES = (process.platform === 'win32'
-  ? [
-      ENV_HOME && path.join(ENV_HOME, 'ds-env', 'Scripts', 'python.exe'),
-      path.join(ROOT, 'installers', 'ds-env', 'Scripts', 'python.exe'),
-      path.join(ROOT, 'installers', 'ds-env', 'bin', 'python')
-    ]
-  : [
-      ENV_HOME && path.join(ENV_HOME, 'ds-env', 'bin', 'python'),
-      path.join(ROOT, 'installers', 'ds-env', 'bin', 'python'),
-      path.join(ROOT, 'installers', 'ds-env', 'Scripts', 'python.exe')
-    ]).filter(Boolean);
+
+function extraSearchRoots(userData) {
+  const home = os.homedir();
+  return [
+    ENV_HOME,
+    userData && path.join(userData, 'diffsinger'),
+    path.join(ROOT, 'installers'),
+    path.join(home, 'Music', 'Harmonia 声库'),
+    path.join(home, 'Music', 'Kithara 声库'),
+    path.join(home, '.harmonia', 'diffsinger'),
+    path.join(home, 'Documents', 'Harmonia')
+  ].filter(Boolean);
+}
+
+function buildPythonCandidates(userData) {
+  const roots = extraSearchRoots(userData);
+  const rels = process.platform === 'win32'
+    ? [['ds-env', 'Scripts', 'python.exe'], ['ds-env', 'bin', 'python'], ['.venv', 'Scripts', 'python.exe']]
+    : [['ds-env', 'bin', 'python'], ['ds-env', 'bin', 'python3'], ['.venv', 'bin', 'python'], ['ds-env', 'Scripts', 'python.exe']];
+  const out = [];
+  for (const root of roots) {
+    for (const rel of rels) out.push(path.join(root, ...rel));
+  }
+  return [...new Set(out)];
+}
+
+function buildVoicebankCandidates(userData) {
+  const roots = extraSearchRoots(userData);
+  const out = [];
+  for (const root of roots) {
+    out.push(path.join(root, 'Chiaki', 'Chiaki'));
+    out.push(path.join(root, 'Chiaki'));
+  }
+  return [...new Set(out)];
+}
+
+const PYTHON_CANDIDATES = buildPythonCandidates('');
 const DEFAULT_VENV = PYTHON_CANDIDATES.find((p) => fs.existsSync(p)) || PYTHON_CANDIDATES[0];
-const VOICEBANK_CANDIDATES = [
-  ENV_HOME && path.join(ENV_HOME, 'Chiaki', 'Chiaki'),
-  path.join(ROOT, 'installers', 'Chiaki', 'Chiaki')
-].filter(Boolean);
+const VOICEBANK_CANDIDATES = buildVoicebankCandidates('');
 const DEFAULT_VOICEBANK = VOICEBANK_CANDIDATES.find((p) => fs.existsSync(path.join(p, 'files', 'acoustic.onnx'))) || VOICEBANK_CANDIDATES[0];
 const bundledHelper = process.resourcesPath && path.join(process.resourcesPath, 'diffsinger', 'diffsinger_render.py');
 const HELPER = bundledHelper && fs.existsSync(bundledHelper)
@@ -82,32 +105,50 @@ function pythonHasDependencies(command) {
   });
   return !probe.error && probe.status === 0;
 }
-function resolvePython(settings) {
-  const explicit = settings.python || process.env.KITHARA_DS_PYTHON;
+function resolvePython(settings, userData = '') {
+  const explicit = settings.python || process.env.HARMONIA_DS_PYTHON || process.env.KITHARA_DS_PYTHON;
   if (explicit) return explicit;
-  const bundled = PYTHON_CANDIDATES.find((candidate) => fs.existsSync(candidate));
+  const candidates = buildPythonCandidates(userData);
+  const bundled = candidates.find((candidate) => fs.existsSync(candidate));
   if (bundled) return bundled;
   for (const name of process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python']) {
     if (pythonRuns(name)) return name;
   }
-  return DEFAULT_VENV;
+  return candidates[0] || DEFAULT_VENV;
 }
-function resolvePaths(settings) {
-  const python = resolvePython(settings);
-  const voicebank = settings.voicebank || process.env.KITHARA_DS_VOICEBANK || DEFAULT_VOICEBANK;
+function resolvePaths(settings, userData = '') {
+  const python = resolvePython(settings, userData);
+  const vbCandidates = buildVoicebankCandidates(userData);
+  const foundVb = vbCandidates.find((p) => fs.existsSync(path.join(p, 'files', 'acoustic.onnx')) || fs.existsSync(path.join(p, 'acoustic.onnx')));
+  const voicebank = settings.voicebank || process.env.HARMONIA_DS_VOICEBANK || process.env.KITHARA_DS_VOICEBANK || foundVb || DEFAULT_VOICEBANK;
   return { python, voicebank, helper: HELPER };
 }
 
 async function probe(userData) {
   const settings = await readSettings(userData);
-  const { python, voicebank, helper } = resolvePaths(settings);
+  const { python, voicebank, helper } = resolvePaths(settings, userData);
+  const nativeCheck = nativeOnnx.isNativeAvailable(voicebank);
+  if (nativeCheck.available) {
+    return {
+      available: true,
+      engineMode: 'native-onnx',
+      problems: [],
+      python,
+      voicebank,
+      helper,
+      languages: ['ja', 'zh', 'en', 'fr']
+    };
+  }
   const problems = [];
   if (!fs.existsSync(helper)) problems.push('缺少渲染脚本 tools/diffsinger_render.py');
-  if (!pythonRuns(python)) problems.push(process.platform === 'win32' ? '缺少 Python 运行时（installers\\ds-env\\Scripts\\python.exe，或设置 KITHARA_DS_PYTHON）' : '缺少 Python 运行时（installers/ds-env/bin/python，或设置 KITHARA_DS_PYTHON）');
-  else if (!pythonHasDependencies(python)) problems.push('这个 Python 环境缺少 numpy 或 onnxruntime，请在其中安装后再试。');
-  if (!fs.existsSync(path.join(voicebank, 'files', 'acoustic.onnx'))) problems.push('缺少声库模型（Chiaki files/acoustic.onnx）');
+  if (!pythonRuns(python)) problems.push('缺少 Python 运行时（也可直接放入完整 DiffSinger 声库目录以启用内置免 Python ONNX 引擎，或点「选 Python」/设置 HARMONIA_DS_PYTHON）');
+  else if (!pythonHasDependencies(python)) problems.push('当前 Python 缺少 numpy 或 onnxruntime，请点击「选 Python」指向已安装依赖的虚拟环境。');
+  if (!nativeOnnx.discoverVoicebankFiles(voicebank) && !fs.existsSync(path.join(voicebank, 'files', 'acoustic.onnx')) && !fs.existsSync(path.join(voicebank, 'acoustic.onnx'))) {
+    problems.push('缺少 DiffSinger 声库模型（acoustic.onnx / vocoder.onnx），请点击「选声库」指定目录');
+  }
   return {
     available: problems.length === 0,
+    engineMode: 'python',
     problems,
     python,
     voicebank,
@@ -311,6 +352,28 @@ async function render({ userData, spec, timeoutMs = 180000 }) {
   if (disk && isValidWavBuffer(disk)) {
     remember(key, disk);
     return { bytes: disk, cached: true, source: 'disk', key, log: '', stats: cacheStats() };
+  }
+  // 优先走内置免 Python 原生 ONNX Runtime 推理（提速且零环境依赖）；失败时安全回退 Python 守护进程
+  if (info.engineMode === 'native-onnx') {
+    try {
+      const nativeRes = await nativeOnnx.renderNative({ voicebank: info.voicebank, spec });
+      if (isValidWavBuffer(nativeRes.bytes)) {
+        remember(key, nativeRes.bytes);
+        writeDiskCache(userData, key, nativeRes.bytes);
+        return {
+          bytes: nativeRes.bytes,
+          cached: false,
+          source: 'native-onnx',
+          key,
+          log: JSON.stringify({ engine: 'native-onnx', seconds: nativeRes.seconds, peak: nativeRes.peak }),
+          stats: cacheStats()
+        };
+      }
+    } catch (nativeErr) {
+      if (!pythonRuns(info.python) || !fs.existsSync(info.helper)) {
+        throw new Error('原生 ONNX DiffSinger 渲染失败：' + (nativeErr?.message || nativeErr));
+      }
+    }
   }
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'kithara-ds-'));
   const outFile = path.join(dir, 'out.wav');

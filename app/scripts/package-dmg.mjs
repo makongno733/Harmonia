@@ -42,6 +42,28 @@ try {
     dmgPath
   ]);
 
+  // 可选 Apple Developer 签名与公证（配置环境变量后自动启用，未配置则跳过）
+  const signId = process.env.APPLE_SIGN_IDENTITY || process.env.CSC_NAME || '';
+  if (signId) {
+    await exec('/usr/bin/codesign', ['--force', '--timestamp', '--sign', signId, dmgPath]);
+    console.log('DMG 已使用 Developer ID 签名：', signId);
+  }
+  const notaryProfile = process.env.APPLE_NOTARY_PROFILE || '';
+  const appleId = process.env.APPLE_ID || '';
+  const applePass = process.env.APPLE_APP_SPECIFIC_PASSWORD || '';
+  const teamId = process.env.APPLE_TEAM_ID || '';
+  if (signId && (notaryProfile || (appleId && applePass && teamId))) {
+    const notaryArgs = ['notarytool', 'submit', dmgPath, '--wait'];
+    if (notaryProfile) notaryArgs.push('--keychain-profile', notaryProfile);
+    else notaryArgs.push('--apple-id', appleId, '--password', applePass, '--team-id', teamId);
+    console.log('正在提交 Apple 公证 (notarytool)…');
+    await exec('/usr/bin/xcrun', notaryArgs, { maxBuffer: 64 * 1024 * 1024 });
+    await exec('/usr/bin/xcrun', ['stapler', 'staple', dmgPath]);
+    console.log('Apple 公证与 Stapler 装订完成：', dmgPath);
+  } else {
+    console.log('提示：未配置 APPLE_SIGN_IDENTITY / APPLE_ID 环境变量，已跳过 Apple 公证（开源本地构建）。');
+  }
+
   const macArtifacts = [dmgPath, zipPath];
   const macLines = [];
   for (const file of macArtifacts) {

@@ -5,8 +5,23 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-const pkg=JSON.parse(await fs.readFile('package.json','utf8'));
+const signIdentity = process.env.APPLE_SIGN_IDENTITY || process.env.CSC_NAME || '';
+const entitlementsPath = path.resolve('scripts', 'macos', 'entitlements.plist');
+async function codesignTarget(targetPath, { deep = false } = {}) {
+  const args = ['--force'];
+  if (deep) args.push('--deep');
+  if (signIdentity) {
+    args.push('--options', 'runtime', '--timestamp');
+    if (await exists(entitlementsPath)) args.push('--entitlements', entitlementsPath);
+    args.push('--sign', signIdentity);
+  } else {
+    args.push('--sign', '-');
+  }
+  args.push(targetPath);
+  await promisify(execFile)('/usr/bin/codesign', args);
+}
 async function exists(target){try{await fs.access(target);return true;}catch{return false;}}
+const pkg=JSON.parse(await fs.readFile('package.json','utf8'));
 if(!(await exists('assets/soundfonts/museline-core.sf2'))){
   throw new Error('缺少内置音色库 app/assets/soundfonts/museline-core.sf2，请先运行 `npm run soundfont` 生成或放入音色库后再打包。');
 }
@@ -19,10 +34,10 @@ const electronZipDir=path.join(os.tmpdir(),'kithara-electron-'+electronVersion);
 await fs.mkdir(electronZipDir,{recursive:true});
 const runtimeZip=path.join(electronZipDir,'electron-v'+electronVersion+'-darwin-arm64.zip');
 try{await fs.access(runtimeZip);}catch{await promisify(execFile)('/usr/bin/ditto',['-c','-k','node_modules/electron/dist',runtimeZip]);}
-const paths=await packager({electronZipDir,electronVersion,dir:'.',out:'../dist/v'+pkg.version,name:'Harmonia',platform:'darwin',arch:'arm64',overwrite:true,asar:true,prune:true,
+const paths=await packager({electronZipDir,electronVersion,dir:'.',out:'../dist/v'+pkg.version,name:'Harmonia',platform:'darwin',arch:'arm64',overwrite:true,asar:{unpack:'**/node_modules/onnxruntime-node/**'},prune:true,
   appBundleId:'com.kongnoma.museline',appCategoryType:'public.app-category.music',appVersion:pkg.version,buildVersion:pkg.version,
   icon:'assets/brand/Harmonia',darwinDarkModeSupport:true,usageDescription:{Microphone:'录制你主动发起的哼唱或语音创作指令，将旋律与文字留在本机工程中。'},
-  ignore:[/^\/tests($|\/)/,/^\/test($|\/)/,/^\/test-output($|\/)/,/^\/scripts($|\/)/,/^\/assets\/Museline\.iconset($|\/)/,/^\/assets\/demos($|\/)/,/^\/src\/(style|theme)\.css$/,/^\/build\/harmonia-mcp-server\.cjs$/,/^\/build\/renderer\.js\.map$/,/^\/node_modules\/\.cache/],
+  ignore:[/^\/tests($|\/)/,/^\/test($|\/)/,/^\/test-output($|\/)/,/^\/scripts($|\/)/,/^\/assets\/Museline\.iconset($|\/)/,/^\/assets\/demos($|\/)/,/^\/src\/(style|theme)\.css$/,/^\/build\/harmonia-mcp-server\.cjs$/,/^\/build\/renderer\.js\.map$/,/^\/node_modules\/\.cache/,/^\/node_modules\/onnxruntime-node\/bin\/napi-v6\/(linux|win32)(\/|$)/,/^\/node_modules\/onnxruntime-node\/bin\/napi-v6\/darwin\/arm64\/libonnxruntime\.1\.\d+\.\d+\.dylib$/],
   extendInfo:{CFBundleName:pkg.productName,CFBundleDisplayName:'HARMONIA · 和律',NSHighResolutionCapable:true,LSMinimumSystemVersion:'14.0',NSSpeechRecognitionUsageDescription:'将你的本机语音指令离线转写为文字，驱动 Harmonia AI 音乐创作助手。',
     CFBundleDocumentTypes:[{CFBundleTypeName:'HARMONIA 工程',CFBundleTypeRole:'Editor',LSHandlerRank:'Owner',LSItemContentTypes:['com.kongnoma.museline.project'],CFBundleTypeExtensions:PROJECT_EXTENSIONS,CFBundleTypeIconFile:'Harmonia.icns'}],
     UTExportedTypeDeclarations:[{UTTypeIdentifier:'com.kongnoma.museline.project',UTTypeDescription:'HARMONIA 工程',UTTypeConformsTo:['public.json'],UTTypeTagSpecification:{'public.filename-extension':PROJECT_EXTENSIONS,'public.mime-type':['application/x-kithara-project']}}]}});
@@ -65,7 +80,7 @@ for (const out of paths) {
 </plist>
 `;
     await fs.writeFile(path.join(speechApp, 'Contents', 'Info.plist'), speechPlist, 'utf8');
-    await promisify(execFile)('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', speechApp]);
+    await codesignTarget(speechApp, { deep: true });
   } catch (e) {
     console.warn('warning: failed to bundle HarmoniaSpeech.app:', e?.message || e);
   }
@@ -74,9 +89,20 @@ for (const out of paths) {
     const auBinDst = path.join(resources, 'harmonia-au-host');
     await fs.copyFile(auBinSrc, auBinDst);
     await fs.chmod(auBinDst, 0o755);
-    await promisify(execFile)('/usr/bin/codesign', ['--force', '--sign', '-', auBinDst]);
+    await codesignTarget(auBinDst);
   } catch (e) {
     console.warn('warning: failed to bundle harmonia-au-host:', e?.message || e);
+  }
+  try {
+    const clapBinSrc = path.resolve('electron', 'harmonia-clap-host');
+    if (await exists(clapBinSrc)) {
+      const clapBinDst = path.join(resources, 'harmonia-clap-host');
+      await fs.copyFile(clapBinSrc, clapBinDst);
+      await fs.chmod(clapBinDst, 0o755);
+      await codesignTarget(clapBinDst);
+    }
+  } catch (e) {
+    console.warn('warning: failed to bundle harmonia-clap-host:', e?.message || e);
   }
   const mcpDst = path.join(resources, 'harmonia-mcp-server.cjs');
   await fs.copyFile('build/harmonia-mcp-server.cjs', mcpDst);
@@ -114,7 +140,7 @@ for (const out of paths) {
       await promisify(execFile)('/usr/libexec/PlistBuddy', ['-c', 'Add :' + key + ' string ' + value, plist]);
     });
   }
-  await promisify(execFile)('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', bundle]);
-  console.log('branded', bundle);
+  await codesignTarget(bundle, { deep: true });
+  console.log('branded', bundle, signIdentity ? `(signed: ${signIdentity})` : '(adhoc signed)');
 }
 console.log(paths.map(p=>path.resolve(p,'Harmonia.app')).join('\n'));

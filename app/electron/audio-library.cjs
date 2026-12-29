@@ -104,7 +104,24 @@ function createAudioLibrary(userDataDir) {
     return { copied, missing };
   };
 
-  return { load, stat, store, relocate, readById, collect, libraryDir };
+  const restoreWithId = async ({ assetId, name, bytes }) => {
+    const cleanId = String(assetId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+    if (!cleanId) throw new Error('无效的素材 ID。');
+    if (!bytes || !bytes.length) throw new Error('音频数据为空。');
+    if (bytes.length > MAX_BYTES) throw new Error('音频文件超过 200 MB。');
+    const buffer = Buffer.from(bytes);
+    const hash = hashOf(buffer);
+    const filename = `${cleanId}-${safeName(name)}`;
+    await fs.mkdir(libraryDir, { recursive: true });
+    const file = path.join(libraryDir, filename);
+    await fs.writeFile(file, buffer);
+    const current = await load();
+    current[cleanId] = { assetId: cleanId, name: name || filename, path: file, hash, bytes: buffer.length, addedAt: Date.now(), restoredFromBundle: true };
+    await save();
+    return current[cleanId];
+  };
+
+  return { load, stat, store, relocate, restoreWithId, readById, collect, libraryDir };
 }
 
 module.exports = { createAudioLibrary };

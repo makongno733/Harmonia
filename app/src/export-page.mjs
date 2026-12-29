@@ -5,9 +5,11 @@ import { buildBuiltinVocalSegments, buildVocaloidSegments } from './vocal/builti
 
 import { renderProjectBuffer } from './audio.mjs';
 import { AudioAssetLibrary, audioSegmentsForProject, AUDIO_SAMPLE_RATE } from './audio-assets.mjs';
+import { warpAudioBuffer } from './time-stretch.mjs';
 import { Voicebank, VocalCache, buildVocalSegments, VOCAL_SAMPLE_RATE } from './vocal/index.mjs';
 import { samplerSampleIds } from './sampler.mjs';
 import { encodeExport, normalizeBuffer, sliceBuffer, limitTruePeak } from './export.mjs';
+import { barStartBeat, beatToSeconds, totalBeatsForProject } from './tempo-map.mjs';
 import { parseSoundFont } from './sf2/parse.mjs';
 import { SoundFontBank } from './sf2/player.mjs';
 
@@ -63,11 +65,23 @@ api.onRun(async (payload) => {
       const library = new AudioAssetLibrary();
       const prepared = await library.prepare(project, decodeContext);
       for (const item of prepared.missing || []) missingAssets.push({ kind: 'audio', id: item.assetId });
-      audioSegments = audioSegmentsForProject(project).map((segment) => ({
-        ...segment,
-        buffer: library.buffers.get(segment.assetId)?.buffer || null,
-        duration: library.buffers.get(segment.assetId)?.duration || 0
-      }));
+      audioSegments = audioSegmentsForProject(project).map((segment) => {
+        const entry = library.buffers.get(segment.assetId);
+        let buffer = entry?.buffer || null;
+        if (buffer && segment.warp && (segment.warp.enabled || segment.warp.semitones || segment.warp.cents)) {
+          buffer = warpAudioBuffer(decodeContext, buffer, {
+            sourceBpm: segment.warp.enabled ? (segment.warp.sourceBpm || project.bpm) : null,
+            targetBpm: segment.warp.enabled ? project.bpm : null,
+            semitones: segment.warp.semitones || 0,
+            cents: segment.warp.cents || 0
+          });
+        }
+        return {
+          ...segment,
+          buffer,
+          duration: buffer?.duration || entry?.duration || 0
+        };
+      });
     }
 
     if (project.tracks.some((track) => track.kind === 'sampler')) {
@@ -138,11 +152,12 @@ api.onRun(async (payload) => {
     let output = buffer;
     const { startBar, endBar, tailMode } = payload.options;
     if (Number.isFinite(startBar) && Number.isFinite(endBar) && endBar > startBar) {
-      const secondsPerBar = (4 * 60) / payload.project.bpm;
+      const startSec = beatToSeconds(payload.project, barStartBeat(payload.project, startBar));
+      const endSec = beatToSeconds(payload.project, barStartBeat(payload.project, endBar));
       const tailSec = tailMode === 'cut' ? 0 : 0.8;
-      output = sliceBuffer(buffer, startBar * secondsPerBar, endBar * secondsPerBar + tailSec);
+      output = sliceBuffer(buffer, startSec, endSec + tailSec);
     } else if (tailMode === 'cut') {
-      const exactDuration = (payload.project.bars * 4 * 60) / payload.project.bpm;
+      const exactDuration = beatToSeconds(payload.project, totalBeatsForProject(payload.project));
       if (buffer.duration > exactDuration + 0.05) output = sliceBuffer(buffer, 0, exactDuration);
     }
     if (payload.options.normalize) normalizeBuffer(output, -1);

@@ -468,6 +468,7 @@ export function mountSamplerStudio({
           </div>
           <div class="smp-tool-grp">
             <button type="button" class="smp-chip" id="smp-crop-trim" title="只保留 IN–OUT 裁切选区并重算切片">裁切选区</button>
+            ${entry && ((sampler?.trimStart || 0) > 0.005 || ((sampler?.trimEnd || 0) > 0 && sampler.trimEnd < (entry.duration || 0) - 0.005)) ? `<button type="button" class="smp-chip" id="smp-reset-trim" title="取消首尾裁切，恢复完整采样长度">复位裁切</button>` : ''}
             <button type="button" class="smp-chip ${sampler?.zeroCross !== false ? 'active' : ''}" id="smp-zerocross" title="切片与裁切自动吸附波形过零点，防爆音">零交叉</button>
             <button type="button" class="smp-chip" id="smp-normalize" title="峰值归一化至 -0.5 dBFS">归一化</button>
             <button type="button" class="smp-chip ${sampler?.reverse ? 'active' : ''}" id="smp-rev-all" title="整条采样倒放">⇄ 全倒放</button>
@@ -658,6 +659,18 @@ export function mountSamplerStudio({
     const zOut = container.querySelector('#smp-zoom-out');
     if (zOut) zOut.onclick = () => { zoom = Math.max(1, zoom / 2); if (zoom === 1) scrollRatio = 0; renderStudio(); };
 
+    const resetTrimBtn = container.querySelector('#smp-reset-trim');
+    if (resetTrimBtn && entry?.buffer && sampler) {
+      resetTrimBtn.onclick = () => {
+        mutate('复位采样裁切范围', () => {
+          sampler.trimStart = 0;
+          sampler.trimEnd = entry.duration;
+        });
+        toast?.('已取消首尾裁切，恢复完整采样范围');
+        renderStudio();
+      };
+    }
+
     // 波形交互：拖 IN/OUT 裁切柄、拖切片边界、单击选中试听、双击刀片分割、右键删除边界、滚轮横滚
     const canvas = container.querySelector('#smp-wave-canvas');
     if (canvas && entry?.buffer && sampler) {
@@ -730,12 +743,14 @@ export function mountSamplerStudio({
         const onUp = () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
           draggingHandle = null;
           markChanged(before, '微调采样裁切/切片边界');
           renderStudio();
         };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
       };
 
       canvas.ondblclick = (e) => {

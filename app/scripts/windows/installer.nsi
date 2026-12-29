@@ -10,10 +10,10 @@ SetCompressor /SOLID lzma
 !include "LogicLib.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "2.2.1"
+  !define APP_VERSION "2.3.0"
 !endif
 !ifndef APP_VERSION4
-  !define APP_VERSION4 "2.2.1.0"
+  !define APP_VERSION4 "2.3.0.0"
 !endif
 !ifndef APP_DIR
   !error "APP_DIR is required"

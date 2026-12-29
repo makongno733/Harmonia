@@ -28,17 +28,26 @@ function findAuHostBinary() {
   return null;
 }
 
+function findClapHostBinary() {
+  const exe = process.platform === 'win32' ? 'harmonia-clap-host.exe' : 'harmonia-clap-host';
+  const candidates = [
+    path.join(process.resourcesPath || '', exe),
+    path.join(__dirname, exe)
+  ];
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c)) return c;
+    } catch {}
+  }
+  return null;
+}
+
 const activeAuChildren = new Set();
 
-function runAuHost(args, timeoutMs = 60000) {
+function runNativeHost(bin, missingMsg, args, timeoutMs = 60000) {
   return new Promise((resolve, reject) => {
-    const bin = findAuHostBinary();
-    if (!bin) {
-      return reject(new Error(process.platform === 'darwin'
-        ? '未找到本机 Audio Unit 宿主组件（harmonia-au-host）。'
-        : '当前系统暂不支持 macOS Audio Unit 原生宿主。'));
-    }
-    const child = execFile(bin, args, { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+    if (!bin) return reject(new Error(missingMsg));
+    const child = execFile(bin, args, { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
       activeAuChildren.delete(child);
       const raw = String(stdout || '').trim();
       const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -56,6 +65,26 @@ function runAuHost(args, timeoutMs = 60000) {
     });
     activeAuChildren.add(child);
   });
+}
+
+function runAuHost(args, timeoutMs = 60000) {
+  return runNativeHost(
+    findAuHostBinary(),
+    process.platform === 'darwin'
+      ? '未找到本机 Audio Unit 宿主组件（harmonia-au-host）。'
+      : '当前系统暂不支持 macOS Audio Unit 原生宿主，请使用跨平台 CLAP 插件。',
+    args,
+    timeoutMs
+  );
+}
+
+function runClapHost(args, timeoutMs = 60000) {
+  return runNativeHost(
+    findClapHostBinary(),
+    '未找到原生 CLAP 插件宿主组件（harmonia-clap-host）。',
+    args,
+    timeoutMs
+  );
 }
 
 function disposeAuChildren() {
@@ -174,12 +203,23 @@ function createPluginHost(userDataDir) {
         audioUnits = Array.isArray(res.audioUnits) ? res.audioUnits : [];
       } catch {}
     }
+    let clapPlugins = [];
+    let clapHostAvailable = false;
+    if (findClapHostBinary()) {
+      clapHostAvailable = true;
+      try {
+        const res = await runClapHost(['scan', ...customDirs], 25000);
+        clapPlugins = Array.isArray(res.clapPlugins) ? res.clapPlugins : [];
+      } catch {}
+    }
     const vst3Plugins = await scanVst3Dirs(customDirs);
     const vocaloid = await scanVocaloidVoicebanks();
     return {
       platform: process.platform,
       auHostAvailable,
       audioUnits,
+      clapHostAvailable,
+      clapPlugins,
       vst3Plugins,
       vocaloidBanks: vocaloid.banks,
       vocaloidEditorApp: vocaloid.editorApp,
@@ -189,18 +229,25 @@ function createPluginHost(userDataDir) {
     };
   }
 
-  async function openPluginUi({ type, subtype, mfrCode, stateBase64 = '', title = '' }) {
+  async function openPluginUi({ format = 'AU', path: bundlePath = '', clapId = '', type, subtype, mfrCode, stateBase64 = '', title = '' }) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const tmpIn = path.join(os.tmpdir(), `harmonia-au-in-${id}.plist`);
-    const tmpOut = path.join(os.tmpdir(), `harmonia-au-out-${id}.plist`);
+    const isClap = String(format).toUpperCase() === 'CLAP';
+    const ext = isClap ? 'bin' : 'plist';
+    const tmpIn = path.join(os.tmpdir(), `harmonia-plg-in-${id}.${ext}`);
+    const tmpOut = path.join(os.tmpdir(), `harmonia-plg-out-${id}.${ext}`);
     if (stateBase64) {
       await fsp.writeFile(tmpIn, Buffer.from(stateBase64, 'base64'));
     }
     try {
-      const res = await runAuHost([
-        'open-ui', String(type), String(subtype), String(mfrCode),
-        stateBase64 ? tmpIn : '-', tmpOut, String(title || 'HARMONIA · AU 插件')
-      ], 3600000);
+      const res = isClap
+        ? await runClapHost([
+            'open-ui', String(bundlePath), String(clapId),
+            stateBase64 ? tmpIn : '-', tmpOut, String(title || 'HARMONIA · CLAP 插件')
+          ], 3600000)
+        : await runAuHost([
+            'open-ui', String(type), String(subtype), String(mfrCode),
+            stateBase64 ? tmpIn : '-', tmpOut, String(title || 'HARMONIA · AU 插件')
+          ], 3600000);
       let nextState = stateBase64;
       if (fs.existsSync(tmpOut)) {
         const bytes = await fsp.readFile(tmpOut);
@@ -213,18 +260,18 @@ function createPluginHost(userDataDir) {
     }
   }
 
-  async function renderFx({ type, subtype, mfrCode, wavBytes, stateBase64 = '' }) {
+  async function renderFx({ format = 'AU', path: bundlePath = '', clapId = '', type, subtype, mfrCode, wavBytes, stateBase64 = '' }) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const isClap = String(format).toUpperCase() === 'CLAP';
     const tmpIn = path.join(os.tmpdir(), `harmonia-fx-in-${id}.wav`);
     const tmpOut = path.join(os.tmpdir(), `harmonia-fx-out-${id}.wav`);
-    const tmpState = path.join(os.tmpdir(), `harmonia-fx-st-${id}.plist`);
+    const tmpState = path.join(os.tmpdir(), `harmonia-fx-st-${id}.${isClap ? 'bin' : 'plist'}`);
     await fsp.writeFile(tmpIn, Buffer.from(wavBytes));
     if (stateBase64) await fsp.writeFile(tmpState, Buffer.from(stateBase64, 'base64'));
     try {
-      const res = await runAuHost([
-        'render-fx', String(type), String(subtype), String(mfrCode),
-        tmpIn, tmpOut, stateBase64 ? tmpState : '-'
-      ], 90000);
+      const res = isClap
+        ? await runClapHost(['render-fx', String(bundlePath), String(clapId), tmpIn, tmpOut, stateBase64 ? tmpState : '-'], 90000)
+        : await runAuHost(['render-fx', String(type), String(subtype), String(mfrCode), tmpIn, tmpOut, stateBase64 ? tmpState : '-'], 90000);
       const outBytes = new Uint8Array(await fsp.readFile(tmpOut));
       return { wavBytes: outBytes, peak: res.peak || 0, sampleRate: res.sampleRate || 44100 };
     } finally {
@@ -234,18 +281,18 @@ function createPluginHost(userDataDir) {
     }
   }
 
-  async function renderInstrument({ type, subtype, mfrCode, spec, stateBase64 = '' }) {
+  async function renderInstrument({ format = 'AU', path: bundlePath = '', clapId = '', type, subtype, mfrCode, spec, stateBase64 = '' }) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const isClap = String(format).toUpperCase() === 'CLAP';
     const tmpNotes = path.join(os.tmpdir(), `harmonia-inst-notes-${id}.json`);
     const tmpOut = path.join(os.tmpdir(), `harmonia-inst-out-${id}.wav`);
-    const tmpState = path.join(os.tmpdir(), `harmonia-inst-st-${id}.plist`);
+    const tmpState = path.join(os.tmpdir(), `harmonia-inst-st-${id}.${isClap ? 'bin' : 'plist'}`);
     await fsp.writeFile(tmpNotes, JSON.stringify(spec || {}));
     if (stateBase64) await fsp.writeFile(tmpState, Buffer.from(stateBase64, 'base64'));
     try {
-      const res = await runAuHost([
-        'render-inst', String(type), String(subtype), String(mfrCode),
-        tmpNotes, tmpOut, stateBase64 ? tmpState : '-'
-      ], 120000);
+      const res = isClap
+        ? await runClapHost(['render-inst', String(bundlePath), String(clapId), tmpNotes, tmpOut, stateBase64 ? tmpState : '-'], 120000)
+        : await runAuHost(['render-inst', String(type), String(subtype), String(mfrCode), tmpNotes, tmpOut, stateBase64 ? tmpState : '-'], 120000);
       const outBytes = new Uint8Array(await fsp.readFile(tmpOut));
       return { wavBytes: outBytes, peak: res.peak || 0, sampleRate: res.sampleRate || 44100 };
     } finally {

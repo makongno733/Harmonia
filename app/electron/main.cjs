@@ -1,4 +1,4 @@
-const {app,BrowserWindow,Menu,dialog,ipcMain,safeStorage,session,screen}=require('electron');
+const {app,BrowserWindow,Menu,dialog,ipcMain,safeStorage,session,screen,shell}=require('electron');
 if(process.platform==='win32')app.setAppUserModelId('com.kongnoma.museline');
 // 新旧版本共用既有数据目录和实例锁。
 const legacyUserData=require('node:path').join(app.getPath('appData'),'Museline');
@@ -29,6 +29,8 @@ const {decodeOtoBytes,parseOto}=require('./voicebank-parse.cjs');
 const {listVoicebanks}=require('./voicebank-library.cjs');
 const {createPluginHost}=require('./plugin-host.cjs');
 const {sanitizeChatMessages}=require('./chat-sanitize.cjs');
+const {MAX_BUNDLE_BYTES,isZipBuffer,packProjectBundle,unpackProjectBundle}=require('./project-bundle.cjs');
+const {checkLatestRelease}=require('./updater.cjs');
 registerFontScheme();
 let window,projectPath=null,dirty=false,allowClose=false,closingDialog=false,quitting=false;
 let audioLibrary=null;
@@ -145,7 +147,7 @@ function findFfmpeg(){
   const fsSync=require('node:fs');
   const exe=process.platform==='win32'?'ffmpeg.exe':'ffmpeg';
   const macExtras=process.platform==='darwin'?['/opt/homebrew/bin/ffmpeg','/usr/local/bin/ffmpeg','/opt/local/bin/ffmpeg']:[];
-  const candidates=[process.env.KITHARA_FFMPEG,path.join(process.resourcesPath||'','ffmpeg',exe),path.join(__dirname,'..','ffmpeg',exe),...macExtras].filter(Boolean);
+  const candidates=[process.env.HARMONIA_FFMPEG,process.env.KITHARA_FFMPEG,path.join(process.resourcesPath||'','ffmpeg',exe),path.join(__dirname,'..','ffmpeg',exe),...macExtras].filter(Boolean);
   for(const candidate of candidates)if(fsSync.existsSync(candidate))return candidate;
   try{
     const probe=require('node:child_process').spawnSync(process.platform==='win32'?'where':'which',[exe],{encoding:'utf8',timeout:5000,windowsHide:true});
@@ -154,10 +156,80 @@ function findFfmpeg(){
   }catch{}
   return null;
 }
+function encodeWavFileToMp3Js(source,target,options,done){
+  let canceled=false;
+  const handle={kill(){canceled=true;}};
+  (async()=>{
+    try{
+      const {Mp3Encoder}=await import('@breezystack/lamejs');
+      const raw=await fs.readFile(source);
+      if(canceled)return;
+      if(raw.length<44||raw.toString('ascii',0,4)!=='RIFF')throw new Error('无效的 WAV 中间文件。');
+      let pos=12,audioFmt=1,channels=2,sampleRate=44100,bitsPerSample=24,dataOff=44,dataLen=0;
+      while(pos+8<=raw.length){
+        const id=raw.toString('ascii',pos,pos+4);
+        const sz=raw.readUInt32LE(pos+4);
+        if(id==='fmt '){
+          audioFmt=raw.readUInt16LE(pos+8);
+          channels=raw.readUInt16LE(pos+10);
+          sampleRate=raw.readUInt32LE(pos+12);
+          bitsPerSample=raw.readUInt16LE(pos+22);
+        }else if(id==='data'){
+          dataOff=pos+8;dataLen=Math.min(sz,raw.length-dataOff);break;
+        }
+        pos+=8+sz+(sz&1);
+      }
+      const bytesPerSample=bitsPerSample/8;
+      const frames=Math.floor(dataLen/(channels*bytesPerSample));
+      const kbps=Math.max(96,Math.min(320,Number(options.audioBitrate)||320));
+      const chOut=Math.min(2,Math.max(1,channels));
+      const enc=new Mp3Encoder(chOut,sampleRate,kbps);
+      const blockSize=1152;
+      const left=new Int16Array(blockSize);
+      const right=chOut>1?new Int16Array(blockSize):null;
+      const parts=[];
+      const readSample=(off)=>{
+        if(audioFmt===3&&bitsPerSample===32)return Math.max(-1,Math.min(1,raw.readFloatLE(off)));
+        if(bitsPerSample===24){
+          let v=raw[off]|(raw[off+1]<<8)|(raw[off+2]<<16);
+          if(v&0x800000)v|=~0xffffff;
+          return v/8388608;
+        }
+        return raw.readInt16LE(off)/32768;
+      };
+      for(let start=0;start<frames;start+=blockSize){
+        if(canceled)return;
+        const count=Math.min(blockSize,frames-start);
+        for(let i=0;i<count;i++){
+          const base=dataOff+(start+i)*channels*bytesPerSample;
+          left[i]=Math.round(Math.max(-32768,Math.min(32767,readSample(base)*32767)));
+          if(right){
+            right[i]=Math.round(Math.max(-32768,Math.min(32767,readSample(base+bytesPerSample)*32767)));
+          }
+        }
+        const l=count===blockSize?left:left.subarray(0,count);
+        const r=right?(count===blockSize?right:right.subarray(0,count)):undefined;
+        const chunk=chOut>1?enc.encodeBuffer(l,r):enc.encodeBuffer(l);
+        if(chunk&&chunk.length)parts.push(Buffer.from(chunk));
+        if((start/blockSize)%64===63)await new Promise(res=>setImmediate(res));
+      }
+      if(canceled)return;
+      const tail=enc.flush();
+      if(tail&&tail.length)parts.push(Buffer.from(tail));
+      const out=Buffer.concat(parts);
+      if(!out.length)throw new Error('内置 MP3 编码未产生输出。');
+      await fs.writeFile(target,out);
+      done(null,out.length);
+    }catch(error){
+      if(!canceled)done(new Error('内置 MP3 编码失败：'+(error?.message||error)));
+    }
+  })();
+  return handle;
+}
 function transcodeMp3(source,target,options,done){
   const kbps=Math.max(96,Math.min(320,Number(options.audioBitrate)||320));
   const ffmpeg=findFfmpeg();
-  if(!ffmpeg)return done(new Error('未找到 FFmpeg (libmp3lame) 编码器：请安装 FFmpeg（macOS 可执行 brew install ffmpeg）或设置 KITHARA_FFMPEG；也可以改用 WAV / FLAC / M4A 导出。'));
+  if(!ffmpeg)return encodeWavFileToMp3Js(source,target,options,done);
   const finish=()=>require('node:fs').stat(target,(statError,stat)=>{
     if(statError||!stat.size)return done(new Error('MP3 转码没有产生输出。'));
     done(null,stat.size);
@@ -285,23 +357,63 @@ function setupIPC(){
       platform:process.platform,
       m4a:process.platform==='darwin'||Boolean(ffmpeg),
       m4aEncoder:process.platform==='darwin'?'afconvert':(ffmpeg?'ffmpeg':null),
-      mp3:Boolean(ffmpeg),
-      mp3Encoder:ffmpeg?'ffmpeg (libmp3lame)':null
+      mp3:true,
+      mp3Encoder:ffmpeg?'ffmpeg (libmp3lame)':'built-in LAME JS'
     };
   });
-  handle('project:save',async({project,saveAs=false,silent=false})=>{
+  const readProjectFile=async(file)=>{
+    const {isProjectPath,isBundlePath}=await projectFilePromise;
+    if(!isProjectPath(file))throw new Error('请选择 .teamo、.harmonia 或 .museline 工程。');
+    const stat=await fs.stat(file);
+    const maxBytes=isBundlePath(file)?MAX_BUNDLE_BYTES:32*1024*1024;
+    if(stat.size>maxBytes)throw new Error(`工程文件超过 ${Math.round(maxBytes/(1024*1024))} MB 上限。`);
+    const raw=await fs.readFile(file);
+    const {validateProject}=await modelPromise;
+    if(isZipBuffer(raw)||isBundlePath(file)){
+      const unpacked=await unpackProjectBundle({buffer:raw,audioLibrary});
+      return {project:validateProject(unpacked.project),restoredAssets:unpacked.restoredAssets,bundled:true};
+    }
+    return {project:validateProject(JSON.parse(raw.toString('utf8'))),restoredAssets:0,bundled:false};
+  };
+  handle('project:save',async({project,saveAs=false,silent=false,bundle=false})=>{
     const {validateProject}=await modelPromise;const data=validateProject(project);
-    if(!projectPath||saveAs){
+    const {PROJECT_EXTENSION,BUNDLE_EXTENSION,PROJECT_EXTENSIONS,isProjectPath,isBundlePath,projectFilename,bundleFilename}=await projectFilePromise;
+    if(!projectPath||saveAs||bundle){
       if(silent)return {skipped:true};
-      const {PROJECT_EXTENSION,PROJECT_EXTENSIONS,isProjectPath,projectFilename}=await projectFilePromise;
       const directory=projectPath?path.dirname(projectPath):app.getPath('documents');
-      const result=await dialog.showSaveDialog(window,{title:'保存作品',defaultPath:path.join(directory,projectFilename(data.name)),filters:[{name:'HARMONIA 工程',extensions:PROJECT_EXTENSIONS}]});
+      const defaultName=bundle?bundleFilename(data.name):projectFilename(data.name);
+      const filters=bundle
+        ? [{name:'HARMONIA 自包含便携工程包 (.harmonia)',extensions:[BUNDLE_EXTENSION]},{name:'HARMONIA 工程',extensions:PROJECT_EXTENSIONS}]
+        : [{name:'HARMONIA 工程 (.teamo / .harmonia)',extensions:PROJECT_EXTENSIONS}];
+      const result=await dialog.showSaveDialog(window,{title:bundle?'导出便携工程包（含音频素材）':'保存作品',defaultPath:path.join(directory,defaultName),filters});
       if(result.canceled)return {canceled:true};
-      projectPath=isProjectPath(result.filePath)?result.filePath:result.filePath+'.'+PROJECT_EXTENSION;
+      const chosen=isProjectPath(result.filePath)?result.filePath:result.filePath+'.'+(bundle?BUNDLE_EXTENSION:PROJECT_EXTENSION);
+      if(bundle){
+        const packed=await packProjectBundle({project:data,audioLibrary});
+        await atomicWrite(chosen,packed.zipBuffer);
+        await pushRecent(chosen,data.name);
+        return {path:chosen,bundled:true,bundledAssets:packed.bundledAssets,missing:packed.missing};
+      }
+      projectPath=chosen;
+    }
+    if(isBundlePath(projectPath)){
+      const packed=await packProjectBundle({project:data,audioLibrary});
+      await atomicWrite(projectPath,packed.zipBuffer);
+      dirty=false;await fs.unlink(userFile('recovery.json')).catch(()=>{});window.setDocumentEdited(false);window.setRepresentedFilename(projectPath);
+      if(!silent)await pushRecent(projectPath,data.name);
+      return {path:projectPath,bundled:true,bundledAssets:packed.bundledAssets,missing:packed.missing};
     }
     await atomicWrite(projectPath,JSON.stringify(data,null,2));dirty=false;await fs.unlink(userFile('recovery.json')).catch(()=>{});window.setDocumentEdited(false);window.setRepresentedFilename(projectPath);
     if(!silent)await pushRecent(projectPath,data.name);
-    return {path:projectPath};
+    return {path:projectPath,bundled:false};
+  });
+  handle('update:check',async()=>checkLatestRelease({currentVersion:app.getVersion()}));
+  handle('app:open-external',async(url)=>{
+    const raw=String(url||'').trim();
+    const allowed=/^https:\/\/(github\.com\/makongno733\/Harmonia(\/|$)|harmonia\.kongnoma279\.com(\/|$))/i.test(raw);
+    if(!allowed)throw new Error('仅允许打开 HARMONIA 官方 GitHub 或官网链接。');
+    await shell.openExternal(raw);
+    return {opened:true};
   });
   handle('diffsinger:probe',async()=>diffsinger.probe(app.getPath('userData')));
   ipcMain.handle('diffsinger:render',async(event,payload)=>{
@@ -320,6 +432,13 @@ function setupIPC(){
     await diffsinger.writeSettings(app.getPath('userData'),{voicebank:picked.filePaths[0]});
     return {path:picked.filePaths[0],probe:await diffsinger.probe(app.getPath('userData'))};
   });
+  handle('diffsinger:choose-python',async()=>{
+    const filters=process.platform==='win32'?[{name:'Python 可执行文件',extensions:['exe']}]:undefined;
+    const picked=await dialog.showOpenDialog(window,{title:'选择 DiffSinger Python 虚拟环境（ds-env/bin/python 或 python.exe）',properties:['openFile'],filters});
+    if(picked.canceled)return {canceled:true};
+    await diffsinger.writeSettings(app.getPath('userData'),{python:picked.filePaths[0]});
+    return {path:picked.filePaths[0],probe:await diffsinger.probe(app.getPath('userData'))};
+  });
   handle('diffsinger:set-voicebank',async(payload)=>{
     const target=String(payload?.path||'').trim();
     if(!target)throw new Error('声库路径无效。');
@@ -327,28 +446,23 @@ function setupIPC(){
     return {path:target,probe:await diffsinger.probe(app.getPath('userData'))};
   });
   handle('project:open-path',async(file)=>{
-    const {isProjectPath}=await projectFilePromise;
-    if(!isProjectPath(file))throw new Error('请选择 .teamo 或 .museline 工程。');
-    const stat=await fs.stat(file);
-    if(stat.size>32*1024*1024)throw new Error('工程文件超过 32 MB。');
-    const {validateProject}=await modelPromise;
-    const project=validateProject(JSON.parse(await fs.readFile(file,'utf8')));
+    const opened=await readProjectFile(file);
     projectPath=file;dirty=false;
     if(window){window.setDocumentEdited(false);window.setRepresentedFilename(file);}
-    await pushRecent(file,project.name);
-    return {project,path:file};
+    await pushRecent(file,opened.project.name);
+    return {project:opened.project,path:file,bundled:opened.bundled,restoredAssets:opened.restoredAssets};
   });
-  handle('project:open',async()=>{const {PROJECT_EXTENSIONS}=await projectFilePromise;const result=await dialog.showOpenDialog(window,{title:'打开作品',properties:['openFile'],filters:[{name:'HARMONIA 工程',extensions:PROJECT_EXTENSIONS}]});if(result.canceled)return {canceled:true};const file=result.filePaths[0];const stat=await fs.stat(file);if(stat.size>32*1024*1024)throw new Error('工程文件超过 32 MB。');const {validateProject}=await modelPromise;const project=validateProject(JSON.parse(await fs.readFile(file,'utf8')));projectPath=file;dirty=false;window.setDocumentEdited(false);window.setRepresentedFilename(file);await pushRecent(file,project.name);return {project,path:file};});
+  handle('project:open',async()=>{const {PROJECT_EXTENSIONS}=await projectFilePromise;const result=await dialog.showOpenDialog(window,{title:'打开作品',properties:['openFile'],filters:[{name:'HARMONIA 工程',extensions:PROJECT_EXTENSIONS}]});if(result.canceled)return {canceled:true};const file=result.filePaths[0];const opened=await readProjectFile(file);projectPath=file;dirty=false;window.setDocumentEdited(false);window.setRepresentedFilename(file);await pushRecent(file,opened.project.name);return {project:opened.project,path:file,bundled:opened.bundled,restoredAssets:opened.restoredAssets};});
   handle('project:reset-path',async()=>{projectPath=null;await fs.unlink(userFile('recovery.json')).catch(()=>{});window.setRepresentedFilename('');return {};});
   handle('project:autosave',async(data)=>{const {validateProject}=await modelPromise;const project=validateProject(data);await atomicWrite(userFile('recovery.json'),JSON.stringify({project,path:projectPath,savedAt:Date.now()}));return {};});
   handle('project:recovery',async(resume)=>{try{const recovery=JSON.parse(await fs.readFile(userFile('recovery.json'),'utf8'));const {validateProject}=await modelPromise;validateProject(recovery.project);if(Date.now()-recovery.savedAt>7*86400000)return {};if(resume){projectPath=recovery.path||null;window.setRepresentedFilename(projectPath||'');}return recovery;}catch{return {};}});
   ipcMain.on('project:dirty',(event,value)=>{if(event.sender===window?.webContents){dirty=Boolean(value);window.setDocumentEdited(dirty);}});
   ipcMain.on('project:finish-close',event=>{if(event.sender===window?.webContents){allowClose=true;if(quitting)app.quit();else window.close();}});
   ipcMain.on('project:cancel-close',event=>{if(event.sender===window?.webContents)quitting=false;});
-  const readFile=async(type,extensions)=>{const result=await dialog.showOpenDialog(window,{title:'导入'+type,properties:['openFile'],filters:[{name:type,extensions}]});if(result.canceled)return {canceled:true};const file=result.filePaths[0];const stat=await fs.stat(file);if(stat.size>32*1024*1024)throw new Error('首版支持导入 32 MB 以内的文件。');return {name:path.basename(file),bytes:new Uint8Array(await fs.readFile(file))};};
-  handle('file:audio',()=>readFile('旋律音频',['wav','mp3','aif','aiff','m4a','flac','ogg']));
-  handle('file:midi',()=>readFile('MIDI',['mid','midi']));
-  handle('recording:store',async({bytes,name,type})=>{if(!bytes||bytes.length>32*1024*1024)throw new Error('录音文件过大。');const extension=type==='webm'?'.webm':path.extname(String(name)).replace(/[^a-zA-Z0-9.]/g,'').slice(0,10)||'.audio';const file=userFile(path.join('recordings',Date.now()+'-'+require('node:crypto').randomUUID()+extension));await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,Buffer.from(bytes));return {path:file};});
+  const readFile=async(type,extensions,maxBytes=32*1024*1024)=>{const result=await dialog.showOpenDialog(window,{title:'导入'+type,properties:['openFile'],filters:[{name:type,extensions}]});if(result.canceled)return {canceled:true};const file=result.filePaths[0];const stat=await fs.stat(file);if(stat.size>maxBytes)throw new Error(`支持导入 ${Math.round(maxBytes/(1024*1024))} MB 以内的${type}文件。`);return {name:path.basename(file),bytes:new Uint8Array(await fs.readFile(file))};};
+  handle('file:audio',()=>readFile('旋律音频',['wav','mp3','aif','aiff','m4a','flac','ogg'],200*1024*1024));
+  handle('file:midi',()=>readFile('MIDI',['mid','midi'],32*1024*1024));
+  handle('recording:store',async({bytes,name,type})=>{if(!bytes||bytes.length>200*1024*1024)throw new Error('录音文件超过 200 MB。');const extension=type==='webm'?'.webm':path.extname(String(name)).replace(/[^a-zA-Z0-9.]/g,'').slice(0,10)||'.audio';const file=userFile(path.join('recordings',Date.now()+'-'+require('node:crypto').randomUUID()+extension));await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,Buffer.from(bytes));return {path:file};});
   // 用户自装音色库（SF2）：导入后复制进应用数据目录，工程只引用 id。
   // 后台导出：隐藏窗口里渲染，取消 = 销毁窗口
   handle('export:background', async ({project, options, voicebank, inlineSamples}) => {
@@ -954,14 +1068,14 @@ function createWindow(){
 }
 function applicationMenuTemplate(){
   const isMac=process.platform==='darwin';
-  const file=[{label:'新建作品',accelerator:'CmdOrCtrl+N',click:()=>send('new')},{label:'打开示例曲 · Alice Maestra',click:()=>send('demo')},{label:'打开示例曲 2 · 千灯破晓录（中文×ZUN号）',click:()=>send('demo2')},{label:'打开…',accelerator:'CmdOrCtrl+O',click:()=>send('open')},{label:'保存',accelerator:'CmdOrCtrl+S',click:()=>send('save')},{label:'另存为…',accelerator:'CmdOrCtrl+Shift+S',click:()=>send('save-as')},{type:'separator'},{label:'导入 MIDI…',click:()=>send('import-midi')},{label:'导入旋律音频…',click:()=>send('import-audio')},{type:'separator'},{label:'导出音频… (WAV / MP3 / FLAC / M4A / DSD64)',accelerator:'CmdOrCtrl+R',click:()=>send('export-dialog')},{label:'导出分轨 (Stems)…',click:()=>send('export-stems')},{label:'导出 MIDI…',click:()=>send('export-midi')}];
+  const file=[{label:'新建作品',accelerator:'CmdOrCtrl+N',click:()=>send('new')},{label:'打开示例曲 · Alice Maestra',click:()=>send('demo')},{label:'打开示例曲 2 · 千灯破晓录（中文×ZUN号）',click:()=>send('demo2')},{label:'打开…',accelerator:'CmdOrCtrl+O',click:()=>send('open')},{label:'保存',accelerator:'CmdOrCtrl+S',click:()=>send('save')},{label:'另存为…',accelerator:'CmdOrCtrl+Shift+S',click:()=>send('save-as')},{label:'导出便携工程包 (.harmonia)…',click:()=>send('export-bundle')},{type:'separator'},{label:'导入 MIDI…',click:()=>send('import-midi')},{label:'导入旋律音频…',click:()=>send('import-audio')},{type:'separator'},{label:'导出音频… (WAV / MP3 / FLAC / M4A / DSD64)',accelerator:'CmdOrCtrl+R',click:()=>send('export-dialog')},{label:'导出分轨 (Stems)…',click:()=>send('export-stems')},{label:'导出 MIDI…',click:()=>send('export-midi')}];
   const undoRedo=[{label:'撤销',accelerator:'CmdOrCtrl+Z',click:()=>send('undo')},{label:'重做',accelerator:'CmdOrCtrl+Shift+Z',click:()=>send('redo')},{type:'separator'}];
   const selectAll={label:'全选音符',accelerator:'CmdOrCtrl+A',click:()=>send('select-all')};
   const editMac=[...undoRedo,{role:'cut'},{role:'copy'},{role:'paste'},selectAll];
   const editWin=[...undoRedo,{role:'cut',label:'剪切'},{role:'copy',label:'复制'},{role:'paste',label:'粘贴'},selectAll];
   const view=[{label:'智能编曲',accelerator:'CmdOrCtrl+Shift+A',click:()=>send('ai')},{label:'快捷键说明',accelerator:'CmdOrCtrl+/',click:()=>send('help')},{type:'separator'},{role:'togglefullscreen',...(isMac?{}:{label:'切换全屏'})},...(!app.isPackaged?[{role:'toggleDevTools'}]:[])];
   if(isMac)return [
-    {label:'HARMONIA · 和律',submenu:[{role:'about'},{type:'separator'},{label:'模型设置…',accelerator:'CmdOrCtrl+,',click:()=>send('settings')},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
+    {label:'HARMONIA · 和律',submenu:[{role:'about'},{label:'检查更新…',click:()=>send('check-update')},{type:'separator'},{label:'模型设置…',accelerator:'CmdOrCtrl+,',click:()=>send('settings')},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
     {label:'文件',submenu:file},
     {label:'编辑',submenu:editMac},
     {label:'视图',submenu:view},
@@ -972,7 +1086,7 @@ function applicationMenuTemplate(){
     {label:'编辑',submenu:editWin},
     {label:'视图',submenu:view},
     {label:'窗口',submenu:[{role:'minimize',label:'最小化'},{role:'close',label:'关闭窗口'}]},
-    {label:'帮助',submenu:[{label:'模型设置…',accelerator:'CmdOrCtrl+,',click:()=>send('settings')},{label:'关于 HARMONIA',click:()=>dialog.showMessageBox(window,{type:'info',title:'关于 HARMONIA',message:'HARMONIA · 和律',detail:`版本 ${app.getVersion()}\n作曲、编曲、采样与混音工作站\nElectron ${process.versions.electron} · Chromium ${process.versions.chrome}`})}]}
+    {label:'帮助',submenu:[{label:'模型设置…',accelerator:'CmdOrCtrl+,',click:()=>send('settings')},{label:'检查更新…',click:()=>send('check-update')},{label:'关于 HARMONIA',click:()=>dialog.showMessageBox(window,{type:'info',title:'关于 HARMONIA',message:'HARMONIA · 和律',detail:`版本 ${app.getVersion()}\n作曲、编曲、采样与混音工作站\nElectron ${process.versions.electron} · Chromium ${process.versions.chrome}`})}]}
   ];
 }
 async function startLiveMcpBridge(){

@@ -1,7 +1,7 @@
 {
   "name": "kithara",
   "productName": "HARMONIA",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "license": "MIT",
   "author": "HARMONIA · makongno733 <makongno733@gmail.com>",
   "homepage": "https://harmonia.kongnoma279.com",
@@ -92,7 +92,9 @@
     "package:win": "npm run build && node scripts/package-win.mjs"
   },
   "dependencies": {
-    "@tonejs/midi": "2.0.28"
+    "@breezystack/lamejs": "^1.2.7",
+    "@tonejs/midi": "2.0.28",
+    "onnxruntime-node": "^1.31.1"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",

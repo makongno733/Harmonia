@@ -1,0 +1,632 @@
+{
+  "schema": "reface.synth.design",
+  "version": "0.1",
+  "name": "My Synth",
+  "voiceLimit": 8,
+  "studio": {
+    "app": "Reface Studio",
+    "appVersion": "1.2.0"
+  },
+  "canvas": {
+    "width": 320,
+    "height": 240,
+    "background": "#C83264"
+  },
+  "ui": {
+    "items": [
+      {
+        "id": "PANEL1",
+        "type": "panel",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 30,
+        "text": "",
+        "code": "",
+        "fill": "#000000",
+        "textColour": "#FAFAFA",
+        "align": "center",
+        "fontSize": 12.0,
+        "style": "",
+        "stroke": 1,
+        "labelPosition": 0.0,
+        "thickRightEdge": false,
+        "ledOn": true,
+        "value": 0.5,
+        "level": 0.649999976158142,
+        "segments": 10,
+        "steps": 5,
+        "stepIndex": 2,
+        "jackDirection": "in",
+        "jackKind": "cv",
+        "engineTarget": "",
+        "portTarget": ""
+      },
+      {
+        "id": "LABEL1",
+        "type": "label",
+        "x": 10,
+        "y": 5,
+        "w": 180,
+        "h": 20,
+        "text": "MY SYNTH",
+        "code": "",
+        "fill": "",
+        "textColour": "#FAFAFA",
+        "align": "center",
+        "fontSize": 16.0,
+        "style": "",
+        "stroke": 1,
+        "labelPosition": 0.0,
+        "thickRightEdge": false,
+        "ledOn": true,
+        "value": 0.5,
+        "level": 0.649999976158142,
+        "segments": 10,
+        "steps": 5,
+        "stepIndex": 2,
+        "jackDirection": "in",
+        "jackKind": "cv",
+        "engineTarget": "",
+        "portTarget": ""
+      },
+      {
+        "id": "CELL1",
+        "type": "param_cell",
+        "x": 80,
+        "y": 50,
+        "w": 50,
+        "h": 20,
+        "text": "Cut",
+        "code": "CUT",
+        "fill": "#000000",
+        "textColour": "#FAFAFA",
+        "align": "center",
+        "fontSize": 10.0,
+        "style": "",
+        "stroke": 1,
+        "labelPosition": 0.0,
+        "thickRightEdge": false,
+        "ledOn": true,
+        "value": 0.5,
+        "level": 0.649999976158142,
+        "segments": 10,
+        "steps": 5,
+        "stepIndex": 2,
+        "jackDirection": "in",
+        "jackKind": "cv",
+        "engineTarget": "FILTER1_CUT",
+        "portTarget": ""
+      },
+      {
+        "id": "FADER1",
+        "type": "fader",
+        "x": 10,
+        "y": 50,
+        "w": 8,
+        "h": 60,
+        "text": "Fader",
+        "code": "H1",
+        "fill": "#000000",
+        "textColour": "#FAFAFA",
+        "align": "center",
+        "fontSize": 10.0,
+        "style": "",
+        "stroke": 1,
+        "labelPosition": 0.0,
+        "thickRightEdge": false,
+        "ledOn": true,
+        "value": 0.550000011920929,
+        "level": 0.649999976158142,
+        "segments": 10,
+        "steps": 5,
+        "stepIndex": 2,
+        "jackDirection": "in",
+        "jackKind": "cv",
+        "engineTarget": "OSC1_LEVEL",
+        "portTarget": ""
+      },
+      {
+        "id": "JACK1",
+        "type": "jack",
+        "x": 235,
+        "y": 50,
+        "w": 56,
+        "h": 52,
+        "text": "CUT CV",
+        "code": "CUT_CV",
+        "fill": "#FAFAFA",
+        "textColour": "#000000",
+        "align": "center",
+        "fontSize": 8.0,
+        "style": "square",
+        "stroke": 1,
+        "labelPosition": 0.0,
+        "thickRightEdge": false,
+        "ledOn": true,
+        "value": 0.5,
+        "level": 0.649999976158142,
+        "segments": 10,
+        "steps": 5,
+        "stepIndex": 2,
+        "jackDirection": "in",
+        "jackKind": "cv",
+        "engineTarget": "",
+        "portTarget": "FILTER1.mod"
+      }
+    ]
+  },
+  "engine": {
+    "modules": [
+      {
+        "id": "OSC1",
+        "type": "oscillator",
+        "name": "Oscillator",
+        "x": 20,
+        "y": 60,
+        "w": 170,
+        "h": 144,
+        "inputs": [
+          {
+            "id": "pitch",
+            "name": "Pitch",
+            "kind": "mod"
+          },
+          {
+            "id": "pitchmod",
+            "name": "Pitch Mod",
+            "kind": "mod"
+          },
+          {
+            "id": "pwm",
+            "name": "PWM",
+            "kind": "mod"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out",
+            "name": "Out",
+            "kind": "audio"
+          }
+        ],
+        "params": [
+          {
+            "id": "OSC1_WAVE",
+            "name": "Wave",
+            "default": 0.666667,
+            "code": ""
+          },
+          {
+            "id": "OSC1_LEVEL",
+            "name": "Level",
+            "default": 0.7,
+            "code": "H1"
+          },
+          {
+            "id": "OSC1_OCTAVE",
+            "name": "Octave",
+            "default": 0.5,
+            "code": ""
+          },
+          {
+            "id": "OSC1_SEMITONE",
+            "name": "Semitone",
+            "default": 0.5,
+            "code": ""
+          },
+          {
+            "id": "OSC1_COARSE",
+            "name": "Coarse",
+            "default": 0.5,
+            "code": ""
+          },
+          {
+            "id": "OSC1_FINE",
+            "name": "Fine",
+            "default": 0.5,
+            "code": ""
+          },
+          {
+            "id": "OSC1_PULSEWIDTH",
+            "name": "Pulse Width",
+            "default": 0.5,
+            "code": ""
+          },
+          {
+            "id": "OSC1_PWM",
+            "name": "PWM",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "OSC1_UNISON",
+            "name": "Unison",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "OSC1_DETUNE",
+            "name": "Detune",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "OSC1_STEREOWIDTH",
+            "name": "Stereo Width",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "OSC1_PITCHMODTARGET",
+            "name": "Pitch Mod Target",
+            "default": 0.0,
+            "code": ""
+          }
+        ]
+      },
+      {
+        "id": "FILTER1",
+        "type": "filter",
+        "name": "Filter",
+        "x": 210,
+        "y": 60,
+        "w": 170,
+        "h": 166,
+        "inputs": [
+          {
+            "id": "in",
+            "name": "In",
+            "kind": "audio"
+          },
+          {
+            "id": "mod",
+            "name": "Cut Mod",
+            "kind": "mod"
+          },
+          {
+            "id": "env",
+            "name": "Env Mod",
+            "kind": "mod"
+          },
+          {
+            "id": "fm",
+            "name": "Cut FM",
+            "kind": "audio"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out",
+            "name": "Out",
+            "kind": "audio"
+          }
+        ],
+        "params": [
+          {
+            "id": "FILTER1_CUT",
+            "name": "Cut",
+            "default": 0.5,
+            "code": "CUT"
+          },
+          {
+            "id": "FILTER1_RES",
+            "name": "Res",
+            "default": 0.2,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_TYPE",
+            "name": "Type",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_SLOPE",
+            "name": "Slope",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_STRUCTURE",
+            "name": "Structure",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_OVERSAMPLE",
+            "name": "Oversample",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_ENVAMOUNT",
+            "name": "Env Amount",
+            "default": 0.5,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_KEYTRACK",
+            "name": "Keytrack",
+            "default": 0.5,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_DRIVE",
+            "name": "Drive",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_MIX",
+            "name": "Mix",
+            "default": 1.0,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_MODAMOUNT",
+            "name": "Mod Amount",
+            "default": 0.45,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_FMAMOUNT",
+            "name": "FM Amount",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "FILTER1_STEREOSPREAD",
+            "name": "Stereo Spread",
+            "default": 0.0,
+            "code": ""
+          }
+        ]
+      },
+      {
+        "id": "AMP1",
+        "type": "amplifier",
+        "name": "Amplifier",
+        "x": 400,
+        "y": 60,
+        "w": 170,
+        "h": 122,
+        "inputs": [
+          {
+            "id": "in",
+            "name": "In",
+            "kind": "audio"
+          },
+          {
+            "id": "mod",
+            "name": "Gain Mod",
+            "kind": "mod"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out",
+            "name": "Out",
+            "kind": "audio"
+          }
+        ],
+        "params": [
+          {
+            "id": "AMP1_GAIN",
+            "name": "Gain",
+            "default": 0.7,
+            "code": ""
+          }
+        ]
+      },
+      {
+        "id": "OUT1",
+        "type": "output",
+        "name": "Output",
+        "x": 590,
+        "y": 60,
+        "w": 170,
+        "h": 110,
+        "inputs": [
+          {
+            "id": "in",
+            "name": "In",
+            "kind": "audio"
+          }
+        ],
+        "outputs": [],
+        "params": [
+          {
+            "id": "OUT1_VOLUME",
+            "name": "Volume",
+            "default": 0.8,
+            "code": ""
+          }
+        ]
+      },
+      {
+        "id": "ENV1",
+        "type": "envelope",
+        "name": "Envelope",
+        "x": 210,
+        "y": 240,
+        "w": 170,
+        "h": 122,
+        "inputs": [
+          {
+            "id": "gate",
+            "name": "Gate",
+            "kind": "mod"
+          },
+          {
+            "id": "vel",
+            "name": "Velocity",
+            "kind": "mod"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out",
+            "name": "Env",
+            "kind": "mod"
+          }
+        ],
+        "params": [
+          {
+            "id": "ENV1_ATTACK",
+            "name": "Attack",
+            "default": 0.1,
+            "code": ""
+          },
+          {
+            "id": "ENV1_DECAY",
+            "name": "Decay",
+            "default": 0.3,
+            "code": ""
+          },
+          {
+            "id": "ENV1_SUSTAIN",
+            "name": "Sustain",
+            "default": 1.0,
+            "code": ""
+          },
+          {
+            "id": "ENV1_RELEASE",
+            "name": "Release",
+            "default": 0.4,
+            "code": ""
+          },
+          {
+            "id": "ENV1_VELOCITY",
+            "name": "Velocity",
+            "default": 0.0,
+            "code": ""
+          },
+          {
+            "id": "ENV1_CURVE",
+            "name": "Curve",
+            "default": 0.5,
+            "code": ""
+          }
+        ]
+      },
+      {
+        "id": "GATE1",
+        "type": "gate",
+        "name": "Gate / Keys",
+        "x": 20,
+        "y": 240,
+        "w": 170,
+        "h": 188,
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "gate",
+            "name": "Gate",
+            "kind": "mod"
+          },
+          {
+            "id": "pitch",
+            "name": "Pitch",
+            "kind": "mod"
+          },
+          {
+            "id": "velocity",
+            "name": "Velocity",
+            "kind": "mod"
+          },
+          {
+            "id": "bend",
+            "name": "Pitch Bend",
+            "kind": "mod"
+          },
+          {
+            "id": "modwheel",
+            "name": "Mod Wheel",
+            "kind": "mod"
+          }
+        ],
+        "params": []
+      }
+    ],
+    "connections": [
+      {
+        "from": "OSC1.out",
+        "to": "FILTER1.in",
+        "kind": "audio",
+        "gain": 1.0
+      },
+      {
+        "from": "FILTER1.out",
+        "to": "AMP1.in",
+        "kind": "audio",
+        "gain": 1.0
+      },
+      {
+        "from": "AMP1.out",
+        "to": "OUT1.in",
+        "kind": "audio",
+        "gain": 1.0
+      },
+      {
+        "from": "ENV1.out",
+        "to": "AMP1.mod",
+        "kind": "mod",
+        "gain": 1.0
+      },
+      {
+        "from": "GATE1.pitch",
+        "to": "OSC1.pitch",
+        "kind": "mod",
+        "gain": 1.0
+      },
+      {
+        "from": "GATE1.gate",
+        "to": "ENV1.gate",
+        "kind": "mod",
+        "gain": 1.0
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "code": "CUT",
+      "controls": [
+        "CELL1"
+      ],
+      "targets": [
+        "FILTER1_CUT"
+      ]
+    },
+    {
+      "code": "H1",
+      "controls": [
+        "FADER1"
+      ],
+      "targets": [
+        "OSC1_LEVEL"
+      ]
+    }
+  ],
+  "controlBindings": [
+    {
+      "control": "CELL1",
+      "code": "CUT",
+      "parameter": "FILTER1_CUT"
+    },
+    {
+      "control": "FADER1",
+      "code": "H1",
+      "parameter": "OSC1_LEVEL"
+    }
+  ],
+  "jackBindings": [
+    {
+      "jack": "JACK1",
+      "code": "CUT_CV",
+      "target": "FILTER1.mod",
+      "direction": "in",
+      "signal": "cv"
+    }
+  ]
+}
